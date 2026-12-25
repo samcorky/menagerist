@@ -66,6 +66,7 @@ async def test_save_updates_the_link(db_session: AsyncSession) -> None:
 
     assert stored is not None
     assert (stored.entity_id, stored.fields) == (new_id, {"name": "h9"})
+    assert stored.replaced_id is not None
 
 
 async def test_duplicate_key_is_refused(db_session: AsyncSession) -> None:

@@ -60,6 +60,7 @@ class SourceLinkModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base):
     entity_id: Mapped[uuid.UUID]
     fields: Mapped[dict[str, str]] = mapped_column(JSONB, default=dict)
     imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    replaced_id: Mapped[uuid.UUID | None]
 
 
 class ItemImportModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base):
@@ -87,5 +88,6 @@ class ItemImportModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base):
     undoable: Mapped[bool] = mapped_column(server_default=false())
     undo: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     undo_failure: Mapped[str | None]
+    undo_attempts: Mapped[int] = mapped_column(server_default="0")
     undone_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

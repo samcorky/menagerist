@@ -32,5 +32,8 @@ class ImportUndoer(Protocol):
     async def undo(
         self, import_id: uuid.UUID, actor: Actor, progress: ProgressReporter
     ) -> TakenBack:
-        """Take it all back as `actor`; safe to repeat after an interruption."""
+        """Take it all back as `actor`; safe to repeat after an interruption.
+
+        Progress is reported but not ended, as the import has its own part to do.
+        """
         ...

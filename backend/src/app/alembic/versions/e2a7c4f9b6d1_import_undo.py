@@ -33,10 +33,18 @@ def upgrade() -> None:
         "item_imports",
         sa.Column("undone_at", sa.DateTime(timezone=True), nullable=True),
     )
+    op.add_column(
+        "item_imports",
+        sa.Column("undo_attempts", sa.Integer(), server_default="0", nullable=False),
+    )
+    op.add_column("source_links", sa.Column("replaced_id", sa.Uuid(), nullable=True))
+    op.create_index("ix_history_entries_run_id", "history_entries", ["run_id"])
 
 
 def downgrade() -> None:
     """Drop imports in a state nothing before this can read, then the columns."""
     op.execute("DELETE FROM item_imports WHERE status LIKE 'undo%'")
-    for column in ("undone_at", "undo_failure", "undo", "undoable"):
+    op.drop_index("ix_history_entries_run_id", table_name="history_entries")
+    op.drop_column("source_links", "replaced_id")
+    for column in ("undo_attempts", "undone_at", "undo_failure", "undo", "undoable"):
         op.drop_column("item_imports", column)

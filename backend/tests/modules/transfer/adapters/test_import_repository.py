@@ -133,11 +133,13 @@ async def test_an_import_round_trips_with_everything_it_holds(
     item.start(NOW)
     await repo.save(item)
     assert [i.id for i in await repo.list_with_status(*WORKING)] == [item.id]
-    item.undone(undo, NOW)
+    assert item.undo_attempts == 1
+    item.undone(undo, NOW, timedelta(days=30))
     await repo.save(item)
     again = await repo.get(item.id, scope=ContentFilter.of(ALICE))
     assert again is not None
     assert (again.undoable, again.undo, again.undone_at) == (True, undo, NOW)
+    assert again.undo_attempts == 1
     assert await repo.get(item.id, scope=ContentFilter.of(BOB)) is None
 
 

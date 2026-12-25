@@ -8,6 +8,7 @@ import pytest
 from app.modules.transfer.domain.errors import InvalidImportStateError
 from app.modules.transfer.domain.item_import import (
     MAX_FILENAME_LENGTH,
+    MAX_UNDO_ATTEMPTS,
     ImportOptions,
     ImportOutcome,
     ImportStatus,
@@ -23,6 +24,7 @@ CAROL = uuid.UUID(int=0xC3)
 NOW = datetime(2026, 11, 24, 12, tzinfo=UTC)
 OPTIONS = ImportOptions(item_type="autograph")
 KEEP = timedelta(days=30)
+LATER = NOW + timedelta(days=29)
 SNAPSHOT = ProgressSnapshot(phases=(), message=None, percent=40, outcome="running")
 
 
@@ -174,8 +176,9 @@ def test_a_finished_import_is_undone_through_the_queue(failed: bool) -> None:
     item.start(NOW)
     item.report(SNAPSHOT, NOW)
     assert item.progress == SNAPSHOT
-    item.undone(UndoOutcome(items_removed=1), NOW)
-    assert (item.undo, item.undone_at) == (UndoOutcome(items_removed=1), NOW)
+    item.undone(UndoOutcome(items_removed=1), LATER, KEEP)
+    assert (item.undo, item.undone_at) == (UndoOutcome(items_removed=1), LATER)
+    assert item.expires_at == LATER + KEEP
     assert item.is_finished
     assert not item.is_busy
     with pytest.raises(InvalidImportStateError, match="undone"):
@@ -189,7 +192,8 @@ def test_a_failed_undo_can_be_asked_for_again(failed: bool) -> None:
     before = item.status
     item.queue_undo(None, NOW)
     item.start(NOW)
-    item.undo_failed("It broke.", NOW)
+    item.undo_failed("It broke.", LATER, KEEP)
+    assert item.expires_at == LATER + KEEP
     assert (item.status, item.undo_failure) == (before, "It broke.")
     item.queue_undo(None, NOW)
     assert item.undo_failure is None
@@ -199,9 +203,15 @@ def test_an_interrupted_undo_waits_for_its_turn_again() -> None:
     """Repeating it is safe, so nobody has to ask."""
     item = _finished()
     item.queue_undo(None, NOW)
-    item.start(NOW)
-    item.resume_undo(NOW)
-    assert item.status is ImportStatus.UNDO_QUEUED
+    for _ in range(MAX_UNDO_ATTEMPTS):
+        item.start(NOW)
+        assert item.undo_failure is None
+        item.resume_undo(NOW, KEEP)
+    # One that stops the worker each time must not hold up everyone else for ever.
+    assert item.status == "succeeded"
+    assert item.undo_failure is not None
+    item.queue_undo(None, NOW)
+    assert item.undo_attempts == 0
 
 
 def test_an_import_that_did_nothing_cannot_be_undone() -> None:

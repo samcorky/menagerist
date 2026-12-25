@@ -710,7 +710,7 @@ class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
         async with uow as repos:
             for item in await repos.imports.list_with_status(*WORKING):
                 if item.status is ImportStatus.UNDOING:
-                    item.resume_undo(_now())
+                    item.resume_undo(_now(), self._keep_results_for)
                 else:
                     item.undoable = await self._undoer.did_anything(item.id)
                     # Only a key column recognises the items added before it stopped.
@@ -764,7 +764,7 @@ class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
 
     def _end_badly(self, reason: str, found: ItemImport) -> None:
         if found.status is ImportStatus.UNDOING:
-            found.undo_failed(reason, _now())
+            found.undo_failed(reason, _now(), self._keep_results_for)
         else:
             found.fail(reason, _now(), self._keep_results_for)
 
@@ -785,7 +785,7 @@ class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
         outcome = await self._undo(owner, reporter).handle(
             UndoItemImportCommand(import_id=item.id, options=item.options), owner
         )
-        return lambda found: found.undone(outcome, _now())
+        return lambda found: found.undone(outcome, _now(), self._keep_results_for)
 
     async def _import(
         self, item: ItemImport, reporter: ProgressReporter

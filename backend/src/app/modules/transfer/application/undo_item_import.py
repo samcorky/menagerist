@@ -46,7 +46,8 @@ class UndoItemImport(
     """Take back what an import did, then what it remembers of it.
 
     A link to something that has gone is removed, or the next import of the same key
-    would leave it out as deleted by the person. A field that has its old value back
+    would leave it out as deleted by the person. One that took the place of something
+    they had deleted goes back to that. A field that has its old value back
     has its old digest too, or it would read as edited. Repeating it is safe.
     """
 
@@ -69,24 +70,38 @@ class UndoItemImport(
     ) -> UndoOutcome:
         """Undo in the other modules first: the links say nothing until that is done."""
         done = await self._undoer.undo(request.import_id, actor, self._progress)
-        # Only a CSV with a key column keeps links.
-        if request.options is not None and request.options.key_field is not None:
-            source = source_name(request.options.item_type, request.options.key_field)
-            await self._put_links_right(done, source, ContentFilter.of(actor.id))
+        await self._put_links_right(
+            done, _source_of(request.options), ContentFilter.of(actor.id)
+        )
+        await self._progress.done()
         return done.outcome
 
     async def _put_links_right(
-        self, done: TakenBack, source: str, scope: ContentFilter
+        self, done: TakenBack, source: str | None, scope: ContentFilter
     ) -> None:
         async with self._uow as repos:
-            forgotten = await repos.links.list_for_entities(done.gone, scope=scope)
-            await repos.links.delete([link.id for link in forgotten])
+            # Of any source: a later import may have linked what this one made.
+            links = await repos.links.list_for_entities(done.gone, scope=scope)
+            forgotten = []
+            for link in links:
+                if link.go_back():
+                    await repos.links.save(link)
+                else:
+                    forgotten.append(link.id)
+            await repos.links.delete(forgotten)
             for link in await repos.links.list_for_entities(done.reverted, scope=scope):
                 if link.source == source:
                     _restore_digests(link, done)
                     await repos.links.save(link)
             await self._uow.commit()
         logger.info("source links forgotten", count=len(forgotten))
+
+
+def _source_of(options: ImportOptions | None) -> str | None:
+    """What this import's own links call it; only a CSV with a key column has any."""
+    if options is None or options.key_field is None:
+        return None
+    return source_name(options.item_type, options.key_field)
 
 
 def _restore_digests(link: SourceLink, done: TakenBack) -> None:

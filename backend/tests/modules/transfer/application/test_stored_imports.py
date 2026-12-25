@@ -762,6 +762,33 @@ def _source_link(entity: uuid.UUID, key: str, source: str) -> SourceLink:
     )
 
 
+async def test_a_later_import_s_link_to_what_went_is_forgotten(world: World) -> None:
+    """Though this import kept no links, having no key column."""
+    item = await _imported(world)
+    gone = uuid.uuid7()
+    await world.repos.links.add(_source_link(gone, "g", "csv:signature:code"))
+    world.undoer.result = TakenBack(outcome=UndoOutcome(), gone=frozenset({gone}))
+    await _ask(world, item)
+    await _drain(world)
+    assert await world.repos.links.list_for_entities([gone], scope=MINE) == []
+    assert world.reporters[item.id].calls[-1] == ("done",)
+
+
+async def test_a_row_restored_by_the_import_is_deleted_again(world: World) -> None:
+    """The link goes back to what the person had deleted, so it stays left out."""
+    item = await _imported(world, key="code")
+    deleted, restored = uuid.uuid7(), uuid.uuid7()
+    link = _source_link(deleted, "k", "csv:signature:code")
+    link.record_import(restored, {"name": "x"})
+    link.record_import(restored, {"name": "y"})
+    await world.repos.links.add(link)
+    world.undoer.result = TakenBack(outcome=UndoOutcome(), gone=frozenset({restored}))
+    await _ask(world, item)
+    await _drain(world)
+    [found] = await world.repos.links.list_for_entities([deleted], scope=MINE)
+    assert (found.key, found.replaced_id) == ("k", None)
+
+
 async def test_the_import_forgets_what_it_took_back(world: World) -> None:
     """So a corrected file adds the rows again, and brings changes again."""
     item = await _imported(world, key="code")

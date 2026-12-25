@@ -25,6 +25,12 @@ if TYPE_CHECKING:
 
 
 MAX_FILENAME_LENGTH = 255
+# How often an undo the worker was stopped in the middle of is started by itself.
+MAX_UNDO_ATTEMPTS = 3
+_UNDO_INTERRUPTED = (
+    "The server stopped each time part-way. What was taken back so far stays so, and "
+    + "undoing it again carries on from there."
+)
 
 
 class ImportStatus(StrEnum):
@@ -190,6 +196,8 @@ class ItemImport(Identifiable, Owned, Timestamped):
     undoable: bool = False
     undo: UndoOutcome | None = None
     undo_failure: str | None = None
+    # How often the worker has started the undo that was last asked for.
+    undo_attempts: int = 0
     undone_at: datetime | None = None
 
     @classmethod
@@ -261,6 +269,7 @@ class ItemImport(Identifiable, Owned, Timestamped):
         self.grants = grants
         self.status = ImportStatus.UNDO_QUEUED
         self.undo_failure = None
+        self.undo_attempts = 0
         self.progress = None
         self.queued_at = now
         self.updated_at = now
@@ -273,6 +282,7 @@ class ItemImport(Identifiable, Owned, Timestamped):
             if self.status is ImportStatus.QUEUED
             else ImportStatus.UNDOING
         )
+        self.undo_attempts += self.status is ImportStatus.UNDOING
         self.started_at = now
         self.updated_at = now
 
@@ -306,25 +316,33 @@ class ItemImport(Identifiable, Owned, Timestamped):
         self.expires_at = now + keep_for
         self.updated_at = now
 
-    def undone(self, outcome: UndoOutcome, now: datetime) -> None:
-        """The undo finished and took back what `outcome` says."""
+    def undone(self, outcome: UndoOutcome, now: datetime, keep_for: timedelta) -> None:
+        """The undo finished; what it took back can be read for `keep_for`."""
         self._require(ImportStatus.UNDOING)
         self.status = ImportStatus.UNDONE
         self.undo = outcome
         self.undone_at = now
+        self.expires_at = now + keep_for
         self.updated_at = now
 
-    def undo_failed(self, reason: str, now: datetime) -> None:
-        """The undo could not finish; it can be asked for again."""
+    def undo_failed(self, reason: str, now: datetime, keep_for: timedelta) -> None:
+        """The undo could not finish; it can be asked for again for `keep_for`."""
         self._require(ImportStatus.UNDOING)
         self.status = (
             ImportStatus.FAILED if self.outcome is None else ImportStatus.SUCCEEDED
         )
         self.undo_failure = reason
+        self.expires_at = now + keep_for
         self.updated_at = now
 
-    def resume_undo(self, now: datetime) -> None:
-        """The worker stopped part-way through the undo, which is safe to repeat."""
+    def resume_undo(self, now: datetime, keep_for: timedelta) -> None:
+        """The worker stopped part-way through the undo, which is safe to repeat.
+
+        Not for ever: an undo that itself stops the worker would hold up everyone's.
+        """
+        if self.undo_attempts >= MAX_UNDO_ATTEMPTS:
+            self.undo_failed(_UNDO_INTERRUPTED, now, keep_for)
+            return
         self._require(ImportStatus.UNDOING)
         self.status = ImportStatus.UNDO_QUEUED
         self.updated_at = now

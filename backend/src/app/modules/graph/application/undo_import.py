@@ -102,6 +102,8 @@ class UndoImport(CommandHandler[GraphUnitOfWork, UndoImportCommand, ImportUndone
     goes keeps its pictures too, so restoring it brings them back. Safe to run again
     after an interruption.
 
+    The caller ends the progress, as it may have more to do.
+
     Raises:
         HistoryEntryNotFoundError: the import did nothing the history knows of.
     """
@@ -135,7 +137,6 @@ class UndoImport(CommandHandler[GraphUnitOfWork, UndoImportCommand, ImportUndone
         done = await _Undoing(
             self._uow, self._tools, self._progress, entries, actor, scope
         ).run()
-        await self._progress.done()
         logger.info(
             "import undone",
             import_id=command.run_id,
@@ -408,6 +409,10 @@ class _Undoing:
             )
         except NodeNotFoundError:
             logger.info("item already gone", item_id=item_id)
+        except DomainError:
+            name = str(entry.changes.get("name", {}).get("new", ""))
+            self._keep(entry, name, KeptReason.NOT_ALLOWED)
+            return
         self._done.gone.add(item_id)
         self._done.items_removed += 1
 

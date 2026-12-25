@@ -30,6 +30,7 @@ def _to_domain(model: SourceLinkModel) -> SourceLink:
         entity_id=model.entity_id,
         fields=dict(model.fields),
         imported_at=model.imported_at,
+        replaced_id=model.replaced_id,
         created_at=model.created_at,
         updated_at=model.updated_at,
     )
@@ -45,6 +46,7 @@ def _to_model(link: SourceLink) -> SourceLinkModel:
         entity_id=link.entity_id,
         fields=dict(link.fields),
         imported_at=link.imported_at,
+        replaced_id=link.replaced_id,
         created_at=link.created_at,
         updated_at=link.updated_at,
     )
