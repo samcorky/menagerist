@@ -1,5 +1,5 @@
 import uuid
-from collections.abc import Mapping, Sequence  # noqa: TC003
+from collections.abc import AsyncGenerator, Mapping, Sequence  # noqa: TC003
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Protocol
@@ -12,6 +12,7 @@ from app.modules.transfer.domain.bundle import (  # noqa: TC001
     BundlePreset,
     BundleRelationshipType,
 )
+from app.modules.transfer.domain.bundle_archive import ArchivedAttachment  # noqa: TC001
 from app.modules.transfer.domain.entity_kind import EntityKind  # noqa: TC001
 from app.modules.transfer.domain.tabular import FieldSpec  # noqa: TC001
 
@@ -350,4 +351,19 @@ class CoverTarget(Protocol):
 
     async def has_cover(self, item_id: uuid.UUID) -> bool:
         """Whether the item already has a cover image (a pack's or the person's)."""
+        ...
+
+
+class MediaTarget(Protocol):
+    """Attaches a bundle's pictures and files to the items and connections it made."""
+
+    async def attach(
+        self,
+        file: ArchivedAttachment,
+        *,
+        content_type: str,
+        entity_id: uuid.UUID,
+        chunks: AsyncGenerator[bytes],
+    ) -> str | None:
+        """Attach the file, or say why it is not allowed, in words for the person."""
         ...

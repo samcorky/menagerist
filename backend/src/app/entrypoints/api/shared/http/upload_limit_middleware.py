@@ -6,8 +6,10 @@ from starlette.datastructures import Headers
 
 from app.entrypoints.api.shared.http.problem_response import problem_response
 from app.modules.identity.domain.avatar import MAX_AVATAR_BYTES
+from app.modules.transfer.domain.item_import import ImportKind, import_kind
 from app.modules.transfer.domain.tabular import MAX_IMPORT_BYTES
 from app.platform.config import get_backup_settings, get_media_settings
+from app.platform.config.transfer import get_transfer_settings
 
 if TYPE_CHECKING:
     from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -52,7 +54,11 @@ def _limit_for(scope: Scope) -> int | None:
     if path in _BACKUP_PATHS:
         return get_backup_settings().max_upload_size
     if path == _IMPORT_FILES_PATH:
-        return MAX_IMPORT_BYTES
+        # A CSV has a small limit; the exported files that carry pictures have not.
+        content_type = Headers(scope=scope).get("content-type")
+        if import_kind(content_type) is ImportKind.CSV:
+            return MAX_IMPORT_BYTES
+        return get_transfer_settings().max_file_size
     if path in _UPLOAD_PATHS:
         return get_media_settings().max_upload_size + _OVERHEAD_ALLOWANCE
     return None

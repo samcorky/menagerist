@@ -1,4 +1,4 @@
-"""Bodies and responses for CSV files uploaded once and imported by id."""
+"""Bodies and responses for files uploaded once and imported by id."""
 
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
@@ -14,8 +14,13 @@ from app.modules.transfer.adapters.api.items.schemas import (
     ColumnMappingEntry,
     ConnectionColumnEntry,
     ItemImportResultResponse,
+    RefusedFileResponse,
 )
-from app.modules.transfer.domain.item_import import ImportOptions, ImportStatus
+from app.modules.transfer.domain.item_import import (
+    ImportKind,
+    ImportOptions,
+    ImportStatus,
+)
 from app.modules.transfer.domain.tabular import DayMonthOrder
 from app.platform.request_model import RequestModel
 
@@ -26,6 +31,7 @@ ITEM_IMPORT_EXAMPLE: dict[str, Any] = {
     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
     "filename": "autographs.csv",
     "size": 48213,
+    "kind": "csv",
     "status": "running",
     "ahead": None,
     "progress": SNAPSHOT_EXAMPLE,
@@ -125,13 +131,16 @@ class ImportOptionsBody(RequestModel):
 
 
 class ItemImportResponse(BaseModel):
-    """An uploaded CSV file and what has become of its import."""
+    """An uploaded file and what has become of its import."""
 
     model_config = ConfigDict(json_schema_extra={"examples": [ITEM_IMPORT_EXAMPLE]})
 
     id: UUID = Field(description="The uploaded file's id.")
     filename: str = Field(description="The file's name as uploaded.")
     size: int = Field(description="The file's size in bytes.")
+    kind: ImportKind = Field(
+        description="`csv` for a spreadsheet, `bundle` for a file Menagerist exported."
+    )
     status: ImportStatus = Field(
         description="`uploaded` until it is imported, then `queued`, `running`, and "
         + "`succeeded` or `failed`."
@@ -173,6 +182,7 @@ class ItemImportResponse(BaseModel):
             id=item.id,
             filename=item.filename,
             size=item.size,
+            kind=item.kind,
             status=item.status,
             ahead=view.ahead,
             progress=(
@@ -188,6 +198,12 @@ class ItemImportResponse(BaseModel):
                     items_updated=outcome.items_updated,
                     items_deleted=outcome.items_deleted,
                     connections_added=outcome.connections_added,
+                    files_added=outcome.files_added,
+                    files_refused=outcome.files_refused,
+                    refused=[
+                        RefusedFileResponse(filename=f.filename, reason=f.reason)
+                        for f in outcome.refused
+                    ],
                 )
             ),
             failure=item.failure,

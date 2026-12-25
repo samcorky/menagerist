@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ItemImportFieldResponse, PlannedEntityResponse } from '$lib/api/client';
+import type { ItemImportFieldResponse } from '$lib/api/client';
 import {
-	addedByPlan,
 	addedText,
 	BUILT_IN_TARGETS,
 	assignTarget,
@@ -13,7 +12,8 @@ import {
 	deletedRows,
 	fieldTitles,
 	hasName,
-	isMenageristFile,
+	bundleAddedText,
+	menageristFileType,
 	itemsToAdd,
 	keepColumn,
 	keptDetails,
@@ -506,27 +506,27 @@ describe('addedText and waitingText', () => {
 });
 
 describe('a file Menagerist exported', () => {
-	const entity = (kind: string, action: string) => ({ kind, action }) as PlannedEntityResponse;
-	const planOf = (...entities: PlannedEntityResponse[]) => ({
-		ready: true,
-		blockers: [],
-		entities
+	it.each([
+		['Records.JSON', '', 'application/json'],
+		['records.zip', 'application/x-zip-compressed', 'application/zip'],
+		['records', 'application/zip', 'application/zip'],
+		['records', 'application/json', 'application/json'],
+		['records.csv', 'text/csv', null],
+		['records.csv', 'application/vnd.ms-excel', null]
+	])('%s (%s) is uploaded as %s', (name, type, expected) => {
+		expect(menageristFileType({ name, type })).toBe(expected);
 	});
 
-	it('is told from a CSV by its name or its type', () => {
-		expect(isMenageristFile({ name: 'Records.JSON', type: '' })).toBe(true);
-		expect(isMenageristFile({ name: 'records', type: 'application/json' })).toBe(true);
-		expect(isMenageristFile({ name: 'records.csv', type: 'text/csv' })).toBe(false);
-	});
-
-	it('counts the items and connections it added', () => {
-		expect(
-			addedByPlan(
-				planOf(entity('item', 'create'), entity('item', 'create'), entity('connection', 'create'))
-			)
-		).toBe('Added 2 items and 1 connection');
-		expect(addedByPlan(planOf(entity('item_type', 'create'), entity('item', 'skip')))).toBe(
-			'Imported the file'
+	it('says what was added, with its files', () => {
+		expect(bundleAddedText({ items_added: 2, connections_added: 1, files_added: 0 })).toBe(
+			'Added 2 items and 1 connection'
 		);
+		expect(bundleAddedText({ items_added: 1, connections_added: 0, files_added: 1 })).toBe(
+			'Added 1 item, with 1 picture or file'
+		);
+		expect(bundleAddedText({ items_added: 3, connections_added: 0, files_added: 1200 })).toBe(
+			'Added 3 items, with 1,200 pictures and files'
+		);
+		expect(bundleAddedText({ items_added: 0, connections_added: 0 })).toBe('Imported the file');
 	});
 });

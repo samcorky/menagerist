@@ -15,6 +15,7 @@ from app.entrypoints.api.shared.http.upload_limit_middleware import (
 from app.modules.identity.domain.avatar import MAX_AVATAR_BYTES
 from app.platform.config.backup import BackupSettings
 from app.platform.config.media import MediaSettings
+from app.platform.config.transfer import TransferSettings
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -439,3 +440,26 @@ async def test_avatar_put_over_limit_is_413_before_auth() -> None:
     within = [(b"content-length", str(limit).encode())]
     sent, _ = await _call("PUT", "/api/v1/me/avatar", within, [b"x"])
     assert sent[0]["status"] == 204
+
+
+async def test_an_exported_file_has_its_own_limit_and_a_csv_keeps_its(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The body's type picks the limit; anything unnamed gets the CSV's."""
+    path = "/api/v1/imports/items"
+    monkeypatch.setattr(upload_limit_middleware, "MAX_IMPORT_BYTES", 10)
+    monkeypatch.setattr(
+        upload_limit_middleware,
+        "get_transfer_settings",
+        lambda: TransferSettings(max_file_size=20),
+    )
+    for content_type, allowed in (
+        (b"application/zip", 20),
+        (b"application/json; charset=utf-8", 20),
+        (b"text/csv", 10),
+    ):
+        headers = [(b"content-type", content_type)]
+        sent, _ = await _call("POST", path, headers, [b"x" * allowed])
+        assert sent[0]["status"] == 204
+        sent, _ = await _call("POST", path, headers, [b"x" * (allowed + 1)])
+        assert sent[0]["status"] == 413

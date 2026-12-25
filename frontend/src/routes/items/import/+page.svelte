@@ -58,7 +58,7 @@
 		KEEP,
 		keepColumn,
 		keptDetails,
-		isMenageristFile,
+		menageristFileType,
 		KEPT_KINDS,
 		keyColumns,
 		keyFieldFor,
@@ -98,7 +98,7 @@
 
 	let step = $state<Step>('choose');
 	let file = $state<File | null>(null);
-	const exported = $derived(file !== null && isMenageristFile(file));
+	const exported = $derived(file !== null && menageristFileType(file) !== null);
 	const steps = $derived(
 		exported ? ['Choose file', 'Preview'] : ['Choose file', 'Match columns', 'Preview']
 	);
@@ -347,9 +347,13 @@
 		return result.data ?? null;
 	}
 
+	// Its own value, so an answer that changes only the progress does not start the polling again.
+	const followed = $derived(
+		running?.status === 'queued' || running?.status === 'running' ? running.id : null
+	);
 	// Follow the import until it ends; it carries on if the person leaves.
 	$effect(() => {
-		const id = running?.id;
+		const id = followed;
 		if (step !== 'adding' || !id) return;
 		return pollProgress(
 			() => readImport(id),
@@ -404,7 +408,8 @@
 			<Card.Description>
 				{#if step === 'choose'}
 					{#if exported}
-						A file exported from Menagerist brings its item types, fields and connections.
+						A file exported from Menagerist brings its item types, fields and connections, and any
+						pictures and files in it.
 					{:else}
 						A CSV, where each row becomes an item, or a file exported from Menagerist.
 					{/if}
@@ -419,7 +424,7 @@
 					<p class="text-sm font-medium">File</p>
 					<FileDrop
 						multiple={false}
-						accept=".csv,text/csv,.json,application/json"
+						accept=".csv,text/csv,.zip,application/zip,.json,application/json"
 						label={file?.name}
 						disabled={loading}
 						onFiles={chooseFile}
@@ -482,7 +487,7 @@
 					</Button>
 				</div>
 			{:else if step === 'bundle' && file}
-				<BundleImport {file} onBack={() => (step = 'choose')} />
+				<BundleImport {file} onBack={() => (step = 'choose')} onGone={tryAgain} />
 			{:else if step === 'match'}
 				<div class="space-y-3">
 					<div

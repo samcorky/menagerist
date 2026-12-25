@@ -3,6 +3,7 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
+from unittest.mock import Mock
 
 import pytest
 
@@ -49,6 +50,7 @@ from app.modules.transfer.domain.errors import (
     InvalidImportStateError,
 )
 from app.modules.transfer.domain.item_import import (
+    ImportKind,
     ImportOptions,
     ImportStatus,
     ItemImport,
@@ -169,7 +171,14 @@ class World:
             return self.reporters.setdefault(import_id, RecordingProgress())
 
         return RunQueuedImports(
-            self.uow, self.guard, self.store, self, importer, reporter
+            self.uow,
+            self.guard,
+            self.store,
+            self,
+            importer,
+            # A bundle's own import is tested in `test_stored_bundles.py`.
+            lambda _actor, _progress: Mock(),
+            reporter,
         )
 
     async def get(self, actor: Actor, item: ItemImport) -> ItemImportView:
@@ -479,6 +488,20 @@ async def test_an_import_left_running_by_a_stopped_worker_fails(
     assert world.row(item).failure is not None
     assert "server restarted" in world.row(item).failure  # type: ignore[operator]
     assert not world.store.files
+
+
+async def test_an_interrupted_bundle_does_not_invite_running_it_again(
+    world: World,
+) -> None:
+    """Its items have no key to be recognised by, so they would be added twice."""
+    item = await world.upload(ALICE)
+    row = world.row(item)
+    row.kind = ImportKind.BUNDLE
+    row.queue(None, None, NOW)
+    row.start(NOW)
+    await world.drain().handle(RunQueuedImportsCommand(), SYSTEM_ACTOR)
+    assert row.failure is not None
+    assert "look at your items before" in row.failure
 
 
 async def test_an_import_deleted_while_running_is_left_gone(world: World) -> None:

@@ -241,6 +241,24 @@ class ItemImportInspectionResponse(BaseModel):
         )
 
 
+class RefusedFileResponse(BaseModel):
+    """A picture or file that was left out, and why."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "filename": "scan.tif",
+                    "reason": "File exceeds the maximum allowed size of 104857600.",
+                }
+            ]
+        }
+    )
+
+    filename: str = Field(description="The file's name.")
+    reason: str = Field(description="Why it is not allowed here.")
+
+
 class ItemImportResultResponse(BaseModel):
     """What running an import created."""
 
@@ -252,6 +270,9 @@ class ItemImportResultResponse(BaseModel):
                     "items_updated": 3,
                     "items_deleted": 0,
                     "connections_added": 980,
+                    "files_added": 0,
+                    "files_refused": 0,
+                    "refused": [],
                 }
             ]
         }
@@ -270,6 +291,16 @@ class ItemImportResultResponse(BaseModel):
         + "deleted, because you chose to."
     )
     connections_added: int = Field(description="How many connections were added.")
+    files_added: int = Field(
+        default=0,
+        description="How many pictures and files were added; none from a CSV.",
+    )
+    files_refused: int = Field(
+        default=0, description="How many pictures and files were left out."
+    )
+    refused: list[RefusedFileResponse] = Field(
+        description="The pictures and files left out, the first 50 of them.",
+    )
 
     @classmethod
     def from_domain(cls, applied: AppliedBundle) -> ItemImportResultResponse:
@@ -279,4 +310,5 @@ class ItemImportResultResponse(BaseModel):
             items_updated=applied.updated,
             items_deleted=applied.deleted,
             connections_added=applied.created.get(EntityKind.CONNECTION, 0),
+            refused=[],
         )

@@ -1,4 +1,4 @@
-"""Background CSV imports, composed across modules.
+"""Background imports of CSV and exported bundle files, composed across modules.
 
 An import runs as its owner, over the same preset and graph targets as a request
 of theirs, so the job is composed here rather than in the transfer module.
@@ -8,19 +8,29 @@ from typing import TYPE_CHECKING, Final
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
 from app.entrypoints.api.shared.bridges.import_actors import build_import_actors
+from app.entrypoints.api.shared.bridges.transfer_media import build_media_pack_target
 from app.entrypoints.api.shared.bridges.transfer_places import get_place_lookup
 from app.entrypoints.api.shared.bridges.transfer_targets import (
+    CollectionPackTarget,
     GraphPackTarget,
     PresetPackTarget,
+    build_collection_stores,
     build_graph_stores,
     build_preset_stores,
 )
 from app.entrypoints.api.shared.progress import make_reporter
+from app.modules.transfer.adapters.codecs.menagerist_bundle import MenageristBundleCodec
 from app.modules.transfer.adapters.persistence.unit_of_work import create_transfer_uow
 from app.modules.transfer.adapters.scheduling.import_progress import (
     ItemImportProgressSink,
 )
+from app.modules.transfer.adapters.storage.bundle_archives import LocalBundleArchives
 from app.modules.transfer.adapters.storage.local_import_files import import_file_store
+from app.modules.transfer.application.bundle_archives import (
+    BundleTargets,
+    ImportStoredBundle,
+)
+from app.modules.transfer.application.codecs import CodecRegistry
 from app.modules.transfer.application.item_import import ImportItems
 from app.modules.transfer.application.stored_imports import (
     ITEM_IMPORTS_JOB,
@@ -28,6 +38,7 @@ from app.modules.transfer.application.stored_imports import (
     RunQueuedImports,
     RunQueuedImportsCommand,
 )
+from app.platform.config.transfer import get_transfer_settings
 from app.platform.database import get_session_factory
 from app.shared_kernel.jobs import JobContribution, JobDefinition, Lane, job
 from app.shared_kernel.progress import NULL_PROGRESS
@@ -59,6 +70,27 @@ def build_run_queued_imports(
             places=get_place_lookup(),
         )
 
+    codecs = CodecRegistry([MenageristBundleCodec()])
+    archives = LocalBundleArchives(
+        import_file_store(), max_bytes=get_transfer_settings().max_file_size
+    )
+
+    def bundle_importer(actor: Actor, progress: ProgressReporter) -> ImportStoredBundle:
+        return ImportStoredBundle(
+            guard,
+            archives,
+            codecs,
+            BundleTargets(
+                presets=PresetPackTarget(build_preset_stores(session_factory), actor),
+                graph=GraphPackTarget(build_graph_stores(session_factory), actor),
+                collections=CollectionPackTarget(
+                    build_collection_stores(session_factory), actor
+                ),
+            ),
+            build_media_pack_target(session_factory, actor),
+            progress,
+        )
+
     def reporter(import_id: uuid.UUID) -> ProgressReporter:
         return make_reporter(
             ItemImportProgressSink(
@@ -75,6 +107,7 @@ def build_run_queued_imports(
         store,
         build_import_actors(session_factory),
         importer,
+        bundle_importer,
         reporter,
     )
 
@@ -91,7 +124,7 @@ _SCHEDULE: Final = "*/15 * * * *"
         schedule_key=_SCHEDULE_KEY,
         title="Run waiting imports",
         description=(
-            "Imports the CSV files people have queued, one at a time, taking turns "
+            "Imports the files people have queued, one at a time, taking turns "
             + "between people. It starts by itself when someone runs an import."
         ),
     )

@@ -486,6 +486,14 @@ ALLOWED: dict[Route, str] = {
         "POST",
         "/api/v1/imports/items/{file_id}/run",
     ): _IMPORT_FILES,
+    (
+        "POST",
+        "/api/v1/imports/items/{file_id}/bundle/plan",
+    ): _IMPORT_FILES,
+    (
+        "POST",
+        "/api/v1/imports/items/{file_id}/bundle/run",
+    ): _IMPORT_FILES,
     ("GET", "/api/health"): PUBLIC,
     ("GET", "/api/health/ready"): PUBLIC,
     ("GET", "/api/v1/system/version"): PUBLIC,

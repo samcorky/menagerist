@@ -312,17 +312,29 @@ export function itemsToAdd(plan: ImportPlan): number {
 	return plan.entities.filter((e) => e.kind === 'item' && e.action === 'create').length;
 }
 
-/** What a Menagerist file added, from the plan it was added by. */
-export function addedByPlan(plan: ImportPlan): string {
-	const added = (kind: string) =>
-		plan.entities.filter((e) => e.kind === kind && e.action === 'create').length;
-	if (added('item') === 0) return 'Imported the file';
-	return addedText({ items_added: added('item'), connections_added: added('connection') });
+/** What importing a file Menagerist exported added. */
+export function bundleAddedText(result: {
+	items_added: number;
+	connections_added: number;
+	files_added?: number;
+}): string {
+	if (result.items_added === 0) return 'Imported the file';
+	const files = result.files_added ?? 0;
+	const pictures = files > 0 ? `, with ${filesText(files)}` : '';
+	return `${addedText(result)}${pictures}`;
 }
 
-/** Whether a chosen file is one Menagerist exported, not a CSV. */
-export function isMenageristFile(file: { name: string; type: string }): boolean {
-	return /\.json$/i.test(file.name) || file.type === 'application/json';
+/** "1 picture or file", "214 pictures and files". */
+export function filesText(n: number): string {
+	return n === 1 ? '1 picture or file' : `${n.toLocaleString('en-GB')} pictures and files`;
+}
+
+/** The type to upload a file Menagerist exported as, or null for anything else, such as a CSV. */
+export function menageristFileType(file: { name: string; type: string }): string | null {
+	if (/\.zip$/i.test(file.name)) return 'application/zip';
+	if (/\.json$/i.test(file.name)) return 'application/json';
+	if (/zip/.test(file.type)) return 'application/zip';
+	return file.type === 'application/json' ? file.type : null;
 }
 
 /** How many items going ahead would bring up to date from the source. */

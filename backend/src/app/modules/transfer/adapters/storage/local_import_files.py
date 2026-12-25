@@ -1,7 +1,7 @@
 import asyncio
 import os
 from contextlib import suppress
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, BinaryIO
 
 import aiofiles
 import structlog
@@ -66,6 +66,16 @@ class LocalImportFileStore:
         try:
             async with aiofiles.open(self._path(owner_id, import_id), "rb") as file:
                 return await file.read()
+        except FileNotFoundError:
+            return None
+
+    def open_file(self, owner_id: uuid.UUID, import_id: uuid.UUID) -> BinaryIO | None:
+        """Open the stored file for reading in parts, or give `None` when it is gone.
+
+        It blocks, so call it from a thread.
+        """
+        try:
+            return self._path(owner_id, import_id).open("rb")
         except FileNotFoundError:
             return None
 

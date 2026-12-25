@@ -1,4 +1,4 @@
-"""CSV files uploaded once, then inspected, previewed and imported by id.
+"""Files uploaded once, then previewed and imported by id: a CSV or a bundle.
 
 The import itself runs on the worker; its progress is read back from the file.
 """
@@ -28,12 +28,16 @@ from app.entrypoints.api.shared.http.upload_limit_middleware import (
     PAYLOAD_TOO_LARGE_RESPONSE,
 )
 from app.entrypoints.api.shared.permission_aware_route import PermissionAwareRoute
-from app.modules.transfer.adapters.api.bundle.schemas import ImportPlanResponse
+from app.modules.transfer.adapters.api.bundle.schemas import (
+    BundleFilePlanResponse,
+    ImportPlanResponse,
+)
 from app.modules.transfer.adapters.api.dependencies import (
     get_delete_item_import_use_case,
     get_get_item_import_use_case,
     get_inspect_stored_item_import_use_case,
     get_list_item_imports_use_case,
+    get_plan_stored_bundle_import_use_case,
     get_plan_stored_item_import_use_case,
     get_queue_item_import_use_case,
     get_upload_item_import_use_case,
@@ -57,6 +61,7 @@ from app.modules.transfer.application.stored_imports import (
     ItemImportView,
     ListItemImports,
     ListItemImportsQuery,
+    PlanStoredBundleImport,
     PlanStoredItemImport,
     QueueItemImport,
     QueueItemImportCommand,
@@ -67,9 +72,11 @@ from app.modules.transfer.application.stored_imports import (
 from app.modules.transfer.domain.errors import (
     ImportFileTooLargeError,
     ImportNotFoundError,
+    InvalidBundleError,
     InvalidImportFileError,
     InvalidImportStateError,
 )
+from app.modules.transfer.domain.item_import import import_kind
 from app.shared_kernel.actor import Actor
 
 router = APIRouter(
@@ -87,7 +94,11 @@ _GONE = error_response(
 _INVALID = error_response(
     InvalidImportFileError, detail="You have no item type called 'signature'."
 )
-_CSV_BODY = {
+_INVALID_BUNDLE = error_response(
+    InvalidBundleError,
+    detail="This zip is damaged or incomplete. Export it again.",
+)
+_FILE_BODY = {
     "requestBody": {
         "required": True,
         "content": {
@@ -98,7 +109,15 @@ _CSV_BODY = {
                     "description": "A CSV file with a header row, up to 50 MB, in "
                     + "UTF-8, UTF-16 or Windows-1252 (what Excel's plain CSV writes).",
                 }
-            }
+            },
+            "application/zip": {
+                "schema": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Items exported with their pictures and files, up "
+                    + "to 2 GiB unless the server says otherwise.",
+                }
+            },
         },
     }
 }
@@ -130,7 +149,7 @@ def _example(example: dict[str, Any]) -> dict[str, Any]:
     status_code=201,
     response_model=ItemImportResponse,
     operation_id="upload_item_import_file",
-    openapi_extra=_CSV_BODY,
+    openapi_extra=_FILE_BODY,
     dependencies=[Depends(rate_limited(RateLimitBucket.IMPORTS))],
     responses={
         201: {"links": _LINKS},
@@ -153,14 +172,19 @@ async def upload_item_import_file(
         ),
     ] = "import.csv",
 ) -> ItemImportResponse:
-    """Upload a CSV file to import, once, as the request body.
+    """Upload a file to import, once, as the request body.
 
-    The file is kept privately for a day. Inspect it, preview it and import it by
-    its id; it is removed once its import finishes.
+    The `Content-Type` says what it is: `text/csv`, or for a file Menagerist exported
+    `application/zip` or `application/json`. The file is kept privately for a day.
+    Preview it and import it by its id (a CSV is inspected first, to match its
+    columns); it is removed once its import finishes.
     """
     item = await use_case.handle(
         UploadItemImportCommand(
-            filename=unquote(filename), chunks=request.stream(), now=datetime.now(UTC)
+            filename=unquote(filename),
+            chunks=request.stream(),
+            now=datetime.now(UTC),
+            kind=import_kind(request.headers.get("content-type")),
         ),
         actor,
     )
@@ -315,6 +339,64 @@ async def import_item_import_file(
         await use_case.handle(
             QueueItemImportCommand(
                 import_id=file_id, options=body.to_domain(), now=datetime.now(UTC)
+            ),
+            actor,
+        )
+    )
+
+
+@router.post(
+    "/{file_id}/bundle/plan",
+    response_model=BundleFilePlanResponse,
+    operation_id="plan_bundle_import_file",
+    dependencies=[Depends(rate_limited(RateLimitBucket.IMPORTS))],
+    responses={**_NOT_FOUND, **_GONE, **_INVALID_BUNDLE, **RATE_LIMITED_RESPONSE},
+)
+async def plan_bundle_import_file(
+    file_id: _FILE_ID,
+    use_case: Annotated[
+        PlanStoredBundleImport, Depends(get_plan_stored_bundle_import_use_case)
+    ],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> BundleFilePlanResponse:
+    """See what importing an uploaded file Menagerist exported would do.
+
+    As `POST /bundles/import/plan`, with how many pictures and files come with it. The
+    files are checked one by one only when it is imported.
+    """
+    return BundleFilePlanResponse.from_stored(
+        await use_case.handle(ItemImportQuery(import_id=file_id), actor)
+    )
+
+
+@router.post(
+    "/{file_id}/bundle/run",
+    status_code=202,
+    response_model=ItemImportResponse,
+    operation_id="import_bundle_import_file",
+    dependencies=[Depends(rate_limited(RateLimitBucket.IMPORTS))],
+    responses={
+        202: {"links": {"GetImportFile": _LINKS["GetImportFile"]}},
+        **_NOT_FOUND,
+        **_GONE,
+        **RATE_LIMITED_RESPONSE,
+    },
+)
+async def import_bundle_import_file(
+    file_id: _FILE_ID,
+    use_case: Annotated[QueueItemImport, Depends(get_queue_item_import_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> ItemImportResponse:
+    """Import an uploaded file Menagerist exported, in the background.
+
+    It waits its turn and reports progress as a CSV does. Every picture and file is
+    checked before anything is added, so a damaged zip adds nothing. One that is not
+    allowed here is left out and named in the result; its item is still added.
+    """
+    return _response(
+        await use_case.handle(
+            QueueItemImportCommand(
+                import_id=file_id, options=None, now=datetime.now(UTC)
             ),
             actor,
         )

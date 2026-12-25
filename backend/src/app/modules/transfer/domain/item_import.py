@@ -1,4 +1,4 @@
-"""A CSV file uploaded to import, and what became of it.
+"""A file uploaded to import, a CSV or an exported bundle, and what became of it.
 
 The file is stored once; inspecting and previewing read it by id, and running it
 queues the import for the worker, which works through the queue one import at a
@@ -37,6 +37,24 @@ class ImportStatus(StrEnum):
     FAILED = "failed"
 
 
+class ImportKind(StrEnum):
+    """What an uploaded file is, which says how it is read. The values are stored."""
+
+    CSV = "csv"
+    BUNDLE = "bundle"
+
+
+_BUNDLE_TYPES = frozenset(
+    {"application/zip", "application/x-zip-compressed", "application/json"}
+)
+
+
+def import_kind(content_type: str | None) -> ImportKind:
+    """What an upload says it is; anything but a zip or JSON is read as a CSV."""
+    media_type = (content_type or "").partition(";")[0].strip().lower()
+    return ImportKind.BUNDLE if media_type in _BUNDLE_TYPES else ImportKind.CSV
+
+
 _FINISHED = (ImportStatus.SUCCEEDED, ImportStatus.FAILED)
 
 
@@ -56,6 +74,18 @@ class ImportOptions:
 
 
 @dataclass(frozen=True, kw_only=True)
+class RefusedFile:
+    """A picture or file that was left out, and why."""
+
+    filename: str
+    reason: str
+
+
+# How many refused files are named; the count says how many there were.
+MAX_REFUSED_LISTED = 50
+
+
+@dataclass(frozen=True, kw_only=True)
 class ImportOutcome:
     """What a finished import added and brought up to date."""
 
@@ -63,6 +93,9 @@ class ImportOutcome:
     connections_added: int
     items_updated: int = 0
     items_deleted: int = 0
+    files_added: int = 0
+    files_refused: int = 0
+    refused: tuple[RefusedFile, ...] = ()
 
 
 @dataclass(kw_only=True, eq=False)
@@ -77,6 +110,8 @@ class ItemImport(Identifiable, Owned, Timestamped):
     size: int
     status: ImportStatus
     expires_at: datetime
+    kind: ImportKind = ImportKind.CSV
+    # How to read a CSV; a bundle says that itself.
     options: ImportOptions | None = None
     grants: frozenset[str] | None = None
     progress: ProgressSnapshot | None = None
@@ -95,6 +130,7 @@ class ItemImport(Identifiable, Owned, Timestamped):
         size: int,
         now: datetime,
         keep_for: timedelta,
+        kind: ImportKind = ImportKind.CSV,
     ) -> ItemImport:
         """Record a file `owner_id` just stored, kept until `keep_for` from `now`."""
         return cls(
@@ -103,6 +139,7 @@ class ItemImport(Identifiable, Owned, Timestamped):
             filename=filename.strip()[:MAX_FILENAME_LENGTH] or "import.csv",
             size=size,
             status=ImportStatus.UPLOADED,
+            kind=kind,
             expires_at=now + keep_for,
             created_at=now,
             updated_at=now,
@@ -114,9 +151,12 @@ class ItemImport(Identifiable, Owned, Timestamped):
         return self.status in _FINISHED
 
     def queue(
-        self, options: ImportOptions, grants: frozenset[str] | None, now: datetime
+        self,
+        options: ImportOptions | None,
+        grants: frozenset[str] | None,
+        now: datetime,
     ) -> None:
-        """Ask for the file to be imported with `options`.
+        """Ask for the file to be imported, a CSV with `options`.
 
         Raises:
             InvalidImportStateError: it is already queued, running or finished.

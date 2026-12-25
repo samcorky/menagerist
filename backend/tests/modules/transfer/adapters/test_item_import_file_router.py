@@ -3,7 +3,11 @@
 An import runs on the worker; these tests run the worker's drain themselves.
 """
 
+import hashlib
+import io
+import json
 import uuid
+import zipfile
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
@@ -11,25 +15,38 @@ import pytest
 from starlette.testclient import TestClient
 
 from app.entrypoints.api import create_app
+from app.entrypoints.api.shared.bridges.example_targets import in_memory_cover_stores
 from app.entrypoints.api.shared.bridges.job_queue import get_job_queue
+from app.entrypoints.api.shared.bridges.transfer_media import MediaPackTarget
 from app.entrypoints.api.shared.bridges.transfer_targets import (
     get_collection_pack_target,
     get_graph_pack_target,
     get_preset_pack_target,
 )
 from app.entrypoints.api.shared.dependencies import get_current_actor
+from app.modules.media.adapters.storage.in_memory_media_storage import (
+    InMemoryMediaStorage,
+)
 from app.modules.presets.adapters.api.dependencies import get_preset_repos
 from app.modules.transfer.adapters.api.dependencies import (
+    get_bundle_archives,
     get_import_file_store,
     get_transfer_repos,
     get_transfer_uow,
 )
+from app.modules.transfer.adapters.codecs.menagerist_bundle import MenageristBundleCodec
 from app.modules.transfer.adapters.persistence.unit_of_work import (
     create_in_memory_transfer_uow,
 )
+from app.modules.transfer.adapters.storage.bundle_archives import InMemoryBundleArchives
 from app.modules.transfer.adapters.storage.in_memory_import_files import (
     InMemoryImportFileStore,
 )
+from app.modules.transfer.application.bundle_archives import (
+    BundleTargets,
+    ImportStoredBundle,
+)
+from app.modules.transfer.application.codecs import CodecRegistry
 from app.modules.transfer.application.item_import import ImportItems
 from app.modules.transfer.application.stored_imports import (
     ITEM_IMPORTS_JOB,
@@ -99,6 +116,10 @@ OPTIONS: dict[str, Any] = {
 }
 
 
+async def _keeps_location() -> bool:
+    return False
+
+
 class Instance:
     """One server's imports, files and worker queue, with a client per person."""
 
@@ -122,6 +143,7 @@ class Instance:
             self.shared.transfer_repos
         )
         overrides[get_import_file_store] = lambda: self.store
+        overrides[get_bundle_archives] = lambda: InMemoryBundleArchives(self.store)
         overrides[get_job_queue] = lambda: self.jobs
         return TestClient(app)
 
@@ -147,12 +169,39 @@ class Instance:
                 progress,
             )
 
+        def bundle_importer(
+            actor: Actor, progress: ProgressReporter
+        ) -> ImportStoredBundle:
+            targets = self.shared.targets(actor)
+            return ImportStoredBundle(
+                InMemoryAccessGuard(),
+                InMemoryBundleArchives(self.store),
+                CodecRegistry([MenageristBundleCodec()]),
+                BundleTargets(
+                    presets=targets.presets,
+                    graph=targets.graph,
+                    collections=targets.collections,
+                ),
+                MediaPackTarget(
+                    in_memory_cover_stores(
+                        self.shared.media_repos, self.shared.graph_repos
+                    ),
+                    actor,
+                    storage=InMemoryMediaStorage(),
+                    max_size=1000,
+                    removes_location=_keeps_location,
+                    access=InMemoryAccessGuard(),
+                ),
+                progress,
+            )
+
         await RunQueuedImports(
             self._uow,
             InMemoryAccessGuard(),
             self.store,
             self,
             importer,
+            bundle_importer,
             lambda _: NULL_PROGRESS,
         ).handle(RunQueuedImportsCommand(), SYSTEM_ACTOR)
 
@@ -438,6 +487,9 @@ async def test_a_run_creates_the_items_and_says_so(
         "items_updated": 0,
         "items_deleted": 0,
         "connections_added": 0,
+        "files_added": 0,
+        "files_refused": 0,
+        "refused": [],
     }
     nodes = await shared.graph_repos.nodes.list(
         after=None, limit=10, scope=ContentFilter.everyone()
@@ -611,4 +663,83 @@ async def test_an_import_with_a_connection_column_reports_connections_added(
         "items_updated": 0,
         "items_deleted": 0,
         "connections_added": 2,
+        "files_added": 0,
+        "files_refused": 0,
+        "refused": [],
     }
+
+
+def _zip() -> bytes:
+    text = b"Signed at the 1979 convention."
+    sha256 = hashlib.sha256(text).hexdigest()
+    bundle = {
+        "format": "menagerist-bundle",
+        "version": 3,
+        "presets": [],
+        "items": [{"ref": "alien", "name": "Alien #1"}],
+    }
+    manifest = {
+        "format": "menagerist-bundle-files",
+        "version": 1,
+        "files": [{"sha256": sha256, "size": len(text), "content_type": "text/plain"}],
+        "attachments": [{"sha256": sha256, "filename": "note.txt", "item": "alien"}],
+    }
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("bundle.json", json.dumps(bundle))
+        archive.writestr("manifest.json", json.dumps(manifest))
+        archive.writestr(f"media/{sha256}", text)
+    return buffer.getvalue()
+
+
+def _upload_bundle(client: TestClient, data: bytes) -> dict[str, Any]:
+    response = client.post(
+        FILES,
+        content=data,
+        headers={"Content-Type": "application/zip", "X-Filename": "records.zip"},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()  # type: ignore[no-any-return]
+
+
+async def test_a_zip_is_uploaded_previewed_and_imported(instance: Instance) -> None:
+    """The preview counts the files, and the result says what was added."""
+    client = instance.client()
+    uploaded = _upload_bundle(client, _zip())
+    assert uploaded["kind"] == "bundle"
+    url = f"{FILES}/{uploaded['id']}/bundle"
+
+    plan = client.post(f"{url}/plan").json()
+    assert (plan["ready"], plan["files"], plan["files_size"]) == (True, 1, 30)
+
+    assert client.post(f"{url}/run").status_code == 202
+    await instance.drain()
+    result = client.get(f"{FILES}/{uploaded['id']}").json()
+    assert result["status"] == "succeeded", result["failure"]
+    assert result["result"]["items_added"] == 1
+    assert (result["result"]["files_added"], result["result"]["refused"]) == (1, [])
+
+
+def test_a_file_is_read_only_as_what_it_is(instance: Instance) -> None:
+    """A zip has no columns to match, and a CSV is not an exported file."""
+    client = _with_type(instance)
+    bundle = _upload_bundle(client, _zip())
+    refused = client.post(
+        f"{FILES}/{bundle['id']}/inspect", json={"item_type": "signature"}
+    )
+    assert refused.status_code == 400
+    assert refused.json()["detail"] == "This file is not a CSV."
+    csv = _upload(client).json()
+    for action in ("plan", "run"):
+        answer = client.post(f"{FILES}/{csv['id']}/bundle/{action}")
+        assert answer.status_code == 400
+        assert answer.json()["detail"] == "This file is not one Menagerist exported."
+
+
+def test_another_persons_zip_is_not_found(instance: Instance) -> None:
+    """Nobody else can preview it or run it."""
+    uploaded = _upload_bundle(instance.client(), _zip())
+    other = instance.client(BOB)
+    for action in ("plan", "run"):
+        url = f"{FILES}/{uploaded['id']}/bundle/{action}"
+        assert other.post(url).status_code == 404
