@@ -109,11 +109,15 @@ test('an administrator sees how much the database and the media take up', async 
 
 		const details = page.locator('.status-check-detail:visible');
 		await expect(details.filter({ hasText: /^\s*Size/ })).toContainText(/\d+\.\d [KMGT]iB/);
-		await expect(details.filter({ hasText: 'Media Size' })).toContainText(/\d ([KMGT]i)?B/);
+		await expect(details.filter({ hasText: 'Original Files Size' })).toContainText(
+			/\d ([KMGT]i)?B/
+		);
 		if (shots) {
 			// Tall enough for both groups at once, and only when they have finished opening.
 			await page.setViewportSize({ width, height: 3000 });
-			await expect(details.filter({ hasText: 'Media Size' })).toBeInViewport({ ratio: 0.95 });
+			await expect(details.filter({ hasText: 'Original Files Size' })).toBeInViewport({
+				ratio: 0.95
+			});
 			await expect(details.filter({ hasText: /^\s*Size/ })).toBeInViewport({ ratio: 0.95 });
 			await page.screenshot({ path: `${shots}/status-${name}.png` });
 		}

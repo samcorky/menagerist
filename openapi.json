@@ -52055,7 +52055,7 @@
                         "time": "2026-01-01T00:00:00.000000+00:00"
                       }
                     ],
-                    "storage:mediaSize": [
+                    "storage:originalFilesSize": [
                       {
                         "componentType": "datastore",
                         "observedValue": 1610612736,

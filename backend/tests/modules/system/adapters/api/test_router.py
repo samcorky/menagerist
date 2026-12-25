@@ -1023,6 +1023,20 @@ def test_old_system_paths_are_gone(method: str, path: str) -> None:
     assert response.status_code in {404, 405}
 
 
+def test_only_the_administrators_report_measures_sizes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The public probe is polled by anyone, so it never runs the size queries."""
+    size_check = MagicMock()
+    monkeypatch.setattr(dependencies, "DataSizeCheck", size_check)
+
+    get_get_health_ready_use_case(MagicMock(), MagicMock())
+    size_check.assert_not_called()
+
+    get_get_health_ready_detail_use_case(MagicMock(), MagicMock())
+    size_check.assert_called_once()
+
+
 def test_system_operation_ids_are_unchanged() -> None:
     """Moving the paths leaves the generated client's function names alone."""
     schema = create_app().openapi()

@@ -81,7 +81,7 @@
       "sample": 12.5
     },
     {
-      "key": "storage:mediaSize",
+      "key": "storage:originalFilesSize",
       "unit": "bytes",
       "sample": 1610612736
     },
