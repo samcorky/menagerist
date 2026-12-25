@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { ItemImportFieldResponse } from '$lib/api/client';
+import type { ItemImportFieldResponse, PlannedEntityResponse } from '$lib/api/client';
 import {
+	addedByPlan,
 	addedText,
 	BUILT_IN_TARGETS,
 	assignTarget,
@@ -12,6 +13,7 @@ import {
 	deletedRows,
 	fieldTitles,
 	hasName,
+	isMenageristFile,
 	itemsToAdd,
 	keepColumn,
 	keptDetails,
@@ -500,5 +502,31 @@ describe('addedText and waitingText', () => {
 		expect(waitingText(null)).toBe('Starting soon…');
 		expect(waitingText(1)).toBe('Waiting for 1 other import to finish first');
 		expect(waitingText(3)).toBe('Waiting for 3 other imports to finish first');
+	});
+});
+
+describe('a file Menagerist exported', () => {
+	const entity = (kind: string, action: string) => ({ kind, action }) as PlannedEntityResponse;
+	const planOf = (...entities: PlannedEntityResponse[]) => ({
+		ready: true,
+		blockers: [],
+		entities
+	});
+
+	it('is told from a CSV by its name or its type', () => {
+		expect(isMenageristFile({ name: 'Records.JSON', type: '' })).toBe(true);
+		expect(isMenageristFile({ name: 'records', type: 'application/json' })).toBe(true);
+		expect(isMenageristFile({ name: 'records.csv', type: 'text/csv' })).toBe(false);
+	});
+
+	it('counts the items and connections it added', () => {
+		expect(
+			addedByPlan(
+				planOf(entity('item', 'create'), entity('item', 'create'), entity('connection', 'create'))
+			)
+		).toBe('Added 2 items and 1 connection');
+		expect(addedByPlan(planOf(entity('item_type', 'create'), entity('item', 'skip')))).toBe(
+			'Imported the file'
+		);
 	});
 });

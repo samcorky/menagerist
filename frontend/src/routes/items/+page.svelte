@@ -582,7 +582,7 @@
 				<ShareIcon />
 			</IconButton>
 			<IconButton
-				label="Import from a CSV"
+				label="Import items"
 				labelOnTouch={false}
 				onclick={() => goto(resolve('/items/import'))}
 			>

@@ -40,13 +40,13 @@ describe('parseBundleText', () => {
 
 	it('rejects JSON that is not a bundle file, the old presets format included', () => {
 		expect(() => parseBundleText('{"format":"other","presets":[]}')).toThrow(
-			"isn't a Menagerist saved fields file"
+			"isn't a file Menagerist exported"
 		);
 		expect(() => parseBundleText('{"format":"menagerist-presets","version":1,"items":[]}')).toThrow(
-			"isn't a Menagerist saved fields file"
+			"isn't a file Menagerist exported"
 		);
 		expect(() => parseBundleText('{"format":"menagerist-bundle"}')).toThrow(
-			"isn't a Menagerist saved fields file"
+			"isn't a file Menagerist exported"
 		);
 	});
 });

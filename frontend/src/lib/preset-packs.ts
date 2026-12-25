@@ -120,7 +120,7 @@ export function parseBundleText(text: string): PresetBundle {
 		(data as { format?: unknown }).format !== BUNDLE_FORMAT ||
 		!Array.isArray((data as { presets?: unknown }).presets)
 	) {
-		throw new Error("This isn't a Menagerist saved fields file");
+		throw new Error("This isn't a file Menagerist exported");
 	}
 	return data as PresetBundle;
 }
