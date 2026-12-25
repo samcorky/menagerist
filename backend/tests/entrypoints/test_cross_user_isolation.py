@@ -66,6 +66,10 @@ from app.entrypoints.api.shared.bridges.item_companions import (
     get_item_companions,
 )
 from app.entrypoints.api.shared.bridges.job_queue import get_job_queue
+from app.entrypoints.api.shared.bridges.transfer_media import (
+    MediaPackSource,
+    get_media_pack_source,
+)
 from app.entrypoints.api.shared.bridges.transfer_targets import (
     CollectionPackTarget,
     GraphPackTarget,
@@ -257,6 +261,7 @@ if TYPE_CHECKING:
     from httpx2 import Response
 
     from app.modules.collections.ports.unit_of_work import CollectionsRepos
+    from app.modules.graph.ports.unit_of_work import GraphRepos
     from app.modules.media.ports.unit_of_work import MediaRepos
 
 Route = tuple[str, str]
@@ -1059,6 +1064,19 @@ class WorldExternalConditions:
         return False
 
 
+def _media_source(
+    media: MediaRepos, graph: GraphRepos, storage: InMemoryMediaStorage
+) -> Callable[..., MediaPackSource]:
+    """What an export reads its files from, for whoever is asking."""
+
+    def source(actor: Annotated[Actor, Depends(get_current_actor)]) -> MediaPackSource:
+        return MediaPackSource(
+            in_memory_cover_stores(media, graph), actor, storage=storage
+        )
+
+    return source
+
+
 class World:
     """The real app over in-memory repositories for every module."""
 
@@ -1197,6 +1215,7 @@ class World:
         o[get_graph_pack_target] = graph_target
         o[get_collection_pack_target] = collection_target
         o[get_cover_pack_target] = cover_target
+        o[get_media_pack_source] = _media_source(media, graph, storage)
         self.client = TestClient(self.app)
 
     def act_as(self, user_id: uuid.UUID, role: str = "member") -> TestClient:
