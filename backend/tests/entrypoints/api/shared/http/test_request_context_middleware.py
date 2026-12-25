@@ -139,6 +139,17 @@ def test_a_path_that_matches_no_route_is_one_label(
     assert calls == [("GET", "unmatched", 404), ("GET", "unmatched", 404)]
 
 
+def test_an_unusual_method_is_one_label(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A client cannot make new series by inventing methods."""
+    calls = _counted(monkeypatch)
+    client = TestClient(_nested_app())
+
+    client.request("FOO", "/api/v1/things/a")
+    client.request("BAR", "/api/v1/things/a")
+
+    assert [method for method, _route, _status in calls] == ["OTHER", "OTHER"]
+
+
 def test_probes_and_the_scrape_itself_are_not_counted(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

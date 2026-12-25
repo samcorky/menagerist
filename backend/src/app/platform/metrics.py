@@ -37,7 +37,7 @@ _DURATION_BUCKETS: Final = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5,
 def _durations() -> Histogram:
     return Histogram(
         "menagerist_http_request_duration_seconds",
-        "How long API requests took, by method and route pattern.",
+        "Time until the response started, by method and route pattern.",
         ["method", "route"],
         buckets=_DURATION_BUCKETS,
         registry=_REGISTRY,

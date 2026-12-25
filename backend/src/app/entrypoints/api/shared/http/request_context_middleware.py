@@ -26,6 +26,8 @@ _QUIET_PREFIXES = ("/api/health",)
 _METRICS_PATH = "/api/v1/system/metrics"
 # Stands in for a path that matched no route, so a scanner cannot make new series.
 _UNMATCHED_ROUTE = "unmatched"
+# Anyone can send any method token, so only the usual ones are told apart.
+_KNOWN_METHODS = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"})
 
 access_logger = structlog.get_logger("app.access")
 
@@ -72,7 +74,7 @@ def _count(request: Request, status: int, started: float) -> None:
     if not _is_logged(path) or path == _METRICS_PATH:
         return
     record_request(
-        request.method,
+        request.method if request.method in _KNOWN_METHODS else "OTHER",
         _route_pattern(request.scope),
         status,
         time.perf_counter() - started,

@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Annotated, Literal
@@ -1346,7 +1347,7 @@ menagerist_database_bytes 5.24288e+07
 # HELP menagerist_http_requests_total API requests handled, by method, route pattern and status class.
 # TYPE menagerist_http_requests_total counter
 menagerist_http_requests_total{method="GET",route="/api/v1/me",status_class="2xx"} 40.0
-# HELP menagerist_http_request_duration_seconds How long API requests took, by method and route pattern.
+# HELP menagerist_http_request_duration_seconds Time until the response started, by method and route pattern.
 # TYPE menagerist_http_request_duration_seconds histogram
 menagerist_http_request_duration_seconds_bucket{le="0.005",method="GET",route="/api/v1/me"} 0.0
 menagerist_http_request_duration_seconds_bucket{le="0.01",method="GET",route="/api/v1/me"} 0.0
@@ -1395,7 +1396,7 @@ async def get_metrics(
     """
     metrics = await use_case.handle(GetMetricsQuery(), actor)
     return Response(
-        render_metrics(metrics),
+        await asyncio.to_thread(render_metrics, metrics),
         media_type="text/plain; version=0.0.4; charset=utf-8",
         headers={"Cache-Control": "no-store"},
     )

@@ -117,6 +117,17 @@ def test_a_made_directory_is_shared_with_the_workers_and_removed(
     monkeypatch.delenv(DIRECTORY_VARIABLE)
 
 
+def test_a_missing_directory_or_metrics_being_off_means_no_directory(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The variable alone is not enough: metrics must be on and the folder there."""
+    monkeypatch.setenv(DIRECTORY_VARIABLE, str(tmp_path))
+    assert metrics_multiprocess_directory() is None
+    _enable(monkeypatch)
+    monkeypatch.setenv(DIRECTORY_VARIABLE, str(tmp_path / "missing"))
+    assert metrics_multiprocess_directory() is None
+
+
 def test_nothing_is_prepared_while_metrics_are_off() -> None:
     """The server makes no directory and sets no variable."""
     assert prepare_metrics_directory() is None

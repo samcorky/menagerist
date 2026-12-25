@@ -113,6 +113,9 @@ def remove_metrics_directory(directory: Path | None) -> None:
 
 
 def metrics_multiprocess_directory() -> Path | None:
-    """The directory the workers share request counts in, if the server made one."""
+    """The directory the workers share request counts in, if there is one to use."""
     value = os.environ.get("PROMETHEUS_MULTIPROC_DIR")
-    return Path(value) if value else None
+    if not value or not get_api_settings().metrics_enabled:
+        return None
+    directory = Path(value)
+    return directory if directory.is_dir() else None
