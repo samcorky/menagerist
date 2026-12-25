@@ -100,7 +100,13 @@
 		updateConfirmation
 	} from '$lib/query/narrow';
 	import { SearchError, type SearchWarning } from '$lib/query/search';
-	import { combine, countConditions, emptyQuery, removeAt } from '$lib/query/tree';
+	import {
+		combine,
+		countConditions,
+		emptyQuery,
+		removeAt,
+		searchTextTooLong
+	} from '$lib/query/tree';
 	import { pickEmptyLine } from '$lib/empty-lines';
 	import type { Path, Query, SortKey } from '$lib/query/types';
 	import { mapWarnings, pathKey, splitDetail } from '$lib/query/warnings';
@@ -224,8 +230,13 @@
 	// from the item list route, a smart one from the search (`readItems`).
 	const list = new PagedList<NodeResponse, CollectionRead>(readItems);
 	const items = $derived(list.rows);
-	// The search the rows shown came from: the old one while a new one is still running.
-	const rowsQ = $derived(list.rowsFor?.search ?? '');
+	// The search the rows shown came from: the old one while a new one is still running, and
+	// none when the text was too long to apply.
+	const rowsQ = $derived.by(() => {
+		const read = list.rowsFor;
+		const text = read?.search ?? '';
+		return read?.smart && searchTextTooLong(text) ? '' : text;
+	});
 	const loading = $derived(list.loading);
 	const hasMore = $derived(list.hasMore);
 	// The first page of results has arrived; the exact count waits for it.
