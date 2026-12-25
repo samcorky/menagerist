@@ -96,6 +96,34 @@ test('an administrator also sees the checks and a link to the build', async ({ p
 	expect(network.forbidden).toEqual([]);
 });
 
+test('an administrator sees how much the database and the media take up', async ({ page }) => {
+	const shots = process.env.SHOTS_DIR;
+	for (const [name, width, height] of [
+		['desktop', 1280, 900],
+		['phone', 360, 740]
+	] as const) {
+		await page.setViewportSize({ width, height });
+		await page.goto('/status');
+		await page.getByRole('button', { name: 'Show details for Database' }).click();
+		await page.getByRole('button', { name: 'Show details for Storage' }).click();
+
+		const details = page.locator('.status-check-detail:visible');
+		await expect(details.filter({ hasText: /^\s*Size/ })).toContainText(/\d+\.\d [KMGT]iB/);
+		await expect(details.filter({ hasText: 'Original Files Size' })).toContainText(
+			/\d ([KMGT]i)?B/
+		);
+		if (shots) {
+			// Tall enough for both groups at once, and only when they have finished opening.
+			await page.setViewportSize({ width, height: 3000 });
+			await expect(details.filter({ hasText: 'Original Files Size' })).toBeInViewport({
+				ratio: 0.95
+			});
+			await expect(details.filter({ hasText: /^\s*Size/ })).toBeInViewport({ ratio: 0.95 });
+			await page.screenshot({ path: `${shots}/status-${name}.png` });
+		}
+	}
+});
+
 test('selecting a check highlights it until the page is clicked elsewhere', async ({ page }) => {
 	await page.goto('/status');
 	await expect(page.getByTestId('status-build-link')).toBeVisible();

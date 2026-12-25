@@ -52045,6 +52045,24 @@
                         "status": "pass",
                         "time": "2026-01-01T00:00:00.000000+00:00"
                       }
+                    ],
+                    "database:size": [
+                      {
+                        "componentType": "datastore",
+                        "observedValue": 52428800,
+                        "observedUnit": "bytes",
+                        "status": "pass",
+                        "time": "2026-01-01T00:00:00.000000+00:00"
+                      }
+                    ],
+                    "storage:originalFilesSize": [
+                      {
+                        "componentType": "datastore",
+                        "observedValue": 1610612736,
+                        "observedUnit": "bytes",
+                        "status": "pass",
+                        "time": "2026-01-01T00:00:00.000000+00:00"
+                      }
                     ]
                   }
                 }

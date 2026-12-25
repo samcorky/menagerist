@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import Depends
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
+from app.entrypoints.api.shared.bridges.data_size_check import DataSizeCheck
 from app.entrypoints.api.shared.bridges.enrichment_queue_check import (
     EnrichmentQueueCheck,
 )
@@ -96,6 +97,7 @@ from app.platform.units import data_size_bytes
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+    from app.modules.system.ports.readiness_check import ReadinessCheck
     from app.shared_kernel.access_guard import AccessGuard
 
 
@@ -141,6 +143,7 @@ def get_storage_check() -> StorageCheck:
 
 def _readiness_registry(
     session_factory: async_sessionmaker[AsyncSession],
+    *extra: ReadinessCheck,
 ) -> ReadinessCheckRegistry:
     outbound = get_outbound_http_settings()
     return ReadinessCheckRegistry(
@@ -163,6 +166,7 @@ def _readiness_registry(
             SignInProtectionCheck(session_factory),
             EnrichmentSourcesCheck(),
             EnrichmentQueueCheck(),
+            *extra,
         ]
     )
 
@@ -187,7 +191,9 @@ def get_get_health_ready_detail_use_case(
     ],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> GetHealthReadyDetail:
-    return GetHealthReadyDetail(_readiness_registry(session_factory), guard)
+    # Sizes are only for administrators, so the public probe does not pay for them.
+    registry = _readiness_registry(session_factory, DataSizeCheck(session_factory))
+    return GetHealthReadyDetail(registry, guard)
 
 
 def get_get_about_use_case(

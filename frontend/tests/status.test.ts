@@ -94,6 +94,10 @@ describe('formatObservedValue', () => {
 		expect(formatObservedValue(42, 'percent')).toBe('42%');
 		expect(formatObservedValue(12, 'ms')).toBe('12 ms');
 		expect(formatObservedValue(41.7, 'GiB')).toBe('41.70 GiB');
+		expect(formatObservedValue(512, 'bytes')).toBe('512 B');
+		expect(formatObservedValue(52428800, 'bytes')).toBe('50.0 MiB');
+		expect(formatObservedValue(1610612736, 'bytes')).toBe('1.5 GiB');
+		expect(formatObservedValue(1048575, 'bytes')).toBe('1.0 MiB');
 	});
 
 	it('presents storage states in plain language', () => {

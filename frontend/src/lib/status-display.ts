@@ -145,7 +145,9 @@ export function metricIconName(label: string): StatusIconName {
 	if (lower.includes('database') || lower.includes('db')) return 'database';
 	if (lower.includes('migration') || lower.includes('schema')) return 'branch';
 	if (lower.includes('pool') || lower.includes('connection')) return 'gauge';
-	if (lower.includes('storage') || lower.includes('space')) return 'disk';
+	if (lower.includes('storage') || lower.includes('space') || lower.includes('size')) {
+		return 'disk';
+	}
 	if (lower.includes('writable')) return 'pencil';
 	if (lower.includes('version') || lower.includes('build')) return 'package';
 	if (lower.includes('health') || lower.includes('status')) return 'shield';
