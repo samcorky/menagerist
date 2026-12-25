@@ -38,6 +38,10 @@ function imported(over: Partial<ItemImportResponse> = {}): ItemImportResponse {
 describe('importLine', () => {
 	it('says what became of each import', () => {
 		expect(importLine(imported())).toBe('Added 1,204 items');
+		const nothing = { items_added: 0, connections_added: 0 } as ItemImportResponse['result'];
+		expect(importLine(imported({ result: nothing }))).toBe('There was nothing new to add');
+		// An exported file can bring only types or collections, which are not counted.
+		expect(importLine(imported({ kind: 'bundle', result: nothing }))).toBe('Imported the file');
 		expect(importLine(imported({ result: null }))).toBe('Imported the file');
 		expect(importLine(imported({ status: 'queued' }))).toBe('Waiting to be imported');
 		expect(importLine(imported({ status: 'running' }))).toBe('Being imported now');
@@ -94,7 +98,7 @@ describe('keptReason', () => {
 		expect(keptReason({ kind: 'relationship_type', reason: 'needed' })).toBe(
 			'Connection type, needed to restore connections later'
 		);
-		expect(keptReason({ kind: 'file', reason: 'not_allowed' })).toBe("File, couldn't be put back");
+		expect(keptReason({ kind: 'file', reason: 'not_allowed' })).toBe("File, couldn't be undone");
 	});
 });
 
@@ -117,6 +121,12 @@ describe('undoQuestion', () => {
 			)
 		).toBe(
 			'Undo this import? 1 item moves to Recently deleted. Items it changed get their old values back, items it deleted come back, connections it added are removed, pictures and files it added go too. Anything you have changed or used since is kept.'
+		);
+	});
+
+	it('names the types and collections an exported file can bring', () => {
+		expect(undoQuestion(imported({ kind: 'bundle' }))).toContain(
+			'Item types, connection types and collections it made are removed if nothing uses them.'
 		);
 	});
 

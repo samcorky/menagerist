@@ -1,8 +1,10 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import { Undo2 } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import { toast } from 'svelte-sonner';
 	import {
+		getItemImportFile,
 		listItemImportFiles,
 		undoItemImportFile,
 		type ItemImportResponse,
@@ -23,30 +25,48 @@
 	// server; the list is read again until nothing in it is under way. Nothing is drawn until there is
 	// an import, and a failed read only hides it.
 	const LIMITS = [5, 50, 200];
+
+	let {
+		onUndone
+	}: { /** An undo ended, which may have removed item types. */ onUndone?: () => void } = $props();
+
 	let size = $state(0);
 	let imports = $state<ItemImportResponse[]>([]);
 	let more = $state(false);
 	let confirming = $state<string | null>(null);
 	let working = $state(false);
+	let loadingMore = $state(false);
+	// Raised when an undo is asked for, so an answer read before that is not shown after it.
+	let asked = 0;
 	const busy = $derived(imports.some(isBusy));
 
-	async function read(limit: number): Promise<ItemImportResponse[] | null> {
-		const result = await listItemImportFiles({ query: { limit } });
-		if (!result.data) return null;
-		more = nextCursor(result.response?.headers.get('link')) !== null;
-		return result.data;
+	interface Listed {
+		items: ItemImportResponse[];
+		more: boolean;
 	}
 
-	function show(latest: ItemImportResponse[]) {
-		// An undo can take away item types the session has listed.
-		if (
-			imports.some((old) => isUndoing(old) && !latest.some((i) => i.id === old.id && isBusy(i)))
-		) {
-			resetItemTypeCache();
-		}
+	async function read(limit: number): Promise<Listed | null> {
+		const before = asked;
+		const result = await listItemImportFiles({ query: { limit } });
+		if (!result.data || before !== asked) return null;
+		return {
+			items: result.data,
+			more: nextCursor(result.response?.headers.get('link')) !== null
+		};
+	}
+
+	function show(latest: Listed) {
+		const ended = imports.some(
+			(old) => isUndoing(old) && !latest.items.some((i) => i.id === old.id && isUndoing(i))
+		);
 		// A file that was uploaded and never imported is not an import.
-		imports = latest.filter((item) => item.status !== 'uploaded');
-		// Those can fill the first page and hide the imports before them.
+		imports = latest.items.filter((item) => item.status !== 'uploaded');
+		more = latest.more;
+		if (ended) {
+			resetItemTypeCache();
+			onUndone?.();
+		}
+		// Those files can fill the first page and hide the imports before them.
 		if (imports.length === 0 && more && size < LIMITS.length - 1) size += 1;
 	}
 
@@ -69,20 +89,41 @@
 		};
 	});
 
+	// An undo that ends after the person leaves can take away item types the session has listed.
+	onDestroy(() => {
+		if (imports.some(isUndoing)) resetItemTypeCache();
+	});
+
+	async function showOlder() {
+		loadingMore = true;
+		const latest = await read(LIMITS[size + 1]);
+		loadingMore = false;
+		if (!latest) {
+			toast.error("Couldn't read the older imports");
+			return;
+		}
+		size += 1;
+		show(latest);
+	}
+
 	async function undo(item: ItemImportResponse) {
 		working = true;
 		const result = await undoItemImportFile({ path: { file_id: item.id } });
+		// When the answer was lost, or it was undone in another tab, the server knows better.
+		const latest =
+			result.data ?? (await getItemImportFile({ path: { file_id: item.id } })).data ?? null;
 		working = false;
 		confirming = null;
-		if (result.error || !result.data) {
+		asked += 1;
+		if (latest) imports = imports.map((i) => (i.id === latest.id ? latest : i));
+		if (!latest || !(isUndoing(latest) || latest.status === 'undone')) {
 			toast.error("Couldn't undo the import", { description: errorMessage(result.error) });
-			return;
 		}
-		const queued = result.data;
-		imports = imports.map((i) => (i.id === queued.id ? queued : i));
 	}
 
+	/** Where a kept thing is; one that could not be undone may be in Recently deleted. */
 	function address(entry: KeptEntryResponse): string | null {
+		if (entry.reason === 'not_allowed') return null;
 		if (entry.kind === 'item') return resolve('/items/[id]', { id: entry.id });
 		if (entry.kind === 'collection') return resolve('/collections/[id]', { id: entry.id });
 		return null;
@@ -127,7 +168,7 @@
 							<section class="space-y-1 pt-1 text-xs" aria-label="Kept">
 								<h3 class="font-medium">Kept</h3>
 								<ul class="space-y-0.5">
-									{#each item.undo.kept as entry (entry.id)}
+									{#each item.undo.kept as entry, index (index)}
 										{@const href = address(entry)}
 										<li class="break-words">
 											{#if href}
@@ -189,8 +230,15 @@
 				{/each}
 			</ul>
 			{#if more && size < LIMITS.length - 1}
-				<Button type="button" variant="outline" size="sm" onclick={() => (size += 1)}>
-					Show older
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					class="pointer-coarse:h-11"
+					disabled={loadingMore}
+					onclick={() => void showOlder()}
+				>
+					{loadingMore ? 'Reading…' : 'Show older'}
 				</Button>
 			{/if}
 		</Card.Content>

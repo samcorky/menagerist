@@ -1,5 +1,5 @@
 import type { ImportUndoResponse, ItemImportResponse, KeptEntryResponse } from '$lib/api/client';
-import { addedText, filesText } from '$lib/csv-import';
+import { addedText, bundleAddedText, filesText } from '$lib/csv-import';
 
 const count = (n: number, one: string, many: string) =>
 	`${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
@@ -21,7 +21,8 @@ export function importLine(item: ItemImportResponse): string {
 		case 'running':
 			return 'Being imported now';
 		case 'succeeded':
-			return item.result ? addedText(item.result) : 'Imported the file';
+			if (!item.result) return 'Imported the file';
+			return (item.kind === 'bundle' ? bundleAddedText : addedText)(item.result);
 		case 'failed':
 			return item.failure ?? "The items couldn't be added";
 		case 'undone':
@@ -71,7 +72,7 @@ export function keptReason(entry: Pick<KeptEntryResponse, 'kind' | 'reason'>): s
 				? 'has a file of its own'
 				: 'has a connection, file or collection you added',
 		needed: `needed to restore ${entry.kind === 'item_type' ? 'items' : 'connections'} later`,
-		not_allowed: "couldn't be put back"
+		not_allowed: "couldn't be undone"
 	}[entry.reason];
 	return `${KINDS[entry.kind]}, ${why}`;
 }
@@ -96,6 +97,11 @@ export function undoQuestion(item: ItemImportResponse): string {
 			const text = others.join(', ');
 			does.push(`${text.charAt(0).toUpperCase()}${text.slice(1)}.`);
 		}
+	}
+	if (item.kind === 'bundle') {
+		does.push(
+			'Item types, connection types and collections it made are removed if nothing uses them.'
+		);
 	}
 	return ['Undo this import?', ...does, 'Anything you have changed or used since is kept.'].join(
 		' '
