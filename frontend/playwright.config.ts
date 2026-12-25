@@ -200,6 +200,7 @@ export default defineConfig({
 						'**/items-sort.spec.ts',
 						'**/quick-capture.spec.ts',
 						'**/capture-types-unavailable.spec.ts',
+						'**/token-metrics.spec.ts',
 						'**/*.mobile.spec.ts'
 					]
 				},

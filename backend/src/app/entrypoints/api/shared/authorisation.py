@@ -10,6 +10,7 @@ from app.modules.graph.application.permissions import GraphPermission
 from app.modules.identity.application.permissions import IdentityPermission
 from app.modules.media.application.permissions import MediaPermission
 from app.modules.presets.application.permissions import PresetPermission
+from app.modules.system.application.permissions import SystemPermission
 from app.modules.transfer.application.permissions import TransferPermission
 from app.shared_kernel.errors import ForbiddenError
 
@@ -55,19 +56,29 @@ MEMBER_PERMISSIONS: frozenset[Permission] = CONTENT_PERMISSIONS | {
     IdentityPermission.VIEW_PICTURES,
 }
 
+# Held by administrators only, yet a token may carry it: a monitoring system scrapes
+# with a bearer token, as it cannot sign in. A token's owner must still hold it, so a
+# member is never able to grant it.
+TOKEN_ONLY_ADMIN_PERMISSIONS: frozenset[Permission] = frozenset(
+    {SystemPermission.READ_METRICS}
+)
+
 # What a token may be granted: the content permissions minus the backup ones, the
 # irreversible purges and the type deletions, which stay with a signed-in person.
-TOKEN_GRANTABLE_PERMISSIONS: frozenset[Permission] = MEMBER_PERMISSIONS - {
-    IdentityPermission.VIEW_PICTURES,
-    GraphPermission.ITEM_PURGE,
-    GraphPermission.DELETE_NODE_TYPE,
-    GraphPermission.DELETE_EDGE_TYPE,
-    GraphPermission.PURGE_NODE_TYPE_ATTRIBUTE,
-    GraphPermission.PURGE_EDGE_TYPE_ATTRIBUTE,
-    CollectionPermission.COLLECTION_PURGE,
-    BackupPermission.EXPORT_OWN_DATA,
-    BackupPermission.IMPORT_OWN_DATA,
-}
+TOKEN_GRANTABLE_PERMISSIONS: frozenset[Permission] = (
+    MEMBER_PERMISSIONS
+    - {
+        IdentityPermission.VIEW_PICTURES,
+        GraphPermission.ITEM_PURGE,
+        GraphPermission.DELETE_NODE_TYPE,
+        GraphPermission.DELETE_EDGE_TYPE,
+        GraphPermission.PURGE_NODE_TYPE_ATTRIBUTE,
+        GraphPermission.PURGE_EDGE_TYPE_ATTRIBUTE,
+        CollectionPermission.COLLECTION_PURGE,
+        BackupPermission.EXPORT_OWN_DATA,
+        BackupPermission.IMPORT_OWN_DATA,
+    }
+) | TOKEN_ONLY_ADMIN_PERMISSIONS
 
 # Derived: what only administrators hold.
 ADMIN_ONLY_ACTIONS: frozenset[Permission] = ALL_PERMISSIONS - MEMBER_PERMISSIONS

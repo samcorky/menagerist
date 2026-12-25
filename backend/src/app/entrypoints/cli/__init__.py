@@ -413,6 +413,10 @@ def serve(
         upgrade(backup=backup)
     from app.platform import worker_count
     from app.platform.config import get_server_settings
+    from app.platform.config.api import (
+        prepare_metrics_directory,
+        remove_metrics_directory,
+    )
 
     server_settings = get_server_settings()
     requested = server_settings.workers if workers is None else workers
@@ -447,7 +451,12 @@ def serve(
         log_access=access_log,
         log_access_format=GRANIAN_ACCESS_LOG_FORMAT,
     )
-    server.serve()
+    # Before the workers start, so each inherits where to share its request counts.
+    metrics_directory = prepare_metrics_directory()
+    try:
+        server.serve()
+    finally:
+        remove_metrics_directory(metrics_directory)
 
 
 def _enable_migration_logs() -> bool:

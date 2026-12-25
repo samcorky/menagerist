@@ -303,6 +303,11 @@ DIAGNOSTICS = (
     "administrator-only build and update status, not owned content; router tests"
 )
 
+METRICS = (
+    "administrator-only instance totals and request counts, not owned content; "
+    + "router tests"
+)
+
 ALLOWED: dict[Route, str] = {
     (
         "DELETE",
@@ -370,6 +375,7 @@ ALLOWED: dict[Route, str] = {
         "asks the instance's lookup service about a position the caller gave, "
         + "reading and keeping no owned content (use case and router tests)"
     ),
+    ("GET", "/api/v1/system/metrics"): METRICS,
     ("GET", "/api/v1/system/version/detail"): DIAGNOSTICS,
     ("POST", "/api/v1/system/version/check"): DIAGNOSTICS,
     ("DELETE", "/api/v1/enrichment/cache"): (

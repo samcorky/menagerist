@@ -33,6 +33,9 @@ const GRANTABLE = [
 	'transfer:bundle:import'
 ];
 
+// What an administrator is offered: the members' list plus reading metrics.
+const ADMIN_GRANTABLE = [...GRANTABLE, 'system:metrics:read'];
+
 describe('AREAS', () => {
 	it('has plain labels with no colon or graph terms', () => {
 		expect(AREAS.map((a) => a.label)).toEqual([
@@ -43,7 +46,8 @@ describe('AREAS', () => {
 			'Presets',
 			'Example packs',
 			'Catalogue',
-			'Files'
+			'Files',
+			'Metrics'
 		]);
 		for (const area of AREAS) {
 			expect(area.label).not.toContain(':');
@@ -53,7 +57,7 @@ describe('AREAS', () => {
 
 	it('covers every grantable permission exactly once', () => {
 		const all = AREAS.flatMap((a) => [...a.read, ...a.write]);
-		expect([...all].sort()).toEqual([...GRANTABLE].sort());
+		expect([...all].sort()).toEqual([...ADMIN_GRANTABLE].sort());
 	});
 });
 
@@ -80,6 +84,11 @@ describe('presets', () => {
 		expect(grantsForPreset('readWrite', GRANTABLE)).toEqual(GRANTABLE);
 	});
 
+	it('leaves metrics to the Advanced view, even for an administrator', () => {
+		expect(grantsForPreset('read', ADMIN_GRANTABLE)).not.toContain('system:metrics:read');
+		expect(grantsForPreset('readWrite', ADMIN_GRANTABLE)).toEqual(GRANTABLE);
+	});
+
 	it('never includes anything outside the grantable list', () => {
 		const narrow = ['graph:item:read', 'media:item:write'];
 		expect(grantsForPreset('readWrite', narrow)).toEqual(narrow);
@@ -103,6 +112,13 @@ describe('grantsForSelection', () => {
 		expect(grantsForSelection({ items: 'write' }, ['graph:item:read', 'media:item:read'])).toEqual([
 			'graph:item:read'
 		]);
+	});
+
+	it('gives metrics as a read only choice', () => {
+		expect(grantsForSelection({ metrics: 'read' }, ADMIN_GRANTABLE)).toEqual([
+			'system:metrics:read'
+		]);
+		expect(grantsForSelection({ metrics: 'read' }, GRANTABLE)).toEqual([]);
 	});
 
 	it('uses install as the example pack write', () => {
@@ -140,6 +156,12 @@ describe('describeGrants', () => {
 		expect(describeGrants(GRANTABLE)).not.toContain(':');
 		expect(describeGrants(GRANTABLE)).toBe(
 			'Read and write items, item types, collections, media, presets, example packs, catalogue and files'
+		);
+	});
+
+	it('words metrics access as read only', () => {
+		expect(describeGrants(['graph:item:read', 'system:metrics:read'])).toBe(
+			'Read items and metrics'
 		);
 	});
 

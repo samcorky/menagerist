@@ -22,25 +22,27 @@ EXPECTED = sorted(p.value for p in TOKEN_GRANTABLE_PERMISSIONS)
 async def test_a_member_sees_the_nineteen_grantable_content_permissions(
     cases: Cases, make_user: MakeUser, actor_for: ActorFor
 ) -> None:
-    """Backup export and import are not offered."""
+    """Backup export and import are not offered, nor the administrators' metrics."""
     listed = await cases.list_grantable.handle(
         ListGrantablePermissionsQuery(), actor_for(make_user())
     )
 
-    assert listed == EXPECTED
+    assert listed == [p for p in EXPECTED if p != "system:metrics:read"]
     assert len(listed) == 19
     assert not any(p.startswith("backup:") for p in listed)
 
 
-async def test_an_admin_sees_the_same_list(
+async def test_an_admin_also_sees_the_metrics_permission(
     cases: Cases, make_user: MakeUser, actor_for: ActorFor
 ) -> None:
-    """No admin permission is grantable."""
+    """Reading metrics is the one administrator permission a token may carry."""
     listed = await cases.list_grantable.handle(
         ListGrantablePermissionsQuery(), actor_for(make_user(role=Role.ADMIN))
     )
 
     assert listed == EXPECTED
+    assert "system:metrics:read" in listed
+    assert len(listed) == 20
 
 
 async def test_a_permission_the_role_lost_disappears(

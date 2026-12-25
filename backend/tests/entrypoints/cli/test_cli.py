@@ -272,6 +272,65 @@ def test_serve_configures_granian_from_the_given_options(
     assert granian_calls[1] == "served"
 
 
+def test_serve_prepares_the_metrics_directory_before_the_workers_and_removes_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The directory exists when Granian starts, and is cleaned up when it stops."""
+    from app.platform.config import api
+
+    order: list[str] = []
+    made = tmp_path / "metrics"
+
+    class FakeGranian:
+        def __init__(self, **kwargs: object) -> None:
+            order.append("configured")
+
+        def serve(self) -> None:
+            order.append("served")
+
+    monkeypatch.setattr("granian.Granian", FakeGranian)
+
+    def prepare() -> Path:
+        order.append("prepared")
+        return made
+
+    monkeypatch.setattr(api, "prepare_metrics_directory", prepare)
+    monkeypatch.setattr(
+        api,
+        "remove_metrics_directory",
+        lambda directory: order.append(f"removed:{directory == made}"),
+    )
+
+    cli.serve()
+
+    assert order == ["configured", "prepared", "served", "removed:True"]
+
+
+def test_serve_removes_the_metrics_directory_when_the_server_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A crash still cleans up."""
+    from app.platform.config import api
+
+    removed: list[object] = []
+
+    class FakeGranian:
+        def __init__(self, **kwargs: object) -> None:
+            pass
+
+        def serve(self) -> None:
+            raise RuntimeError
+
+    monkeypatch.setattr("granian.Granian", FakeGranian)
+    monkeypatch.setattr(api, "prepare_metrics_directory", lambda: "dir")
+    monkeypatch.setattr(api, "remove_metrics_directory", removed.append)
+
+    with pytest.raises(RuntimeError):
+        cli.serve()
+
+    assert removed == ["dir"]
+
+
 def _skip_migration_lock(monkeypatch: pytest.MonkeyPatch) -> None:
     """Stand in for the database lock, which these tests have no database for."""
     from contextlib import asynccontextmanager

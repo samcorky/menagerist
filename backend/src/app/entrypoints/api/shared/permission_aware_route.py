@@ -90,8 +90,9 @@ def _accepts_token(
     Derived from what the route really does: only `get_current_actor` reads the
     `Authorization` header (identity's own dependencies read the cookie alone), and
     a declared permission must be one a token can hold (administration is
-    session-only). A route with no declared permission, such as the caller's own
-    permission list, accepts a token whenever it resolves its actor that way.
+    session-only, bar `TOKEN_ONLY_ADMIN_PERMISSIONS`). A route with no declared
+    permission, such as the caller's own permission list, accepts a token whenever it
+    resolves its actor that way.
     """
     if get_current_actor not in _calls(get_dependant(path=path, call=endpoint)):
         return False

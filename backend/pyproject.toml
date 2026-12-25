@@ -25,6 +25,7 @@ dependencies = [
     "httpx2>=2.16.0",
     "starlette-compress>=2.0.0",
     "python-dateutil>=4.0.0",
+    "prometheus-client>=0.27.0",
 ]
 
 [dependency-groups]

@@ -1,9 +1,10 @@
+import asyncio
 import hashlib
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Annotated, Literal
 
 from fastapi import APIRouter, Depends, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
@@ -12,6 +13,7 @@ from app.entrypoints.api.shared.http.conditional_request import etag_matches
 from app.entrypoints.api.shared.http.csrf import verify_csrf
 from app.entrypoints.api.shared.http.origin import own_origin
 from app.entrypoints.api.shared.http.problem_response import error_response
+from app.entrypoints.api.shared.http.prometheus_text import render_metrics
 from app.entrypoints.api.shared.permission_aware_route import PermissionAwareRoute
 from app.modules.system.adapters.api.area_lookup_dependencies import get_area_lookup
 from app.modules.system.adapters.api.dependencies import (
@@ -22,6 +24,7 @@ from app.modules.system.adapters.api.dependencies import (
     get_get_health_ready_use_case,
     get_get_health_use_case,
     get_get_map_tiles_use_case,
+    get_get_metrics_use_case,
     get_get_version_detail_use_case,
     get_get_version_use_case,
     get_get_web_app_manifest_use_case,
@@ -51,6 +54,7 @@ from app.modules.system.application.get_health_ready_detail import (
     GetHealthReadyDetailQuery,
 )
 from app.modules.system.application.get_map_tiles import GetMapTiles, GetMapTilesQuery
+from app.modules.system.application.get_metrics import GetMetrics, GetMetricsQuery
 from app.modules.system.application.get_version import GetVersion, GetVersionQuery
 from app.modules.system.application.get_version_detail import (
     GetVersionDetail,
@@ -70,6 +74,7 @@ from app.modules.system.application.run_browser_check import (
     RunBrowserCheckQuery,
 )
 from app.modules.system.domain.browser_check import BrowserCheckResult, BrowserRequest
+from app.modules.system.domain.metrics import MetricsDisabledError
 from app.modules.system.domain.places import MAX_PLACE_TEXT, AreaMatch, PlaceMatch
 from app.modules.system.domain.readiness import (
     CheckObservation as DomainCheckObservation,
@@ -1303,6 +1308,105 @@ async def get_version_detail(
             else ReleaseResponse.from_domain(detail.release)
         ),
         update_checks_enabled=checks_enabled,
+    )
+
+
+_METRICS_EXAMPLE = """\
+# HELP menagerist_info The installed version.
+# TYPE menagerist_info gauge
+menagerist_info{version="1.2.3"} 1.0
+# HELP menagerist_job_runs Kept scheduled-job runs, by job and state. Old runs are pruned.
+# TYPE menagerist_job_runs gauge
+menagerist_job_runs{job="backup",status="succeeded"} 12.0
+# HELP menagerist_job_last_success_timestamp_seconds When each scheduled job last finished successfully.
+# TYPE menagerist_job_last_success_timestamp_seconds gauge
+menagerist_job_last_success_timestamp_seconds{job="backup"} 1.796094e+09
+# HELP menagerist_sign_in_locked Sign-in locks held now: accounts, unknown names and client addresses.
+# TYPE menagerist_sign_in_locked gauge
+menagerist_sign_in_locked{kind="account"} 0.0
+menagerist_sign_in_locked{kind="unknown_name"} 3.0
+menagerist_sign_in_locked{kind="address"} 1.0
+# HELP menagerist_worker_last_heartbeat_timestamp_seconds When a scheduler worker last reported in.
+# TYPE menagerist_worker_last_heartbeat_timestamp_seconds gauge
+menagerist_worker_last_heartbeat_timestamp_seconds 1.798192e+09
+# HELP menagerist_storage_free_bytes Free space on the disk behind each storage area.
+# TYPE menagerist_storage_free_bytes gauge
+menagerist_storage_free_bytes{area="media"} 5.3687091e+10
+# HELP menagerist_items Items that are not in the bin.
+# TYPE menagerist_items gauge
+menagerist_items 1523.0
+# HELP menagerist_users People with an account.
+# TYPE menagerist_users gauge
+menagerist_users 2.0
+# HELP menagerist_media_bytes Size of the stored original files.
+# TYPE menagerist_media_bytes gauge
+menagerist_media_bytes 2.147483648e+09
+# HELP menagerist_database_bytes Size of the database on disk.
+# TYPE menagerist_database_bytes gauge
+menagerist_database_bytes 5.24288e+07
+# HELP menagerist_http_requests_total API requests handled, by method, route pattern and status class.
+# TYPE menagerist_http_requests_total counter
+menagerist_http_requests_total{method="GET",route="/api/v1/me",status_class="2xx"} 40.0
+# HELP menagerist_http_request_duration_seconds Time until the response started, by method and route pattern.
+# TYPE menagerist_http_request_duration_seconds histogram
+menagerist_http_request_duration_seconds_bucket{le="0.005",method="GET",route="/api/v1/me"} 0.0
+menagerist_http_request_duration_seconds_bucket{le="0.01",method="GET",route="/api/v1/me"} 0.0
+menagerist_http_request_duration_seconds_bucket{le="0.025",method="GET",route="/api/v1/me"} 12.0
+menagerist_http_request_duration_seconds_bucket{le="0.05",method="GET",route="/api/v1/me"} 31.0
+menagerist_http_request_duration_seconds_bucket{le="0.1",method="GET",route="/api/v1/me"} 38.0
+menagerist_http_request_duration_seconds_bucket{le="0.25",method="GET",route="/api/v1/me"} 40.0
+menagerist_http_request_duration_seconds_bucket{le="0.5",method="GET",route="/api/v1/me"} 40.0
+menagerist_http_request_duration_seconds_bucket{le="1.0",method="GET",route="/api/v1/me"} 40.0
+menagerist_http_request_duration_seconds_bucket{le="2.5",method="GET",route="/api/v1/me"} 40.0
+menagerist_http_request_duration_seconds_bucket{le="5.0",method="GET",route="/api/v1/me"} 40.0
+menagerist_http_request_duration_seconds_bucket{le="10.0",method="GET",route="/api/v1/me"} 40.0
+menagerist_http_request_duration_seconds_bucket{le="30.0",method="GET",route="/api/v1/me"} 40.0
+menagerist_http_request_duration_seconds_bucket{le="+Inf",method="GET",route="/api/v1/me"} 40.0
+menagerist_http_request_duration_seconds_count{method="GET",route="/api/v1/me"} 40.0
+menagerist_http_request_duration_seconds_sum{method="GET",route="/api/v1/me"} 1.37
+"""  # noqa: E501 - lines of the Prometheus text format cannot be wrapped
+
+
+@router.get(
+    "/metrics",
+    summary="Prometheus metrics",
+    operation_id="get_metrics",
+    response_class=PlainTextResponse,
+    responses={
+        200: {
+            "description": "Metrics in the Prometheus text format.",
+            "content": {
+                "text/plain": {
+                    "schema": {
+                        "type": "string",
+                        "description": "One line per series, after its help and type.",
+                    },
+                    "example": _METRICS_EXAMPLE,
+                }
+            },
+        },
+        **error_response(ForbiddenError, detail=_FORBIDDEN),
+        **error_response(
+            MetricsDisabledError,
+            detail="Metrics are not turned on for this deployment.",
+        ),
+    },
+)
+async def get_metrics(
+    use_case: Annotated[GetMetrics, Depends(get_get_metrics_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> Response:
+    """Report requests, scheduled-job runs, storage and totals (administrators).
+
+    Off unless the deployment sets `MENAGERIST_API_METRICS_ENABLED`; then it answers
+    404. Read it with a personal access token that has `system:metrics:read`, as a
+    monitoring system cannot sign in. Nothing is labelled by person, item or path.
+    """
+    metrics = await use_case.handle(GetMetricsQuery(), actor)
+    return Response(
+        await asyncio.to_thread(render_metrics, metrics),
+        media_type="text/plain; version=0.0.4; charset=utf-8",
+        headers={"Cache-Control": "no-store"},
     )
 
 
