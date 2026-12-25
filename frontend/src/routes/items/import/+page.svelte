@@ -24,6 +24,7 @@
 	import { errorMessage, uploadErrorMessage } from '$lib/api/errors';
 	import * as Breadcrumb from '$lib/components/ui/breadcrumb/index.js';
 	import BundleImport from '$lib/components/bundle-import.svelte';
+	import EarlierImports from '$lib/components/earlier-imports.svelte';
 	import CollapsibleSection from '$lib/components/collapsible-section.svelte';
 	import FileDrop from '$lib/components/file-drop.svelte';
 	import ImportPictures from '$lib/components/import-pictures.svelte';
@@ -960,4 +961,7 @@
 			{/if}
 		</Card.Content>
 	</Card.Root>
+	{#if step === 'choose'}
+		<EarlierImports />
+	{/if}
 </Page>
