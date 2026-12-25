@@ -12,7 +12,7 @@ import type {
 import { generateFieldKey } from '$lib/field-key';
 import type { ImportPlan } from '$lib/import-plan';
 
-/** Where a column goes: `name`, `description`, `tags`, a field's key, or nowhere. */
+/** Where a column goes: a built-in, a field's key, `$cover`, `$files`, or nowhere. */
 export type Target = string | null;
 
 /** A column kept as each item's own field: its name and kind. The key is made when sending. */
@@ -67,10 +67,26 @@ export const BUILT_IN_TARGETS: { value: 'name' | 'description' | 'tags'; label: 
 	{ value: 'tags', label: 'Tags' }
 ];
 
+/** What a column of file names can fill on any item, when a zip came with the CSV. */
+export const PICTURE_TARGETS = [
+	{ value: '$cover', label: 'Cover picture' },
+	{ value: '$files', label: 'Pictures and files' }
+];
+
+/** The targets that take file names: a cover, loose files, or one of the type's picture fields. */
+export function pictureTargets(fields: ItemImportFieldResponse[]): string[] {
+	return [
+		...PICTURE_TARGETS.map((t) => t.value),
+		...fields.filter((f) => f.kind === 'media').map((f) => f.key)
+	];
+}
+
 export interface TargetOption {
 	value: string;
 	label: string;
 	disabled: boolean;
+	/** Said after the label of one that cannot be chosen. */
+	note?: string;
 	/** Why it cannot be chosen. */
 	hint?: string;
 }
@@ -78,18 +94,26 @@ export interface TargetOption {
 /**
  * What a column can be matched to: the built-ins, then the type's fields. A place can come from one
  * column ("51.5, -0.1") or from a latitude column and a longitude column, so it has three entries,
- * and a fourth, a column of addresses to look up, where address lookup is on.
+ * and a fourth, a column of addresses to look up, where address lookup is on. `withPictures` is
+ * for a CSV that came in a zip.
  */
 export function targetOptions(
 	fields: ItemImportFieldResponse[],
-	addressLookup = false
+	addressLookup = false,
+	withPictures = false
 ): TargetOption[] {
 	return [
 		...BUILT_IN_TARGETS.map((t) => ({ value: t.value, label: t.label, disabled: false })),
+		...(withPictures ? PICTURE_TARGETS.map((t) => ({ ...t, disabled: false })) : []),
 		...fields.flatMap((f): TargetOption[] => {
 			const base = {
 				disabled: !f.importable,
-				hint: f.importable ? undefined : (f.reason ?? undefined)
+				hint: f.importable ? undefined : (f.reason ?? undefined),
+				note: f.importable
+					? undefined
+					: f.kind === 'media'
+						? 'needs a zip with the files'
+						: 'not supported yet'
 			};
 			if (f.kind !== 'location') return [{ value: f.key, label: f.title, ...base }];
 			return [
@@ -250,12 +274,14 @@ export function mappingEntries(choices: ColumnChoice[], fieldKeys: string[]): Co
 	});
 }
 
-/** The columns that can recognise rows imported before: the name, a field, or a kept detail. */
-export function keyColumns(choices: ColumnChoice[]): string[] {
+/**
+ * The columns that can recognise rows imported before: the name, a field, or a kept detail.
+ * `pictures` are the targets that take file names, which say nothing about which item it is.
+ */
+export function keyColumns(choices: ColumnChoice[], pictures: string[] = []): string[] {
+	const never = ['description', 'tags', ...pictures];
 	return choices
-		.filter(
-			(c) => c.extra || (c.target !== null && c.target !== 'description' && c.target !== 'tags')
-		)
+		.filter((c) => c.extra || (c.target !== null && !never.includes(c.target)))
 		.map((c) => c.column);
 }
 
@@ -318,10 +344,22 @@ export function bundleAddedText(result: {
 	connections_added: number;
 	files_added?: number;
 }): string {
-	if (result.items_added === 0) return 'Imported the file';
-	const files = result.files_added ?? 0;
-	const pictures = files > 0 ? `, with ${filesText(files)}` : '';
-	return `${addedText(result)}${pictures}`;
+	return result.items_added === 0 ? 'Imported the file' : addedText(result);
+}
+
+/** What is said of the files in the zip that no row names. */
+export function unusedText(n: number): string {
+	if (n === 0) return '';
+	return n === 1
+		? '1 other file in it is not named by any row, so it is left out.'
+		: `${count(n)} other files in it are not named by any row, so they are left out.`;
+}
+
+/** What happens to the file names that cannot be used. */
+export function pictureProblemsText(n: number): string {
+	return n === 1
+		? "1 file name can't be used. Its item is still added, without that file."
+		: `${count(n)} file names can't be used. Their items are still added, without those files.`;
 }
 
 /** "1 picture or file", "214 pictures and files". */
@@ -329,8 +367,11 @@ export function filesText(n: number): string {
 	return n === 1 ? '1 picture or file' : `${n.toLocaleString('en-GB')} pictures and files`;
 }
 
-/** The type to upload a file Menagerist exported as, or null for anything else, such as a CSV. */
-export function menageristFileType(file: { name: string; type: string }): string | null {
+/**
+ * The type to upload a zip or a JSON file as, or null for anything else, such as a CSV. A zip may be
+ * an export or a CSV with its pictures; the server's answer to the upload says which.
+ */
+export function uploadType(file: { name: string; type: string }): string | null {
 	if (/\.zip$/i.test(file.name)) return 'application/zip';
 	if (/\.json$/i.test(file.name)) return 'application/json';
 	if (/zip/.test(file.type)) return 'application/zip';
@@ -367,6 +408,20 @@ export function confirmText(added: number, updated = 0, deleted = 0): string {
 	return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** The button of an import, which may change no item and still add connections or pictures. */
+export function importText(plan: ImportPlan & { pictures?: { files: number } | null }): string {
+	const counts = [itemsToAdd(plan), itemsToUpdate(plan), itemsToDelete(plan)] as const;
+	if (counts.some((n) => n > 0)) return confirmText(...counts);
+	const connections = plan.entities.filter(
+		(e) => e.kind === 'connection' && e.action === 'create'
+	).length;
+	if (connections > 0) {
+		return `Add ${count(connections)} ${connections === 1 ? 'connection' : 'connections'}`;
+	}
+	// The plan does not look at the items' own files, so there may be none.
+	return plan.pictures?.files ? 'Add any new pictures and files' : confirmText(...counts);
+}
+
 /** "1,204 rows, 6 columns". */
 export function rowsAndColumns(
 	inspection: Pick<ItemImportInspectionResponse, 'row_count' | 'headers'>
@@ -398,15 +453,15 @@ export function addedText(result: {
 	items_updated?: number;
 	items_deleted?: number;
 	connections_added: number;
+	files_added?: number;
 }): string {
+	const files = result.files_added ?? 0;
 	const count = (n: number, one: string, many: string) =>
 		`${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
 	const updated = result.items_updated ?? 0;
 	const deleted = result.items_deleted ?? 0;
 	const parts = [];
-	if (result.items_added > 0 || (updated === 0 && deleted === 0)) {
-		parts.push(count(result.items_added, 'item', 'items'));
-	}
+	if (result.items_added > 0) parts.push(count(result.items_added, 'item', 'items'));
 	if (result.connections_added > 0) {
 		parts.push(count(result.connections_added, 'connection', 'connections'));
 	}
@@ -414,6 +469,8 @@ export function addedText(result: {
 	if (parts.length > 0) segments.push(`added ${parts.join(' and ')}`);
 	if (updated > 0) segments.push(`updated ${count(updated, 'item', 'items')}`);
 	if (deleted > 0) segments.push(`deleted ${count(deleted, 'item', 'items')}`);
+	if (files > 0) segments.push(`${segments.length > 0 ? 'with' : 'added'} ${filesText(files)}`);
+	if (segments.length === 0) return 'There was nothing new to add';
 	const text = segments.join(', ');
 	return text.charAt(0).toUpperCase() + text.slice(1);
 }

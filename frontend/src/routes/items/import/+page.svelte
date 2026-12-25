@@ -14,8 +14,10 @@
 		type ConnectionEnd,
 		type DayMonthOrder,
 		type ExtraFieldKind,
+		type ImportKind,
 		type ImportOptionsBody,
 		type ItemImportInspectionResponse,
+		type ItemImportPlanResponse,
 		type ItemImportResponse,
 		type NameLookup
 	} from '$lib/api/client';
@@ -24,6 +26,8 @@
 	import BundleImport from '$lib/components/bundle-import.svelte';
 	import CollapsibleSection from '$lib/components/collapsible-section.svelte';
 	import FileDrop from '$lib/components/file-drop.svelte';
+	import ImportPictures from '$lib/components/import-pictures.svelte';
+	import ImportResult from '$lib/components/import-result.svelte';
 	import Page from '$lib/components/page.svelte';
 	import PlanPreview from '$lib/components/plan-preview.svelte';
 	import ProgressPanel from '$lib/components/progress-panel.svelte';
@@ -42,7 +46,6 @@
 		addedText,
 		assignTarget,
 		choicesFrom,
-		confirmText,
 		CONNECT,
 		connectColumn,
 		connectionEntries,
@@ -52,35 +55,37 @@
 		encodingName,
 		fieldTitles,
 		hasName,
-		itemsToAdd,
-		itemsToDelete,
-		itemsToUpdate,
+		importText,
 		KEEP,
 		keepColumn,
 		keptDetails,
-		menageristFileType,
 		KEPT_KINDS,
 		keyColumns,
 		keyFieldFor,
 		mappingEntries,
 		MAX_CONNECTED,
 		MAX_KEPT,
+		filesText,
 		namedToCreate,
+		pictureTargets,
 		renameKept,
 		rowEndOptions,
 		rowsAndColumns,
 		setKeptKind,
 		targetOptions,
+		uploadType,
 		waitingText,
 		type ColumnChoice
 	} from '$lib/csv-import';
-	import { LISTED, type ImportPlan } from '$lib/import-plan';
+	import { formatSize } from '$lib/format-size';
+	import { LISTED } from '$lib/import-plan';
 	import { ConnectionLookups } from '$lib/query/connection-lookups.svelte';
 
 	// Three steps on one page: choose the file and the item type, match columns to fields, then
 	// preview what would be added. The file is uploaded once and named by its id after that;
 	// adding the items runs on the server, which this page follows until it ends.
-	// A file Menagerist exported says what it holds, so it skips the matching (`bundle`).
+	// A file Menagerist exported says what it holds, so it skips the matching (`bundle`). A zip can be
+	// one, or a CSV with its pictures, and only the server can tell: until it has, `kind` is null.
 	type Step = 'choose' | 'match' | 'preview' | 'adding' | 'bundle';
 
 	const SEPARATORS = [
@@ -98,7 +103,10 @@
 
 	let step = $state<Step>('choose');
 	let file = $state<File | null>(null);
-	const exported = $derived(file !== null && menageristFileType(file) !== null);
+	// What the server found the file to be, or what it can only be.
+	let kind = $state<ImportKind | null>(null);
+	const exported = $derived(kind === 'bundle');
+	const undecided = $derived(file !== null && kind === null);
 	const steps = $derived(
 		exported ? ['Choose file', 'Preview'] : ['Choose file', 'Match columns', 'Preview']
 	);
@@ -106,6 +114,11 @@
 	const stepIndex = $derived(step === 'choose' ? 0 : step === 'match' ? 1 : steps.length - 1);
 	// The uploaded copy of `file`, once it has gone to the server.
 	let fileId = $state<string | null>(null);
+	let left = false;
+	// Adding has been asked for, so the file may be the server's even if no answer came.
+	let asked = false;
+	// An uploaded export, which `BundleImport` looks after once it has it.
+	let bundleId = $state<string | null>(null);
 	// The import adding the items, as last read back.
 	let running = $state<ItemImportResponse | null>(null);
 	let itemType = $state<string | null>(null);
@@ -113,7 +126,7 @@
 	let dateOrder = $state<DayMonthOrder>('day_first');
 	let inspection = $state<ItemImportInspectionResponse | null>(null);
 	let choices = $state<ColumnChoice[]>([]);
-	let plan = $state<ImportPlan | null>(null);
+	let plan = $state<ItemImportPlanResponse | null>(null);
 	// The extra details the type's items already have, for naming a kept column after one.
 	let itemFields = $state<ItemField[]>([]);
 	let loading = $state(false);
@@ -133,7 +146,9 @@
 	let lookupOn = $state(false);
 	void addressLookup().then((on) => (lookupOn = on));
 
-	const options = $derived(inspection ? targetOptions(inspection.fields, lookupOn) : []);
+	const options = $derived(
+		inspection ? targetOptions(inspection.fields, lookupOn, !!inspection.files) : []
+	);
 	const kept = $derived(keptDetails(choices));
 	// Every kept detail needs a name, as every item does.
 	const named = $derived(hasName(choices) && kept.every((detail) => detail.title.trim() !== ''));
@@ -142,13 +157,18 @@
 	const ready = $derived(named && connectionsReady(choices));
 	// A blocked run adds nothing, so it lists no items as about to be added.
 	const shown = $derived(plan && !plan.ready ? { ...plan, entities: [] } : plan);
-	const keyChoices = $derived(keyColumns(choices));
+	const keyChoices = $derived(keyColumns(choices, pictureTargets(inspection?.fields ?? [])));
 	// A column matched elsewhere since it was chosen no longer recognises rows.
 	const activeKey = $derived(
 		keyColumn !== null && keyChoices.includes(keyColumn) ? keyColumn : null
 	);
 	const titles = $derived(inspection ? fieldTitles(choices, inspection.fields) : {});
 	const deleted = $derived(plan ? deletedRows(plan, restore) : []);
+	// Whether some rows are items the person has already, which can still get new pictures.
+	const recognised = $derived(
+		// Not the items a connected column names, or those the file no longer has.
+		plan?.entities.some((e) => e.ref.startsWith('row-') && !!e.matched_id && !e.deleted) ?? false
+	);
 	const toCreate = $derived(plan?.ready ? namedToCreate(plan) : []);
 
 	/** A different file or item type means the old matching no longer applies. */
@@ -172,40 +192,68 @@
 
 	// Leaving before adding the items removes the uploaded copy; once queued it is the server's.
 	onDestroy(() => {
-		if (step !== 'adding') discardUpload();
+		left = true;
+		if (!asked) discardUpload();
 	});
+
+	/** What a file is by its type alone, or null for a zip, which has to be looked into. */
+	function kindByName(chosen: File): ImportKind | null {
+		const type = uploadType(chosen);
+		if (type === null) return 'csv';
+		return type === 'application/json' ? 'bundle' : null;
+	}
 
 	function chooseFile(files: FileList | File[]) {
 		discardUpload();
 		file = files[0] ?? null;
+		kind = file ? kindByName(file) : null;
 		startAgain();
 	}
 
 	/** Upload the chosen file once; later steps name it by id. */
 	async function uploaded(chosen: File): Promise<string | null> {
 		if (fileId) return fileId;
+		const type = uploadType(chosen);
 		const result = await uploadItemImportFile({
 			body: chosen,
-			headers: { 'X-Filename': encodeURIComponent(chosen.name) }
+			headers: {
+				'X-Filename': encodeURIComponent(chosen.name),
+				...(type && { 'Content-Type': type })
+			}
 		});
 		if (result.error || !result.data) {
 			fileError = uploadErrorMessage(result);
 			return null;
 		}
 		fileId = result.data.id;
+		if (left) {
+			discardUpload();
+			return null;
+		}
+		kind = result.data.kind;
 		return fileId;
 	}
 
 	async function readFile() {
+		if (!file || loading || ((kind === 'csv' || kind === 'csv_zip') && !itemType)) return;
+		loading = true;
+		fileError = null;
+		const wasUndecided = undecided;
+		const id = await uploaded(file);
+		if (!id) {
+			loading = false;
+			return;
+		}
 		if (exported) {
+			loading = false;
+			bundleId = id;
+			fileId = null;
 			step = 'bundle';
 			return;
 		}
-		if (!file || !itemType || loading) return;
-		loading = true;
-		fileError = null;
-		const id = await uploaded(file);
-		if (!id) {
+		// The zip turned out to hold a CSV, so its item type is asked for now: one still chosen from an
+		// earlier file has not been on screen for this one.
+		if (!itemType || wasUndecided) {
 			loading = false;
 			return;
 		}
@@ -332,13 +380,17 @@
 	async function addItems() {
 		if (busy || !fileId || !itemType) return;
 		busy = true;
+		asked = true;
 		const result = await importItemImportFile({ path: { file_id: fileId }, body: importOptions() });
+		// Asked twice, as when the first answer was lost, the server says it is already on its way.
+		const current = result.data ?? (await readImport(fileId));
 		busy = false;
-		if (result.error || !result.data) {
+		if (!current || current.status === 'uploaded') {
+			if (current) asked = false;
 			toast.error("Couldn't add the items", { description: errorMessage(result.error) });
 			return;
 		}
-		running = result.data;
+		running = current;
 		step = 'adding';
 	}
 
@@ -365,6 +417,8 @@
 
 	$effect(() => {
 		if (step !== 'adding' || running?.status !== 'succeeded') return;
+		// Files that were left out are listed here first.
+		if (running.result?.files_refused) return;
 		toast.success(
 			addedText(running.result ?? { items_added: 0, items_deleted: 0, connections_added: 0 })
 		);
@@ -374,8 +428,11 @@
 	/** After a failed import the file has gone, so it is chosen again from the start. */
 	function tryAgain() {
 		running = null;
+		asked = false;
 		fileId = null;
+		bundleId = null;
 		file = null;
+		kind = null;
 		startAgain();
 		step = 'choose';
 	}
@@ -410,11 +467,23 @@
 					{#if exported}
 						A file exported from Menagerist brings its item types, fields and connections, and any
 						pictures and files in it.
+					{:else if undecided}
+						A zip can be items exported from Menagerist, or a CSV together with the pictures and
+						files its rows name.
+					{:else if kind === 'csv_zip'}
+						This zip has a CSV and its pictures. Choose the item type its rows become.
 					{:else}
-						A CSV, where each row becomes an item, or a file exported from Menagerist.
+						A CSV, where each row becomes an item, or a file exported from Menagerist. To bring
+						pictures too, zip them with the CSV and name each one in its row.
 					{/if}
 				{:else if step === 'match' && inspection}
 					{rowsAndColumns(inspection)}. Read as {encodingName(inspection.encoding)}.
+					{#if inspection.files === 0}
+						The zip has no pictures or files beside the CSV.
+					{:else if inspection.files != null}
+						The zip has {filesText(inspection.files)}. A column can name them, such as
+						<span class="font-mono">sleeve.jpg</span>.
+					{/if}
 				{/if}
 			</Card.Description>
 		</Card.Header>
@@ -431,10 +500,14 @@
 					/>
 					{#if fileError}
 						<p class="text-sm text-destructive" role="alert">{fileError}</p>
+					{:else if loading && file && !fileId}
+						<p class="text-sm text-muted-foreground" role="status">
+							Uploading {file.name} ({formatSize(file.size)})…
+						</p>
 					{/if}
 				</div>
 
-				{#if !exported}
+				{#if !exported && !undecided}
 					<div class="space-y-2">
 						<p class="text-sm font-medium">Item type</p>
 						<TypePicker
@@ -480,14 +553,14 @@
 					</Button>
 					<Button
 						class="pointer-coarse:h-11"
-						disabled={!file || (!exported && !itemType) || loading}
+						disabled={!file || (!exported && !undecided && !itemType) || loading}
 						onclick={readFile}
 					>
 						{loading ? 'Reading…' : 'Next'}
 					</Button>
 				</div>
-			{:else if step === 'bundle' && file}
-				<BundleImport {file} onBack={() => (step = 'choose')} onGone={tryAgain} />
+			{:else if step === 'bundle' && bundleId}
+				<BundleImport fileId={bundleId} onBack={() => (step = 'choose')} onGone={tryAgain} />
 			{:else if step === 'match'}
 				<div class="space-y-3">
 					<div
@@ -521,7 +594,7 @@
 											disabled={option.disabled}
 											title={option.hint}
 										>
-											{option.label}{option.disabled ? ' (not supported yet)' : ''}
+											{option.label}{option.note ? ` (${option.note})` : ''}
 										</NativeSelectOption>
 									{/each}
 									<NativeSelectOption
@@ -715,7 +788,8 @@
 						</NativeSelect>
 						<p class="text-xs text-muted-foreground">
 							Pick a column that is different on every row, such as an ID. Importing the file again
-							then adds only the new rows, and leaves out any you deleted.
+							then adds only the new rows{inspection?.files ? ' and pictures' : ''}, and leaves out
+							any you deleted.
 						</p>
 					</div>
 				{/if}
@@ -777,6 +851,8 @@
 					<div class="flex justify-end">
 						<Button class="pointer-coarse:h-11" onclick={tryAgain}>Choose a file</Button>
 					</div>
+				{:else if running.status === 'succeeded' && running.result?.files_refused}
+					<ImportResult result={running.result} text={addedText(running.result)} />
 				{:else}
 					<ProgressPanel
 						snapshot={running.status === 'running' ? (running.progress ?? null) : null}
@@ -865,17 +941,17 @@
 						{/if}
 					</section>
 				{/if}
+				{#if plan?.pictures}
+					<ImportPictures pictures={plan.pictures} again={recognised} />
+				{/if}
 				<PlanPreview
 					plan={shown}
 					{loading}
 					{busy}
 					error={planError}
 					fieldTitles={titles}
-					confirmLabel={confirmText(
-						plan ? itemsToAdd(plan) : 0,
-						plan ? itemsToUpdate(plan) : 0,
-						plan ? itemsToDelete(plan) : 0
-					)}
+					alsoAdds={recognised && (plan?.pictures?.files ?? 0) > 0}
+					confirmLabel={plan ? importText(plan) : 'Add'}
 					onChooseDelete={wholeSource ? chooseDelete : undefined}
 					cancelLabel="Back"
 					onCancel={() => (step = 'match')}

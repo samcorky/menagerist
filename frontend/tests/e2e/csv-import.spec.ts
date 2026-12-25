@@ -12,7 +12,7 @@ const edgeTypeIds: string[] = [];
 
 test.afterEach(async ({ request }) => {
 	const nodes = await listAll<{ id: string; name: string }>(request, '/api/v1/nodes');
-	for (const node of nodes.filter((n) => n.name.startsWith(prefix))) {
+	for (const node of nodes.filter((n) => prefix && n.name.startsWith(prefix))) {
 		await request.delete(`/api/v1/nodes/${node.id}`);
 	}
 	for (const id of edgeTypeIds.splice(0)) await request.delete(`/api/v1/edge-types/${id}`);
@@ -575,4 +575,36 @@ test('screenshots: waiting, adding and a failed import', async ({ page, request 
 	};
 	await expect(page.getByText("The items couldn't be added")).toBeVisible();
 	await page.screenshot({ path: `${dir}/csv-failed.png` });
+});
+
+test('leaving straight after Add does not take a CSV back', async ({ page, request }) => {
+	const type = await makeType(request);
+	prefix = uniqueName('Left').replace(/\W+/g, '');
+	let removed = false;
+	await page.route('**/api/v1/imports/items/*/run', async (route) => {
+		const response = await route.fetch();
+		await page.waitForTimeout(1000);
+		await route.fulfill({ response }).catch(() => {});
+	});
+	await page.route('**/api/v1/imports/items/*', async (route) => {
+		if (route.request().method() === 'DELETE') removed = true;
+		await route.continue();
+	});
+	await chooseFileAndType(page, csv([`${prefix}A,cover,yes`]), type.label);
+	await page.getByRole('button', { name: 'Preview' }).click();
+	const queued = page.waitForRequest('**/run');
+	await page.getByRole('button', { name: 'Add 1 item' }).click();
+	await queued;
+	await page.getByRole('link', { name: 'Collections', exact: true }).first().click();
+	await expect(page).toHaveURL(/\/collections$/);
+	await expect
+		.poll(
+			async () => {
+				const nodes = await listAll<{ name: string }>(request, '/api/v1/nodes');
+				return nodes.filter((n) => n.name.startsWith(prefix)).length;
+			},
+			{ timeout: 60_000 }
+		)
+		.toBe(1);
+	expect(removed).toBe(false);
 });
