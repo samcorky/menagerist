@@ -37,9 +37,14 @@ from app.modules.graph.application.restore_edge_type import RestoreEdgeType
 from app.modules.graph.application.restore_node import RestoreNode
 from app.modules.graph.application.restore_node_type import RestoreNodeType
 from app.modules.graph.application.undo_entry import EntryUndoer
-from app.modules.graph.application.undo_import import ImportUndoTools, UndoImport
+from app.modules.graph.application.undo_import import (
+    ImportUndoTools,
+    UndoImport,
+    UndoImportCommand,
+)
 from app.modules.graph.application.update_edge import UpdateEdge
 from app.modules.graph.application.update_node import UpdateNode
+from app.modules.graph.domain.history import SubjectKind
 from app.modules.graph.domain.import_undo import KeptReason
 from app.modules.media.adapters.persistence.unit_of_work import (
     build_media_repos,
@@ -56,6 +61,15 @@ from app.modules.media.application.undo_media_change import UndoMediaChange
 from app.modules.media.application.update_media import UpdateMedia
 from app.modules.media.domain.media_attachment import AttachmentTarget
 from app.modules.presets.adapters.persistence.unit_of_work import build_preset_repos
+from app.modules.transfer.domain.item_import import (
+    MAX_KEPT_LISTED,
+    KeptBecause,
+    KeptEntry,
+    KeptKind,
+    UndoOutcome,
+)
+from app.modules.transfer.ports.import_undoer import TakenBack
+from app.shared_kernel.content_filter import ContentFilter
 from app.shared_kernel.errors import DomainError
 from app.shared_kernel.paging import PageRequest
 from app.shared_kernel.progress import NULL_PROGRESS
@@ -69,11 +83,11 @@ if TYPE_CHECKING:
 
     from app.modules.collections.ports.unit_of_work import CollectionsRepos
     from app.modules.graph.domain.history import HistoryEntry
+    from app.modules.graph.domain.import_undo import ImportUndone
     from app.modules.media.ports.media_storage import MediaStoragePort
     from app.modules.media.ports.unit_of_work import MediaRepos
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
-    from app.shared_kernel.content_filter import ContentFilter
     from app.shared_kernel.progress import ProgressReporter
 
 _PAGE = 200
@@ -246,4 +260,71 @@ def _file_undo(
             set_cover=SetMediaCover(uow, guard),
             clear_cover=ClearMediaCover(uow, guard),
         )
+    )
+
+
+_KINDS = {
+    SubjectKind.ITEM: KeptKind.ITEM,
+    SubjectKind.CONNECTION: KeptKind.CONNECTION,
+    SubjectKind.MEDIA: KeptKind.FILE,
+    SubjectKind.NODE_TYPE: KeptKind.ITEM_TYPE,
+    SubjectKind.EDGE_TYPE: KeptKind.RELATIONSHIP_TYPE,
+    SubjectKind.COLLECTION: KeptKind.COLLECTION,
+}
+
+
+class ModulesImportUndoer:
+    """Implements the transfer module's `ImportUndoer` over the graph's history."""
+
+    def __init__(
+        self,
+        session_factory: async_sessionmaker[AsyncSession],
+        storage: MediaStoragePort,
+    ) -> None:
+        self._session_factory = session_factory
+        self._storage = storage
+
+    async def did_anything(self, import_id: uuid.UUID) -> bool:
+        """Whether the history has an entry of the import."""
+        async with self._session_factory() as session:
+            history = build_graph_repos(session).history
+            # all-users: the worker asks about an import it has just run.
+            scope = ContentFilter.everyone()
+            return history is not None and await history.has_run(import_id, scope=scope)
+
+    async def undo(
+        self, import_id: uuid.UUID, actor: Actor, progress: ProgressReporter
+    ) -> TakenBack:
+        """Undo the import's run, and say so in the transfer module's terms."""
+        async with open_undo_import(
+            self._session_factory, actor, self._storage, progress
+        ) as use_case:
+            return _taken_back(
+                await use_case.handle(UndoImportCommand(run_id=import_id), actor)
+            )
+
+
+def _taken_back(done: ImportUndone) -> TakenBack:
+    return TakenBack(
+        outcome=UndoOutcome(
+            items_removed=done.items_removed,
+            items_reverted=done.items_reverted,
+            items_restored=done.items_restored,
+            connections_removed=done.connections_removed,
+            files_removed=done.files_removed,
+            types_removed=done.types_removed,
+            collections_removed=done.collections_removed,
+            kept_count=len(done.kept),
+            kept=tuple(
+                KeptEntry(
+                    kind=_KINDS[kept.kind],
+                    id=kept.subject_id,
+                    label=kept.label,
+                    reason=KeptBecause(kept.reason.value),
+                )
+                for kept in done.kept[:MAX_KEPT_LISTED]
+            ),
+        ),
+        gone=frozenset(done.gone),
+        reverted=done.reverted,
     )

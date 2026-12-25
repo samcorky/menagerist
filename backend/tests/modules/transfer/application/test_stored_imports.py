@@ -8,6 +8,9 @@ from unittest.mock import Mock
 
 import pytest
 
+from app.modules.transfer.adapters.persistence.in_memory_import_undoer import (
+    InMemoryImportUndoer,
+)
 from app.modules.transfer.adapters.persistence.unit_of_work import (
     create_in_memory_transfer_uow,
 )
@@ -35,6 +38,8 @@ from app.modules.transfer.application.stored_imports import (
     PlanStoredItemImport,
     PruneItemImports,
     PruneItemImportsCommand,
+    QueueImportUndo,
+    QueueImportUndoCommand,
     QueueItemImport,
     QueueItemImportCommand,
     RecordItemImportProgress,
@@ -46,7 +51,9 @@ from app.modules.transfer.application.stored_imports import (
     UploadItemImport,
     UploadItemImportCommand,
 )
+from app.modules.transfer.application.undo_item_import import UndoItemImport
 from app.modules.transfer.domain.bundle import BundleItemType
+from app.modules.transfer.domain.entity_kind import EntityKind
 from app.modules.transfer.domain.errors import (
     ImportFileTooLargeError,
     ImportNotFoundError,
@@ -57,11 +64,15 @@ from app.modules.transfer.domain.item_import import (
     ImportOptions,
     ImportStatus,
     ItemImport,
+    UndoOutcome,
 )
+from app.modules.transfer.domain.source_link import SourceLink
 from app.modules.transfer.domain.tabular import ColumnMapping
+from app.modules.transfer.ports.import_undoer import TakenBack
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import SYSTEM_ACTOR, Actor
 from app.shared_kernel.content_filter import ContentFilter
+from app.shared_kernel.field_hash import value_hash
 from app.shared_kernel.job_queue import InMemoryJobQueue
 from app.shared_kernel.paging import SortOrder
 from app.shared_kernel.progress import ProgressSnapshot, RecordingProgress
@@ -80,6 +91,7 @@ ALICE = Actor(id=uuid.UUID(int=0xA1), roles=frozenset({"member"}))
 BOB = Actor(id=uuid.UUID(int=0xB2), roles=frozenset({"member"}))
 NOW = datetime(2026, 11, 24, 12, tzinfo=UTC)
 KEEP = timedelta(hours=24)
+RESULTS_KEPT = timedelta(days=30)
 SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
@@ -120,6 +132,7 @@ class World:
         self.guard = InMemoryAccessGuard()
         # Accounts the worker can still run imports for.
         self.accounts = {ALICE.id: ALICE, BOB.id: BOB}
+        self.undoer = InMemoryImportUndoer()
         self.reporters: dict[uuid.UUID, RecordingProgress] = {}
 
     def uow(self) -> TransferUnitOfWork:
@@ -188,7 +201,12 @@ class World:
             importer,
             # A bundle's own import is tested in `test_stored_bundles.py`.
             lambda _actor, _progress, _run_id: Mock(),
+            lambda actor, progress: UndoItemImport(
+                self.uow(), self.guard, self.undoer, progress
+            ),
+            self.undoer,
             reporter,
+            RESULTS_KEPT,
         )
 
     async def get(self, actor: Actor, item: ItemImport) -> ItemImportView:
@@ -511,17 +529,23 @@ async def test_an_interrupted_bundle_does_not_invite_running_it_again(
     row.start(NOW)
     await world.drain().handle(RunQueuedImportsCommand(), SYSTEM_ACTOR)
     assert row.failure is not None
-    assert "look at your items before" in row.failure
+    assert "undo this import before" in row.failure
+    assert row.can_undo
 
 
 @pytest.mark.parametrize(
-    ("key_field", "advice"),
-    [("code", "Run it again"), (None, "look at your items before")],
+    ("key_field", "nothing_done", "advice"),
+    [
+        ("code", False, "Run it again"),
+        (None, False, "undo this import before"),
+        (None, True, "Run it again"),
+    ],
 )
-async def test_an_interrupted_csv_is_run_again_only_with_a_key(
-    world: World, key_field: str | None, advice: str
+async def test_an_interrupted_csv_is_run_again_only_if_nothing_doubles(
+    world: World, key_field: str | None, nothing_done: bool, advice: str
 ) -> None:
     """Without a key column, the items added before it stopped are not recognised."""
+    world.undoer.nothing_done = nothing_done
     item = await world.upload(ALICE)
     await world.queue(ALICE, item, replace(OPTIONS, key_field=key_field))
     world.row(item).start(NOW)
@@ -616,3 +640,155 @@ async def test_the_list_pages_through_every_sort_key(
         query = ListItemImportsQuery(after=page.next, limit=2, sort=sort, order=order)
 
     assert len(seen) == len(set(seen)) == 3
+
+
+# ---- undoing an import (#237) ----
+
+MINE = ContentFilter.of(ALICE.id)
+
+
+async def _drain(world: World) -> int:
+    return await world.drain().handle(RunQueuedImportsCommand(), SYSTEM_ACTOR)
+
+
+async def _imported(world: World, *, key: str | None = None) -> ItemImport:
+    """An import of Alice's that has finished."""
+    await world.give_type(ALICE)
+    item = await world.upload(ALICE)
+    await world.queue(ALICE, item, replace(OPTIONS, key_field=key))
+    await _drain(world)
+    assert world.row(item).status is ImportStatus.SUCCEEDED, world.row(item).failure
+    return item
+
+
+async def _ask(
+    world: World,
+    item: ItemImport,
+    actor: Actor = ALICE,
+) -> ItemImportView:
+    return await QueueImportUndo(world.uow(), world.guard, world.jobs).handle(
+        QueueImportUndoCommand(import_id=item.id, now=NOW), actor
+    )
+
+
+async def test_an_undo_waits_its_turn_and_runs_as_its_owner(world: World) -> None:
+    """It goes through the import queue, and its result is kept."""
+    item = await _imported(world)
+    bobs = await world.upload(BOB)
+    await world.queue(BOB, bobs)
+    requests = len(world.jobs.requests)
+    view = await _ask(world, item)
+    assert view.item.status is ImportStatus.UNDO_QUEUED
+    assert view.ahead == 1
+    assert world.jobs.requests[requests:] == [(ITEM_IMPORTS_JOB, ALICE.id)]
+    world.undoer.result = TakenBack(outcome=UndoOutcome(items_removed=2))
+    assert await _drain(world) == 2
+    row = world.row(item)
+    assert row.status is ImportStatus.UNDONE
+    assert row.undo == UndoOutcome(items_removed=2)
+    assert [(i, actor.id) for i, actor in world.undoer.undone] == [(item.id, ALICE.id)]
+
+
+async def test_the_result_is_kept_for_as_long_as_deleted_items(world: World) -> None:
+    """The file has gone; the record is what an undo is asked of."""
+    row = world.row(await _imported(world))
+    assert row.can_undo
+    assert row.finished_at is not None
+    assert row.expires_at == row.finished_at + RESULTS_KEPT
+    assert not world.store.files
+
+
+async def test_an_import_that_did_nothing_offers_no_undo(world: World) -> None:
+    """Such as one whose rows were all there already."""
+    world.undoer.nothing_done = True
+    item = await _imported(world)
+    with pytest.raises(InvalidImportStateError, match="did nothing"):
+        await _ask(world, item)
+
+
+async def test_someone_elses_import_cannot_be_undone(world: World) -> None:
+    """It is not there for them."""
+    item = await _imported(world)
+    with pytest.raises(ImportNotFoundError):
+        await _ask(world, item, BOB)
+
+
+async def test_an_undo_that_fails_says_why_and_can_be_repeated(world: World) -> None:
+    """The import reads as it did before."""
+    item = await _imported(world)
+    await _ask(world, item)
+    world.undoer.result = RuntimeError("path/to/secret")
+    await _drain(world)
+    row = world.row(item)
+    assert row.status is ImportStatus.SUCCEEDED
+    assert row.undo_failure == "The operation failed unexpectedly."
+    assert row.can_undo
+
+
+async def test_an_undo_cut_short_is_taken_up_again(world: World) -> None:
+    """By the next run of the worker, without being asked for."""
+    item = await _imported(world)
+    await _ask(world, item)
+    world.row(item).start(NOW)
+    assert await _drain(world) == 1
+    assert world.row(item).status is ImportStatus.UNDONE
+
+
+async def test_an_import_being_undone_is_neither_removed_nor_pruned(
+    world: World,
+) -> None:
+    """Its record says what is left to do."""
+    item = await _imported(world)
+    await _ask(world, item)
+    with pytest.raises(InvalidImportStateError, match="being undone"):
+        await DeleteItemImport(world.uow(), world.guard, world.store).handle(
+            ItemImportQuery(import_id=item.id), ALICE
+        )
+    later = world.row(item).expires_at + RESULTS_KEPT
+    pruned = await PruneItemImports(world.uow(), world.guard, world.store).handle(
+        PruneItemImportsCommand(before=later), SYSTEM_ACTOR
+    )
+    assert pruned == 0
+
+
+def _source_link(entity: uuid.UUID, key: str, source: str) -> SourceLink:
+    return SourceLink.create(
+        owner_id=ALICE.id,
+        source=source,
+        kind=EntityKind.ITEM,
+        key=key,
+        entity_id=entity,
+        fields={"name": "new", "tags": "new", "attributes.code": "same"},
+    )
+
+
+async def test_the_import_forgets_what_it_took_back(world: World) -> None:
+    """So a corrected file adds the rows again, and brings changes again."""
+    item = await _imported(world, key="code")
+    gone, changed = uuid.uuid7(), uuid.uuid7()
+    csv, other = "csv:signature:code", "csv:signature:name"
+    links = world.repos.links
+    for link in (
+        _source_link(gone, "g", csv),
+        _source_link(gone, "g", other),
+        _source_link(changed, "c", csv),
+        _source_link(changed, "c", other),
+    ):
+        await links.add(link)
+    world.undoer.result = TakenBack(
+        outcome=UndoOutcome(),
+        gone=frozenset({gone}),
+        reverted={changed: {"name": "Old", "tags": None}},
+    )
+    await _ask(world, item)
+    await _drain(world)
+    assert await links.list_for_entities([gone], scope=MINE) == []
+    mine, theirs = [
+        await links.get_by_key(source, EntityKind.ITEM, "c", scope=MINE)
+        for source in (csv, other)
+    ]
+    assert mine is not None
+    assert mine.fields == {"name": value_hash("Old"), "attributes.code": "same"}
+    # Another source's idea of the item is not this import's to change.
+    assert theirs is not None
+    assert theirs.fields["name"] == "new"

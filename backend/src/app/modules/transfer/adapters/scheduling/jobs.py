@@ -26,7 +26,7 @@ if TYPE_CHECKING:
         title="Clear old uploaded imports",
         description=(
             "Removes uploaded CSV files never imported, and the results of "
-            + "finished imports, once they are older than the keeping time."
+            + "finished imports, once each has been kept for its time."
         ),
     )
 )

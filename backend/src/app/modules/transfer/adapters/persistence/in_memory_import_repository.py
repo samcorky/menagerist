@@ -38,9 +38,9 @@ class InMemoryItemImportRepository:
         owned = [i for i in self.imports.values() if scope.covers(i.owner_id)]
         return sorted(owned, key=lambda i: i.id, reverse=True)
 
-    async def list_with_status(self, status: ImportStatus) -> list[ItemImport]:
-        """Return everyone's imports with `status`, oldest first."""
-        found = [i for i in self.imports.values() if i.status is status]
+    async def list_with_status(self, *statuses: ImportStatus) -> list[ItemImport]:
+        """Return everyone's imports with one of `statuses`, longest waiting first."""
+        found = [i for i in self.imports.values() if i.status in statuses]
         return sorted(found, key=lambda i: (i.queued_at or i.created_at, i.id))
 
     async def recent_owners(self, limit: int) -> list[uuid.UUID]:

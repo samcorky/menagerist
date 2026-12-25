@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
+from functools import partial
 from typing import TYPE_CHECKING, ClassVar
 
 import structlog
@@ -31,6 +32,10 @@ from app.modules.transfer.application.item_import import (
     ZippedFiles,
 )
 from app.modules.transfer.application.permissions import TransferPermission
+from app.modules.transfer.application.undo_item_import import (
+    UndoItemImport,
+    UndoItemImportCommand,
+)
 from app.modules.transfer.domain.entity_kind import EntityKind
 from app.modules.transfer.domain.errors import (
     ImportNotFoundError,
@@ -39,6 +44,8 @@ from app.modules.transfer.domain.errors import (
 )
 from app.modules.transfer.domain.item_import import (
     MAX_REFUSED_LISTED,
+    WAITING,
+    WORKING,
     ImportKind,
     ImportOptions,
     ImportOutcome,
@@ -69,6 +76,7 @@ if TYPE_CHECKING:
     from app.modules.transfer.ports.bundle_archive import TableArchives
     from app.modules.transfer.ports.import_actors import ImportActors
     from app.modules.transfer.ports.import_file_store import ImportFileStore
+    from app.modules.transfer.ports.import_undoer import ImportUndoer
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
     from app.shared_kernel.job_queue import JobQueue
@@ -83,8 +91,8 @@ _INTERRUPTED = (
     "The import stopped part-way, because the server restarted. Run it again."
 )
 _PART_INTERRUPTED = (
-    "The import stopped part-way, because the server restarted. Some of the items may "
-    + "have been added, so look at your items before you import this file again."
+    "The import stopped part-way, because the server restarted. Some of the items were "
+    + "added, so undo this import before you import the file again."
 )
 _OWNER_GONE = "The account that queued this import can no longer import."
 _ACCESS = Requires(TransferPermission.BUNDLE_IMPORT)
@@ -122,9 +130,10 @@ def _own(actor: Actor) -> ContentFilter:
     return ContentFilter.of(actor.id)
 
 
-async def _owned(
+async def owned_import(
     repos: TransferRepos, import_id: uuid.UUID, actor: Actor
 ) -> ItemImport:
+    """One of the person's own uploads, or `ImportNotFoundError`."""
     item = await repos.imports.get(import_id, scope=_own(actor))
     if item is None:
         raise ImportNotFoundError(f"You have no uploaded file {import_id}.")
@@ -132,18 +141,19 @@ async def _owned(
 
 
 async def _places(repos: TransferRepos) -> dict[uuid.UUID, int]:
-    """How many imports run before each waiting one."""
-    waiting = await repos.imports.list_with_status(ImportStatus.QUEUED)
+    """How many imports, or undos of one, run before each waiting one."""
+    waiting = await repos.imports.list_with_status(*WAITING)
     served = await repos.imports.recent_owners(_SERVED_MEMORY)
-    running = len(await repos.imports.list_with_status(ImportStatus.RUNNING))
+    running = len(await repos.imports.list_with_status(*WORKING))
     return {
         item.id: running + place
         for place, item in enumerate(turn_order(waiting, served))
     }
 
 
-async def _view(repos: TransferRepos, item: ItemImport) -> ItemImportView:
-    if item.status is not ImportStatus.QUEUED:
+async def view_import(repos: TransferRepos, item: ItemImport) -> ItemImportView:
+    """The import with its place in the queue, while it waits for its turn."""
+    if item.status not in WAITING:
         return ItemImportView(item=item, ahead=None)
     return ItemImportView(item=item, ahead=(await _places(repos)).get(item.id, 0))
 
@@ -255,8 +265,8 @@ class GetItemImport(QueryHandler[TransferRepos, ItemImportQuery, ItemImportView]
 
     async def _handle(self, request: ItemImportQuery, actor: Actor) -> ItemImportView:
         """Read the import, with its place in the queue while it waits."""
-        return await _view(
-            self._repos, await _owned(self._repos, request.import_id, actor)
+        return await view_import(
+            self._repos, await owned_import(self._repos, request.import_id, actor)
         )
 
 
@@ -274,7 +284,7 @@ class ListItemImports(
         items = await self._repos.imports.list_for_owner(scope=_own(actor))
         places = (
             await _places(self._repos)
-            if any(i.status is ImportStatus.QUEUED for i in items)
+            if any(i.status in WAITING for i in items)
             else {}
         )
         views = [ItemImportView(item=i, ahead=places.get(i.id)) for i in items]
@@ -321,10 +331,12 @@ class DeleteItemImport(CommandHandler[TransferUnitOfWork, ItemImportQuery, None]
     async def _handle(self, request: ItemImportQuery, actor: Actor) -> None:
         """Delete the record, then the file."""
         async with self._uow as repos:
-            item = await _owned(repos, request.import_id, actor)
-            if item.status is ImportStatus.RUNNING:
+            item = await owned_import(repos, request.import_id, actor)
+            if item.is_busy and item.status is not ImportStatus.QUEUED:
                 raise InvalidImportStateError(
                     "This file is being imported now, so it cannot be removed."
+                    if item.status is ImportStatus.RUNNING
+                    else "This import is being undone, so it cannot be removed."
                 )
             await repos.imports.delete(item.id)
             await self._uow.commit()
@@ -389,7 +401,7 @@ async def _stored_table(
     repos: TransferRepos, import_id: uuid.UUID, actor: Actor
 ) -> ItemImport:
     """One of the person's uploads, if it is a CSV that has not been imported yet."""
-    item = await _owned(repos, import_id, actor)
+    item = await owned_import(repos, import_id, actor)
     require_kind(item, table=True)
     if item.is_finished:
         raise InvalidImportStateError(_FILE_GONE)
@@ -505,7 +517,7 @@ class PlanStoredBundleImport(
 
     async def _handle(self, request: ItemImportQuery, actor: Actor) -> StoredBundlePlan:
         """Check the file is there to preview, then preview it."""
-        item = await _owned(self._repos, request.import_id, actor)
+        item = await owned_import(self._repos, request.import_id, actor)
         require_kind(item, table=False)
         return await self._plan.handle(PlanStoredBundleQuery(import_id=item.id), actor)
 
@@ -547,14 +559,56 @@ class QueueItemImport(
     ) -> ItemImportView:
         """Record the options, then ask the worker to run its queue."""
         async with self._uow as repos:
-            item = await _owned(repos, request.import_id, actor)
+            item = await owned_import(repos, request.import_id, actor)
             require_kind(item, table=request.options is not None)
             item.queue(request.options, actor.grants, request.now)
             await repos.imports.save(item)
-            view = await _view(repos, item)
+            view = await view_import(repos, item)
             await self._uow.commit()
         # After the commit, so the run finds the import; a lost request leaves it
         # queued for the next run, which any later request or Run now starts.
+        await self._jobs.request(ITEM_IMPORTS_JOB, requested_by=actor.id)
+        return view
+
+
+@dataclass(frozen=True, kw_only=True)
+class QueueImportUndoCommand:
+    """One of the person's finished imports, to undo."""
+
+    import_id: uuid.UUID
+    now: datetime
+
+
+class QueueImportUndo(
+    CommandHandler[TransferUnitOfWork, QueueImportUndoCommand, ItemImportView]
+):
+    """Queue the undo of an import, which waits its turn as an import does.
+
+    Raises:
+        ImportNotFoundError: the person has no such import.
+        InvalidImportStateError: it has not run, did nothing, or is undone already.
+    """
+
+    access: ClassVar[Access] = _ACCESS
+
+    def __init__(
+        self, uow: TransferUnitOfWork, guard: AccessGuard, jobs: JobQueue
+    ) -> None:
+        """Initialise with the unit of work and the worker's queue."""
+        super().__init__(uow, guard)
+        self._jobs = jobs
+
+    async def _handle(
+        self, request: QueueImportUndoCommand, actor: Actor
+    ) -> ItemImportView:
+        """Mark it as waiting to be undone, then ask the worker to run its queue."""
+        async with self._uow as repos:
+            item = await owned_import(repos, request.import_id, actor)
+            item.queue_undo(actor.grants, request.now)
+            await repos.imports.save(item)
+            view = await view_import(repos, item)
+            await self._uow.commit()
+        # After the commit, as for an import: a lost request waits for the next run.
         await self._jobs.request(ITEM_IMPORTS_JOB, requested_by=actor.id)
         return view
 
@@ -596,6 +650,7 @@ class RunQueuedImportsCommand:
 
 
 # Each is given the import's id, which the history of what it does names.
+type UndoFactory = Callable[[Actor, ProgressReporter], UndoItemImport]
 type ImporterFactory = Callable[[Actor, ProgressReporter, uuid.UUID], ImportItems]
 type BundleImporterFactory = Callable[
     [Actor, ProgressReporter, uuid.UUID], ImportStoredBundle
@@ -608,7 +663,8 @@ class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
     Runs of the job never overlap, so an import still `running` when this starts
     was interrupted, and fails. Each import runs as its owner, capped by the token
     that queued it, and in its own transactions, so one failing leaves the others
-    to run. Returns how many imports ran.
+    to run. Undoing an import waits in the same queue, and one that was interrupted is
+    taken up again, as that is safe to repeat. Returns how many ran.
     """
 
     access: ClassVar[Access] = System()
@@ -622,9 +678,15 @@ class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
         actors: ImportActors,
         importer: ImporterFactory,
         bundle_importer: BundleImporterFactory,
+        undo: UndoFactory,
+        undoer: ImportUndoer,
         reporter: Callable[[uuid.UUID], ProgressReporter],
+        keep_results_for: timedelta,
     ) -> None:
         """Initialise with fresh units of work, the file store and the import."""
+        self._undo = undo
+        self._undoer = undoer
+        self._keep_results_for = keep_results_for
         self._uow = uow
         self._guard = guard
         self._store = store
@@ -646,13 +708,22 @@ class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
     async def _fail_interrupted(self) -> None:
         uow = self._uow()
         async with uow as repos:
-            for item in await repos.imports.list_with_status(ImportStatus.RUNNING):
-                # Only a key column recognises the items added before it stopped.
-                keyed = item.options is not None and item.options.key_field is not None
-                item.fail(
-                    _INTERRUPTED if keyed else _PART_INTERRUPTED,
-                    _now(),
-                )
+            for item in await repos.imports.list_with_status(*WORKING):
+                if item.status is ImportStatus.UNDOING:
+                    item.resume_undo(_now())
+                else:
+                    item.undoable = await self._undoer.did_anything(item.id)
+                    # Only a key column recognises the items added before it stopped.
+                    keyed = (
+                        item.options is not None and item.options.key_field is not None
+                    )
+                    item.fail(
+                        _PART_INTERRUPTED
+                        if item.undoable and not keyed
+                        else _INTERRUPTED,
+                        _now(),
+                        self._keep_results_for,
+                    )
                 await repos.imports.save(item)
                 await self._delete_file(item)
             await uow.commit()
@@ -661,7 +732,7 @@ class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
         """Start the import whose turn it is, or return `None` when none waits."""
         uow = self._uow()
         async with uow as repos:
-            waiting = await repos.imports.list_with_status(ImportStatus.QUEUED)
+            waiting = await repos.imports.list_with_status(*WAITING)
             if not waiting:
                 return None
             served = await repos.imports.recent_owners(_SERVED_MEMORY)
@@ -673,23 +744,31 @@ class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
 
     async def _run(self, item: ItemImport) -> None:
         reporter = self._reporter(item.id)
+        undoing = item.status is ImportStatus.UNDOING
         try:
-            outcome = await self._import(item, reporter)
+            end = await (self._take_back if undoing else self._import)(item, reporter)
         except Exception as error:
             reason = failure_reason(error)
             logger.warning(
-                "item import failed", import_id=item.id, error=type(error).__name__
+                "item import failed",
+                import_id=item.id,
+                undoing=undoing,
+                error=type(error).__name__,
             )
             await reporter.fail(reason)
-            await self._finish(item, lambda found: found.fail(reason, _now()))
-        else:
-            await self._finish(item, lambda found: found.succeed(outcome, _now()))
+            end = partial(self._end_badly, reason)
+        try:
+            await self._finish(item, end)
         finally:
             await self._delete_file(item)
 
-    async def _import(
-        self, item: ItemImport, reporter: ProgressReporter
-    ) -> ImportOutcome:
+    def _end_badly(self, reason: str, found: ItemImport) -> None:
+        if found.status is ImportStatus.UNDOING:
+            found.undo_failed(reason, _now())
+        else:
+            found.fail(reason, _now(), self._keep_results_for)
+
+    async def _owner(self, item: ItemImport) -> Actor:
         owner = (
             None
             if item.owner_id is None
@@ -697,6 +776,26 @@ class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
         )
         if owner is None:
             raise InvalidImportStateError(_OWNER_GONE)
+        return owner
+
+    async def _take_back(
+        self, item: ItemImport, reporter: ProgressReporter
+    ) -> Callable[[ItemImport], None]:
+        owner = await self._owner(item)
+        outcome = await self._undo(owner, reporter).handle(
+            UndoItemImportCommand(import_id=item.id, options=item.options), owner
+        )
+        return lambda found: found.undone(outcome, _now())
+
+    async def _import(
+        self, item: ItemImport, reporter: ProgressReporter
+    ) -> Callable[[ItemImport], None]:
+        outcome = await self._add(item, reporter, await self._owner(item))
+        return lambda found: found.succeed(outcome, _now(), self._keep_results_for)
+
+    async def _add(
+        self, item: ItemImport, reporter: ProgressReporter, owner: Actor
+    ) -> ImportOutcome:
         # Only an exported file is queued without options.
         if item.options is None:
             return await self._bundle_importer(owner, reporter, item.id).handle(
@@ -719,6 +818,7 @@ class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
     async def _finish(
         self, item: ItemImport, end: Callable[[ItemImport], None]
     ) -> None:
+        did_anything = await self._undoer.did_anything(item.id)
         # Read again: the reporter has written progress since the import started.
         uow = self._uow()
         async with uow as repos:
@@ -726,6 +826,7 @@ class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
             if found is None:
                 return
             end(found)
+            found.undoable = did_anything
             await repos.imports.save(found)
             await uow.commit()
 
@@ -763,7 +864,7 @@ class PruneItemImports(
             expired = [
                 item
                 for item in await repos.imports.list_expired(request.before)
-                if item.status not in (ImportStatus.QUEUED, ImportStatus.RUNNING)
+                if not item.is_busy
             ]
             for item in expired:
                 await repos.imports.delete(item.id)

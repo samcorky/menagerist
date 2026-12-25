@@ -53,6 +53,7 @@ from app.modules.transfer.application.stored_imports import (
     ListItemImports,
     PlanStoredBundleImport,
     PlanStoredItemImport,
+    QueueImportUndo,
     QueueItemImport,
     TableUploads,
     UploadItemImport,
@@ -199,6 +200,14 @@ def get_queue_item_import_use_case(
     jobs: Annotated[JobQueue, Depends(get_job_queue)],
 ) -> QueueItemImport:
     return QueueItemImport(uow, guard, jobs)
+
+
+def get_queue_import_undo_use_case(
+    uow: Annotated[TransferUnitOfWork, Depends(get_transfer_uow)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    jobs: Annotated[JobQueue, Depends(get_job_queue)],
+) -> QueueImportUndo:
+    return QueueImportUndo(uow, guard, jobs)
 
 
 @lru_cache(maxsize=1)

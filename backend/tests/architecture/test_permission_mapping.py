@@ -243,7 +243,9 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "transfer.PlanStoredBundle": "transfer:bundle:import",
     "transfer.PlanStoredBundleImport": "transfer:bundle:import",
     "transfer.PlanStoredItemImport": "transfer:bundle:import",
+    "transfer.QueueImportUndo": "transfer:bundle:import",
     "transfer.QueueItemImport": "transfer:bundle:import",
+    "transfer.UndoItemImport": "transfer:bundle:import",
     "transfer.UploadItemImport": "transfer:bundle:import",
 }
 

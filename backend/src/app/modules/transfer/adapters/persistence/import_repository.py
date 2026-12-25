@@ -1,3 +1,4 @@
+import uuid
 from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
 
@@ -12,7 +13,11 @@ from app.modules.transfer.domain.item_import import (
     ImportOutcome,
     ImportStatus,
     ItemImport,
+    KeptBecause,
+    KeptEntry,
+    KeptKind,
     RefusedFile,
+    UndoOutcome,
 )
 from app.modules.transfer.domain.tabular import (
     ColumnMapping,
@@ -26,7 +31,6 @@ from app.platform.orm_mixins import owned_by
 from app.shared_kernel.progress import ProgressSnapshot
 
 if TYPE_CHECKING:
-    import uuid
     from datetime import datetime
 
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -121,6 +125,26 @@ def outcome_from_json(data: dict[str, Any]) -> ImportOutcome:
     return ImportOutcome(**{**data, "refused": refused})
 
 
+def undo_to_json(undo: UndoOutcome) -> dict[str, Any]:
+    """Plain data for the `undo` column."""
+    kept = [{**asdict(entry), "id": str(entry.id)} for entry in undo.kept]
+    return {**asdict(undo), "kept": kept}
+
+
+def undo_from_json(data: dict[str, Any]) -> UndoOutcome:
+    """Rebuild what `undo_to_json` stored."""
+    kept = tuple(
+        KeptEntry(
+            kind=KeptKind(entry["kind"]),
+            id=uuid.UUID(entry["id"]),
+            label=entry["label"],
+            reason=KeptBecause(entry["reason"]),
+        )
+        for entry in data["kept"]
+    )
+    return UndoOutcome(**{**data, "kept": kept})
+
+
 def _to_domain(model: ItemImportModel) -> ItemImport:
     return ItemImport(
         id=model.id,
@@ -141,6 +165,10 @@ def _to_domain(model: ItemImportModel) -> ItemImport:
         queued_at=model.queued_at,
         started_at=model.started_at,
         finished_at=model.finished_at,
+        undoable=model.undoable,
+        undo=None if model.undo is None else undo_from_json(model.undo),
+        undo_failure=model.undo_failure,
+        undone_at=model.undone_at,
         expires_at=model.expires_at,
         created_at=model.created_at,
         updated_at=model.updated_at,
@@ -163,6 +191,10 @@ def _to_model(item: ItemImport) -> ItemImportModel:
         queued_at=item.queued_at,
         started_at=item.started_at,
         finished_at=item.finished_at,
+        undoable=item.undoable,
+        undo=None if item.undo is None else undo_to_json(item.undo),
+        undo_failure=item.undo_failure,
+        undone_at=item.undone_at,
         expires_at=item.expires_at,
         created_at=item.created_at,
         updated_at=item.updated_at,
@@ -212,11 +244,11 @@ class SqlAlchemyItemImportRepository:
         )
         return [_to_domain(m) for m in (await self._session.execute(stmt)).scalars()]
 
-    async def list_with_status(self, status: ImportStatus) -> list[ItemImport]:
-        """Return everyone's imports with `status`, oldest first."""
+    async def list_with_status(self, *statuses: ImportStatus) -> list[ItemImport]:
+        """Return everyone's imports with one of `statuses`, longest waiting first."""
         stmt = (
             select(ItemImportModel)
-            .where(ItemImportModel.status == status.value)
+            .where(ItemImportModel.status.in_([s.value for s in statuses]))
             .order_by(ItemImportModel.queued_at, ItemImportModel.id)
         )
         return [_to_domain(m) for m in (await self._session.execute(stmt)).scalars()]

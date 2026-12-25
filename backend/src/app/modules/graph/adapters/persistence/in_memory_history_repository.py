@@ -55,6 +55,13 @@ class InMemoryHistoryRepository:
         ]
         return sorted(found, key=lambda entry: (entry.at, entry.id))
 
+    async def has_run(self, run_id: uuid.UUID, *, scope: ContentFilter) -> bool:
+        """Whether any entry in `scope` was made in the run."""
+        return any(
+            entry.run_id == run_id and scope.covers(entry.owner_id)
+            for entry in self._entries
+        )
+
     async def list_for_item(
         self, item_id: uuid.UUID, *, scope: ContentFilter
     ) -> builtins.list[HistoryEntry]:

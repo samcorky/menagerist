@@ -41100,6 +41100,7 @@
                   "$ref": "#/components/schemas/ItemImportResponse"
                 },
                 "example": {
+                  "can_undo": false,
                   "created_at": "2026-11-24T12:00:00Z",
                   "expires_at": "2026-11-25T12:00:00Z",
                   "filename": "autographs.csv",
@@ -41192,6 +41193,13 @@
                   "file_id": "$response.body#/id"
                 },
                 "description": "Import bundle import file with the id from this response."
+              },
+              "UndoItemImportFile": {
+                "operationId": "undo_item_import_file",
+                "parameters": {
+                  "file_id": "$response.body#/id"
+                },
+                "description": "Undo item import file with the id from this response."
               }
             }
           },
@@ -41523,6 +41531,7 @@
                 },
                 "example": [
                   {
+                    "can_undo": false,
                     "created_at": "2026-11-24T12:00:00Z",
                     "expires_at": "2026-11-25T12:00:00Z",
                     "filename": "autographs.csv",
@@ -41630,6 +41639,13 @@
                   "file_id": "$response.body#/0/id"
                 },
                 "description": "Import bundle import file with the id from this response."
+              },
+              "UndoItemImportFile": {
+                "operationId": "undo_item_import_file",
+                "parameters": {
+                  "file_id": "$response.body#/0/id"
+                },
+                "description": "Undo item import file with the id from this response."
               }
             }
           },
@@ -41799,6 +41815,7 @@
                   "$ref": "#/components/schemas/ItemImportResponse"
                 },
                 "example": {
+                  "can_undo": false,
                   "created_at": "2026-11-24T12:00:00Z",
                   "expires_at": "2026-11-25T12:00:00Z",
                   "filename": "autographs.csv",
@@ -41884,6 +41901,13 @@
                   "file_id": "$response.body#/id"
                 },
                 "description": "Import bundle import file with the id from this response."
+              },
+              "UndoItemImportFile": {
+                "operationId": "undo_item_import_file",
+                "parameters": {
+                  "file_id": "$response.body#/id"
+                },
+                "description": "Undo item import file with the id from this response."
               }
             }
           },
@@ -42851,6 +42875,7 @@
                   "$ref": "#/components/schemas/ItemImportResponse"
                 },
                 "example": {
+                  "can_undo": false,
                   "created_at": "2026-11-24T12:00:00Z",
                   "expires_at": "2026-11-25T12:00:00Z",
                   "filename": "autographs.csv",
@@ -43411,6 +43436,7 @@
                   "$ref": "#/components/schemas/ItemImportResponse"
                 },
                 "example": {
+                  "can_undo": false,
                   "created_at": "2026-11-24T12:00:00Z",
                   "expires_at": "2026-11-25T12:00:00Z",
                   "filename": "autographs.csv",
@@ -43649,6 +43675,295 @@
                       "status": 500,
                       "detail": "An unexpected error occurred.",
                       "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/bundle/run"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "transfer:bundle:import"
+      }
+    },
+    "/api/v1/imports/items/{file_id}/undo": {
+      "post": {
+        "tags": [
+          "v1",
+          "Imports"
+        ],
+        "summary": "Undo Item Import File",
+        "description": "Undo a finished import, or one that failed part-way, in the background.\n\nItems it added move to Recently deleted, and the connections, files, types and\ncollections it added are removed. Items it changed get their old values back, and\nitems it deleted are restored. Anything changed or put to use since is kept, and\n`undo` lists it with the reason. It waits its turn and reports progress as an\nimport does.\n\n**Requires permission:** `transfer:bundle:import`",
+        "operationId": "undo_item_import_file",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The uploaded file's id.",
+              "title": "File Id"
+            },
+            "description": "The uploaded file's id."
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemImportResponse"
+                },
+                "example": {
+                  "can_undo": false,
+                  "created_at": "2026-11-24T12:00:00Z",
+                  "expires_at": "2026-11-25T12:00:00Z",
+                  "filename": "autographs.csv",
+                  "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
+                  "kind": "csv",
+                  "progress": {
+                    "message": "Restoring photos and files",
+                    "outcome": "running",
+                    "percent": 81,
+                    "phases": [
+                      {
+                        "done": 2097152,
+                        "key": "verify",
+                        "label": "Checking the backup",
+                        "state": "done",
+                        "total": 2097152,
+                        "unit": "bytes"
+                      },
+                      {
+                        "done": 4210,
+                        "key": "database",
+                        "label": "Restoring your collection",
+                        "state": "done",
+                        "total": 4210,
+                        "unit": "count"
+                      },
+                      {
+                        "done": 1240,
+                        "key": "media",
+                        "label": "Restoring photos and files",
+                        "state": "running",
+                        "total": 2000,
+                        "unit": "count"
+                      }
+                    ]
+                  },
+                  "queued_at": "2026-11-24T12:01:10Z",
+                  "size": 48213,
+                  "started_at": "2026-11-24T12:01:12Z",
+                  "status": "running"
+                }
+              }
+            },
+            "links": {
+              "GetImportFile": {
+                "operationId": "get_item_import_file",
+                "parameters": {
+                  "file_id": "$response.body#/id"
+                },
+                "description": "Read the file's status, progress and result."
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when the person has no uploaded import file with the id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ImportNotFoundError",
+                  "status": 404,
+                  "detail": "You have no uploaded file 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40.",
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Returned when an uploaded import is asked to do something its status forbids.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "InvalidImportStateError",
+                  "status": 409,
+                  "detail": "This import did nothing that can be undone.",
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests recently; wait for `Retry-After` seconds.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "RateLimitedError",
+                  "status": 429,
+                  "detail": "Too many requests. Try again later.",
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
                     }
                   }
                 }
@@ -62824,10 +63139,99 @@
           "queued",
           "running",
           "succeeded",
-          "failed"
+          "failed",
+          "undo_queued",
+          "undoing",
+          "undone"
         ],
         "title": "ImportStatus",
         "description": "Where an uploaded file is in its life. The values are stored."
+      },
+      "ImportUndoResponse": {
+        "properties": {
+          "items_removed": {
+            "type": "integer",
+            "title": "Items Removed",
+            "description": "Items the import added that are not there any more."
+          },
+          "items_reverted": {
+            "type": "integer",
+            "title": "Items Reverted",
+            "description": "Items it changed that have old values back."
+          },
+          "items_restored": {
+            "type": "integer",
+            "title": "Items Restored",
+            "description": "Items it deleted that are back."
+          },
+          "connections_removed": {
+            "type": "integer",
+            "title": "Connections Removed",
+            "description": "Connections it added, now removed."
+          },
+          "files_removed": {
+            "type": "integer",
+            "title": "Files Removed",
+            "description": "Pictures and files it added, now removed."
+          },
+          "types_removed": {
+            "type": "integer",
+            "title": "Types Removed",
+            "description": "Item types and connection types it made, now removed."
+          },
+          "collections_removed": {
+            "type": "integer",
+            "title": "Collections Removed",
+            "description": "Collections it made, now removed."
+          },
+          "kept_count": {
+            "type": "integer",
+            "title": "Kept Count",
+            "description": "How many things were left in place."
+          },
+          "kept": {
+            "items": {
+              "$ref": "#/components/schemas/KeptEntryResponse"
+            },
+            "type": "array",
+            "title": "Kept",
+            "description": "The first 50 things left in place, with the reason."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items_removed",
+          "items_reverted",
+          "items_restored",
+          "connections_removed",
+          "files_removed",
+          "types_removed",
+          "collections_removed",
+          "kept_count",
+          "kept"
+        ],
+        "title": "ImportUndoResponse",
+        "description": "What undoing an import took back, and what it left.",
+        "examples": [
+          {
+            "collections_removed": 0,
+            "connections_removed": 40,
+            "files_removed": 96,
+            "items_removed": 118,
+            "items_restored": 0,
+            "items_reverted": 0,
+            "kept": [
+              {
+                "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
+                "kind": "item",
+                "label": "Signed photo of Ada Lovelace",
+                "reason": "edited"
+              }
+            ],
+            "kept_count": 1,
+            "types_removed": 0
+          }
+        ]
       },
       "InspectImportFileBody": {
         "properties": {
@@ -63481,7 +63885,7 @@
           },
           "status": {
             "$ref": "#/components/schemas/ImportStatus",
-            "description": "`uploaded` until it is imported, then `queued`, `running`, and `succeeded` or `failed`."
+            "description": "`uploaded` until it is imported, then `queued`, `running`, and `succeeded` or `failed`. Undoing it goes through `undo_queued` and `undoing` to `undone`, or back to how it ended if the undo fails."
           },
           "ahead": {
             "anyOf": [
@@ -63493,7 +63897,7 @@
               }
             ],
             "title": "Ahead",
-            "description": "While `queued`, how many imports will run before this one; otherwise null."
+            "description": "While `queued` or `undo_queued`, how many will run before it; otherwise null."
           },
           "progress": {
             "anyOf": [
@@ -63504,7 +63908,7 @@
                 "type": "null"
               }
             ],
-            "description": "How far the import has got, once it has started."
+            "description": "How far the import, or its undo, has got, once it has started."
           },
           "result": {
             "anyOf": [
@@ -63529,6 +63933,48 @@
             "title": "Failure",
             "description": "Why the import failed, if it did."
           },
+          "can_undo": {
+            "type": "boolean",
+            "title": "Can Undo",
+            "description": "Whether the import can be undone: it has ended, did something, and is not undone already.",
+            "default": false
+          },
+          "undo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportUndoResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What undoing it took back, once `undone`."
+          },
+          "undo_failure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undo Failure",
+            "description": "Why the last undo failed, if it did."
+          },
+          "undone_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undone At",
+            "description": "When it was undone, if it was."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -63546,7 +63992,7 @@
               }
             ],
             "title": "Queued At",
-            "description": "When the import was asked for."
+            "description": "When the import, or its undo, was asked for."
           },
           "started_at": {
             "anyOf": [
@@ -63559,7 +64005,7 @@
               }
             ],
             "title": "Started At",
-            "description": "When the import started."
+            "description": "When the import, or its undo, started."
           },
           "finished_at": {
             "anyOf": [
@@ -63595,6 +64041,7 @@
         "description": "An uploaded file and what has become of its import.",
         "examples": [
           {
+            "can_undo": false,
             "created_at": "2026-11-24T12:00:00Z",
             "expires_at": "2026-11-25T12:00:00Z",
             "filename": "autographs.csv",
@@ -64254,6 +64701,17 @@
         "title": "JobSort",
         "description": "What the jobs can be sorted by: fields of the response."
       },
+      "KeptBecause": {
+        "type": "string",
+        "enum": [
+          "edited",
+          "in_use",
+          "needed",
+          "not_allowed"
+        ],
+        "title": "KeptBecause",
+        "description": "Why undoing an import left something in place. The values are stored."
+      },
       "KeptEntityResponse": {
         "properties": {
           "kind": {
@@ -64287,6 +64745,59 @@
             "reason": "edited"
           }
         ]
+      },
+      "KeptEntryResponse": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/KeptKind",
+            "description": "What kind of thing it is."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Its id."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "Its name; both ends' names for a connection."
+          },
+          "reason": {
+            "$ref": "#/components/schemas/KeptBecause",
+            "description": "`edited`: it has changed since. `in_use`: it has a connection, file or collection of its own, or items use it. `needed`: a type that things in Recently deleted need, to be restored. `not_allowed`: it could not be put back."
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "label",
+          "reason"
+        ],
+        "title": "KeptEntryResponse",
+        "description": "Something undoing an import left in place, and why.",
+        "examples": [
+          {
+            "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
+            "kind": "item",
+            "label": "Signed photo of Ada Lovelace",
+            "reason": "edited"
+          }
+        ]
+      },
+      "KeptKind": {
+        "type": "string",
+        "enum": [
+          "item",
+          "connection",
+          "file",
+          "item_type",
+          "relationship_type",
+          "collection"
+        ],
+        "title": "KeptKind",
+        "description": "What an undo left in place is. The values are stored."
       },
       "Lane": {
         "type": "string",

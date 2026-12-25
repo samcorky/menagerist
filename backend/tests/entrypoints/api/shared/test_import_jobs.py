@@ -13,6 +13,7 @@ from app.modules.transfer.application.stored_imports import (
     ITEM_IMPORTS_JOB,
     RunQueuedImports,
 )
+from app.modules.transfer.application.undo_item_import import UndoItemImport
 from app.shared_kernel.actor import SYSTEM_ACTOR, Actor
 from app.shared_kernel.jobs import Lane, Overlap
 from app.shared_kernel.progress import NULL_PROGRESS, SnapshotReporter
@@ -44,6 +45,7 @@ def test_the_drain_builds_each_import_over_its_owner() -> None:
         drain._bundle_importer(owner, NULL_PROGRESS, owner.id), ImportStoredBundle
     )
     assert isinstance(drain._reporter(owner.id), SnapshotReporter)
+    assert isinstance(drain._undo(owner, NULL_PROGRESS), UndoItemImport)
 
 
 async def test_the_job_drains_the_queue_as_the_system(

@@ -1,7 +1,8 @@
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    import uuid
+    from collections.abc import Collection, Sequence
 
     from app.modules.transfer.domain.entity_kind import EntityKind
     from app.modules.transfer.domain.source_link import SourceLink
@@ -40,4 +41,14 @@ class SourceLinkRepository(Protocol):
         self, source: str, *, scope: ContentFilter
     ) -> list[SourceLink]:
         """Return every link of `source`, of every kind."""
+        ...
+
+    async def list_for_entities(
+        self, entity_ids: Collection[uuid.UUID], *, scope: ContentFilter
+    ) -> list[SourceLink]:
+        """Return the links of any source to `entity_ids`, in one query."""
+        ...
+
+    async def delete(self, link_ids: Collection[uuid.UUID]) -> None:
+        """Remove links; an unknown id is a no-op."""
         ...

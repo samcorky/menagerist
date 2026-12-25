@@ -35,6 +35,11 @@ class ImportStatus(StrEnum):
     RUNNING = "running"
     SUCCEEDED = "succeeded"
     FAILED = "failed"
+    # Asked to be undone, being undone, and undone. An undo that fails goes back to how
+    # the import ended.
+    UNDO_QUEUED = "undo_queued"
+    UNDOING = "undoing"
+    UNDONE = "undone"
 
 
 class ImportKind(StrEnum):
@@ -63,6 +68,10 @@ def import_kind(content_type: str | None) -> ImportKind:
 
 
 _FINISHED = (ImportStatus.SUCCEEDED, ImportStatus.FAILED)
+_BEFORE_THE_END = (ImportStatus.UPLOADED, ImportStatus.QUEUED, ImportStatus.RUNNING)
+# What waits for the worker, and what it is doing now.
+WAITING = (ImportStatus.QUEUED, ImportStatus.UNDO_QUEUED)
+WORKING = (ImportStatus.RUNNING, ImportStatus.UNDOING)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -105,6 +114,56 @@ class ImportOutcome:
     refused: tuple[RefusedFile, ...] = ()
 
 
+class KeptKind(StrEnum):
+    """What an undo left in place is. The values are stored."""
+
+    ITEM = "item"
+    CONNECTION = "connection"
+    FILE = "file"
+    ITEM_TYPE = "item_type"
+    RELATIONSHIP_TYPE = "relationship_type"
+    COLLECTION = "collection"
+
+
+class KeptBecause(StrEnum):
+    """Why undoing an import left something in place. The values are stored."""
+
+    EDITED = "edited"
+    IN_USE = "in_use"
+    # A type that things in Recently deleted need, to be restored.
+    NEEDED = "needed"
+    NOT_ALLOWED = "not_allowed"
+
+
+@dataclass(frozen=True, kw_only=True)
+class KeptEntry:
+    """One thing an undo left in place."""
+
+    kind: KeptKind
+    id: uuid.UUID
+    label: str
+    reason: KeptBecause
+
+
+# How many kept things are named; the count says how many there were.
+MAX_KEPT_LISTED = 50
+
+
+@dataclass(frozen=True, kw_only=True)
+class UndoOutcome:
+    """What undoing an import took back, and what it left."""
+
+    items_removed: int = 0
+    items_reverted: int = 0
+    items_restored: int = 0
+    connections_removed: int = 0
+    files_removed: int = 0
+    types_removed: int = 0
+    collections_removed: int = 0
+    kept_count: int = 0
+    kept: tuple[KeptEntry, ...] = ()
+
+
 @dataclass(kw_only=True, eq=False)
 class ItemImport(Identifiable, Owned, Timestamped):
     """One uploaded file and its import.
@@ -127,6 +186,11 @@ class ItemImport(Identifiable, Owned, Timestamped):
     queued_at: datetime | None = None
     started_at: datetime | None = None
     finished_at: datetime | None = None
+    # Whether it did anything an undo could take back.
+    undoable: bool = False
+    undo: UndoOutcome | None = None
+    undo_failure: str | None = None
+    undone_at: datetime | None = None
 
     @classmethod
     def upload(
@@ -154,8 +218,18 @@ class ItemImport(Identifiable, Owned, Timestamped):
 
     @property
     def is_finished(self) -> bool:
-        """Whether the import has run, whichever way it ended."""
-        return self.status in _FINISHED
+        """Whether the import has run, whichever way it ended or undone since."""
+        return self.status not in _BEFORE_THE_END
+
+    @property
+    def is_busy(self) -> bool:
+        """Whether it waits for the worker, or the worker has it now."""
+        return self.status in WAITING or self.status in WORKING
+
+    @property
+    def can_undo(self) -> bool:
+        """Whether an undo can be asked for."""
+        return self.undoable and self.status in _FINISHED
 
     def queue(
         self,
@@ -175,40 +249,90 @@ class ItemImport(Identifiable, Owned, Timestamped):
         self.queued_at = now
         self.updated_at = now
 
+    def queue_undo(self, grants: frozenset[str] | None, now: datetime) -> None:
+        """Ask for what the import did to be taken back.
+
+        Raises:
+            InvalidImportStateError: it has not run, or did nothing to undo.
+        """
+        self._require(*_FINISHED)
+        if not self.undoable:
+            raise InvalidImportStateError("This import did nothing that can be undone.")
+        self.grants = grants
+        self.status = ImportStatus.UNDO_QUEUED
+        self.undo_failure = None
+        self.progress = None
+        self.queued_at = now
+        self.updated_at = now
+
     def start(self, now: datetime) -> None:
-        """The worker took the import."""
-        self._require(ImportStatus.QUEUED)
-        self.status = ImportStatus.RUNNING
+        """The worker took the import, or its undo."""
+        self._require(*WAITING)
+        self.status = (
+            ImportStatus.RUNNING
+            if self.status is ImportStatus.QUEUED
+            else ImportStatus.UNDOING
+        )
         self.started_at = now
         self.updated_at = now
 
     def report(self, snapshot: ProgressSnapshot, now: datetime) -> None:
         """Keep how far the running import has got."""
-        if self.status is not ImportStatus.RUNNING:
+        if self.status not in WORKING:
             return  # a late write after the import ended changes nothing
         self.progress = snapshot
         self.updated_at = now
 
-    def succeed(self, outcome: ImportOutcome, now: datetime) -> None:
-        """The import finished and added what `outcome` says."""
+    def succeed(
+        self, outcome: ImportOutcome, now: datetime, keep_for: timedelta
+    ) -> None:
+        """The import finished; its record is kept for `keep_for`, to be undone."""
         self._require(ImportStatus.RUNNING)
         self.status = ImportStatus.SUCCEEDED
         self.outcome = outcome
         self.finished_at = now
+        self.expires_at = now + keep_for
         self.updated_at = now
 
-    def fail(self, reason: str, now: datetime) -> None:
-        """The import could not finish, or could not start; `reason` says why."""
+    def fail(self, reason: str, now: datetime, keep_for: timedelta) -> None:
+        """The import could not finish, or could not start; `reason` says why.
+
+        Its record is kept for `keep_for`, as it may have added something to undo.
+        """
         self._require(ImportStatus.QUEUED, ImportStatus.RUNNING)
         self.status = ImportStatus.FAILED
         self.failure = reason
         self.finished_at = now
+        self.expires_at = now + keep_for
+        self.updated_at = now
+
+    def undone(self, outcome: UndoOutcome, now: datetime) -> None:
+        """The undo finished and took back what `outcome` says."""
+        self._require(ImportStatus.UNDOING)
+        self.status = ImportStatus.UNDONE
+        self.undo = outcome
+        self.undone_at = now
+        self.updated_at = now
+
+    def undo_failed(self, reason: str, now: datetime) -> None:
+        """The undo could not finish; it can be asked for again."""
+        self._require(ImportStatus.UNDOING)
+        self.status = (
+            ImportStatus.FAILED if self.outcome is None else ImportStatus.SUCCEEDED
+        )
+        self.undo_failure = reason
+        self.updated_at = now
+
+    def resume_undo(self, now: datetime) -> None:
+        """The worker stopped part-way through the undo, which is safe to repeat."""
+        self._require(ImportStatus.UNDOING)
+        self.status = ImportStatus.UNDO_QUEUED
         self.updated_at = now
 
     def _require(self, *allowed: ImportStatus) -> None:
         if self.status not in allowed:
             raise InvalidImportStateError(
-                f"This import is {self.status}, so it cannot do that."
+                f"This import is {self.status.replace('_', ' ')}, so it cannot do that."
             )
 
 

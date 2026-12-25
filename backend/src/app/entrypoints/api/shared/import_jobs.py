@@ -11,6 +11,7 @@ from app.entrypoints.api.shared.bridges.collection_history import (
     build_collection_history,
 )
 from app.entrypoints.api.shared.bridges.import_actors import build_import_actors
+from app.entrypoints.api.shared.bridges.import_undo import ModulesImportUndoer
 from app.entrypoints.api.shared.bridges.transfer_media import (
     build_media_pack_source,
     build_media_pack_target,
@@ -25,6 +26,9 @@ from app.entrypoints.api.shared.bridges.transfer_targets import (
     build_preset_stores,
 )
 from app.entrypoints.api.shared.progress import make_reporter
+from app.modules.media.adapters.storage.local_filesystem import (
+    LocalFilesystemMediaStorage,
+)
 from app.modules.transfer.adapters.codecs.menagerist_bundle import MenageristBundleCodec
 from app.modules.transfer.adapters.persistence.unit_of_work import create_transfer_uow
 from app.modules.transfer.adapters.scheduling.import_progress import (
@@ -47,8 +51,12 @@ from app.modules.transfer.application.stored_imports import (
     RunQueuedImportsCommand,
     TableUploads,
 )
+from app.modules.transfer.application.undo_item_import import UndoItemImport
+from app.platform.config.media import get_media_settings
+from app.platform.config.retention import get_retention_settings
 from app.platform.config.transfer import get_transfer_settings
 from app.platform.database import get_session_factory
+from app.platform.units import duration_of
 from app.shared_kernel.jobs import JobContribution, JobDefinition, Lane, job
 from app.shared_kernel.progress import NULL_PROGRESS
 
@@ -66,7 +74,7 @@ def build_run_queued_imports(
     session_factory: async_sessionmaker[AsyncSession],
     store: ImportFileStore,
 ) -> RunQueuedImports:
-    """The drain, with each import built over its owner's targets."""
+    """The drain, with each import, or undo of one, built over its owner's targets."""
     guard = get_access_guard()
 
     def importer(
@@ -114,6 +122,10 @@ def build_run_queued_imports(
             progress,
         )
 
+    undoer = ModulesImportUndoer(
+        session_factory, LocalFilesystemMediaStorage(get_media_settings().storage_path)
+    )
+
     def reporter(import_id: uuid.UUID) -> ProgressReporter:
         return make_reporter(
             ItemImportProgressSink(
@@ -132,7 +144,12 @@ def build_run_queued_imports(
         build_import_actors(session_factory),
         importer,
         bundle_importer,
+        lambda actor, progress: UndoItemImport(
+            create_transfer_uow(session_factory), guard, undoer, progress
+        ),
+        undoer,
         reporter,
+        duration_of(get_retention_settings().deleted_ttl),
     )
 
 
