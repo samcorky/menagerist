@@ -3,6 +3,7 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
+import { serverLogPath } from './tests/e2e/server-logs';
 
 // Keep the suite off the dev ports to avoid clashing with local stacks.
 const BACKEND_PORT = Number(process.env.E2E_BACKEND_PORT ?? 8100);
@@ -23,7 +24,8 @@ const WORKERS = Number(process.env.E2E_WORKERS) || availableParallelism();
 // Use the production build served by each backend.
 const FRONTEND_DIST = fileURLToPath(new URL('./build', import.meta.url));
 
-// `E2E_SERVER_LOGS=1` shows what the backends and workers log, to explain a 500 or a stall.
+// Every backend and worker also writes its output to a file (see `logged`), which a failed test
+// attaches. `E2E_SERVER_LOGS=1` additionally shows their stdout in the run.
 const serverLogs = process.env.E2E_SERVER_LOGS ? 'pipe' : 'ignore';
 
 // A slow-motion run is easier to watch, so extend the timeout too.
@@ -60,12 +62,24 @@ function instanceEnv(name: string, extraEnv: Record<string, string> = {}) {
 }
 
 /**
+ * Runs `command` so that its output also goes to the log file of `name`'s `role`, which a failed
+ * test attaches (see fixtures.ts). The command runs from the repository root.
+ */
+function logged(command: string, name: string, role: 'backend' | 'worker') {
+	return `node frontend/tests/e2e/tee-log.mjs "${serverLogPath(name, role)}" ${command}`;
+}
+
+/**
  * A backend on `port` serving the built SPA from the database menagerist_{name}.
  * `--no-sync` avoids Windows lock clashes while backends start together.
  */
 function backend(port: number, name: string, extraEnv: Record<string, string> = {}) {
 	return {
-		command: `uv run --no-sync menagerist serve --host 127.0.0.1 --port ${port}`,
+		command: logged(
+			`uv run --no-sync menagerist serve --host 127.0.0.1 --port ${port}`,
+			name,
+			'backend'
+		),
 		cwd: '..',
 		env: instanceEnv(name, extraEnv),
 		stdout: serverLogs,
@@ -82,7 +96,11 @@ function backend(port: number, name: string, extraEnv: Record<string, string> = 
  */
 function worker(name: string) {
 	return {
-		command: `uv run --no-sync menagerist worker --identity-file ${join(tmpdir(), `menagerist-e2e-worker-${name}`)}`,
+		command: logged(
+			`uv run --no-sync menagerist worker --identity-file ${join(tmpdir(), `menagerist-e2e-worker-${name}`)}`,
+			name,
+			'worker'
+		),
 		cwd: '..',
 		env: instanceEnv(name),
 		stdout: serverLogs,

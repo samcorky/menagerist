@@ -1,3 +1,4 @@
+import { readFileSync, statSync } from 'node:fs';
 import {
 	test as base,
 	request as playwrightRequest,
@@ -7,7 +8,30 @@ import {
 	type Page
 } from '@playwright/test';
 
+import { serverLogPath } from './server-logs';
+
 export * from '@playwright/test';
+
+/** The most of a log a failed test attaches, from its end. */
+const MAX_LOG_BYTES = 200_000;
+
+function logSize(file: string): number {
+	try {
+		return statSync(file).size;
+	} catch {
+		return 0;
+	}
+}
+
+/** What `file` gained since `from`, or nothing when it is missing. */
+function logSince(file: string, from: number): string {
+	try {
+		const text = readFileSync(file).subarray(from);
+		return text.subarray(Math.max(0, text.length - MAX_LOG_BYTES)).toString('utf-8');
+	} catch {
+		return '';
+	}
+}
 
 /** Backend port of worker 0; worker i listens on this + i (see playwright.config.ts). */
 export const BACKEND_PORT = Number(process.env.E2E_BACKEND_PORT ?? 8100);
@@ -142,7 +166,29 @@ export async function ensureAdminSession(baseURL: string): Promise<Session> {
  * `parallelIndex`. The worker signs in once as the e2e admin (setting the database up on its
  * first run); `page` and `request` then both carry that session; `request` also sends the app's `Origin`.
  */
-export const test = base.extend<object, { workerBaseURL: string; workerSession: Session }>({
+export const test = base.extend<
+	{ attachServerLogs: void },
+	{ workerBaseURL: string; workerSession: Session }
+>({
+	// A failed test attaches what its backend and worker logged while it ran, so a 500 comes with
+	// its traceback. The files are written by tee-log.mjs (see playwright.config.ts).
+	attachServerLogs: [
+		// eslint-disable-next-line no-empty-pattern -- Playwright parses the first argument
+		async ({}, use, testInfo) => {
+			const files = (['backend', 'worker'] as const).map((role) => ({
+				role,
+				file: serverLogPath(`w${testInfo.parallelIndex}`, role)
+			}));
+			const starts = files.map(({ file }) => logSize(file));
+			await use();
+			if (testInfo.status === testInfo.expectedStatus) return;
+			for (const [i, { role, file }] of files.entries()) {
+				const body = logSince(file, starts[i]);
+				if (body) await testInfo.attach(`${role}-log`, { body, contentType: 'text/plain' });
+			}
+		},
+		{ auto: true }
+	],
 	workerBaseURL: [
 		// eslint-disable-next-line no-empty-pattern -- Playwright parses the first argument
 		async ({}, use, workerInfo) => {
