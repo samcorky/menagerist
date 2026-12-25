@@ -44,9 +44,11 @@ if TYPE_CHECKING:
 
 # Areas whose tests are all in-memory and quick (about 20 seconds in total), so a
 # pre-commit hook can run them: `pytest -m fast`. Marked by location, so a new test in
-# one of these folders is included without remembering a decorator.
+# one of these places is included without remembering a decorator.
 _FAST_LAYERS = frozenset({"domain", "application"})
 _FAST_TOP_LEVEL = frozenset({"shared_kernel", "architecture", "platform"})
+# The API contract tests only read the generated schema, so they are quick too.
+_FAST_FILE_PREFIX = "test_openapi_"
 
 
 @pytest.fixture(autouse=True)
@@ -59,7 +61,7 @@ def _is_fast(parts: tuple[str, ...], *, integration: bool) -> bool:
     if integration or "tests" not in parts:
         return False
     below = parts[parts.index("tests") + 1 :]
-    if below[0] in _FAST_TOP_LEVEL:
+    if below[0] in _FAST_TOP_LEVEL or below[-1].startswith(_FAST_FILE_PREFIX):
         return True
     return below[0] == "modules" and len(below) > 3 and below[2] in _FAST_LAYERS
 
