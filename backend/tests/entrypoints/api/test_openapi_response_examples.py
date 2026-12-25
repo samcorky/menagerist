@@ -71,6 +71,19 @@ def test_every_response_has_a_description(schema: dict[str, Any]) -> None:
     assert bad == []
 
 
+def test_every_response_schema_has_a_description(schema: dict[str, Any]) -> None:
+    """A body's schema says what it holds, as `poe lint-schema` requires in CI."""
+    bad = [
+        f"{label} {media_type}"
+        for label, *_rest, response in _responses(schema)
+        for media_type, media in response.get("content", {}).items()
+        if not str(
+            _resolve(schema, media.get("schema", {})).get("description", "")
+        ).strip()
+    ]
+    assert bad == []
+
+
 def _has_example(response: dict[str, Any]) -> bool:
     return any(
         "example" in media or "examples" in media
