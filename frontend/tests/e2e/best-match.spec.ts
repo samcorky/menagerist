@@ -95,12 +95,13 @@ test('a typo still finds the name, below the names that hold the text', async ({
 
 		const rows = page.getByRole('link').filter({ hasText: /hobbi/ });
 		await expect(page.getByLabel('Sort by')).toHaveValue('best');
+		// Said only of the results, so the rows are no longer the ones from before the search.
+		await expect(page.getByText(`Close match for “${typo}”`)).toBeVisible();
 		// The name holding the typed text comes first; the closer-spelt one follows.
 		await expect.poll(async () => (await rows.allInnerTexts()).length).toBe(2);
 		const texts = await rows.allInnerTexts();
 		expect(texts[0]).toContain(`${typo} Guide`);
 		expect(texts[1]).toContain(`The ${word}`);
-		await expect(page.getByText(`Close match for “${typo}”`)).toBeVisible();
 		await expect(page.getByText('Notes', { exact: true })).toHaveCount(0);
 
 		const shots = process.env.SHOTS_DIR;
@@ -139,5 +140,64 @@ test('a typo finds a collection by its name too', async ({ page, request }) => {
 		await expect(page.getByRole('link', { name: made.name })).toBeVisible();
 		await page.screenshot({ path: `${shots}/close-collection-phone.png` });
 		await page.setViewportSize({ width: 1280, height: 720 });
+	}
+});
+
+test('rows from before a search are not called a match while it is still running', async ({
+	page,
+	request
+}) => {
+	const name = uniqueName('Unrelated lamp');
+	const res = await request.post('/api/v1/nodes', { data: { name } });
+	expect(res.status(), await res.text()).toBe(201);
+	const { id } = (await res.json()) as { id: string };
+	let release: () => void = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	try {
+		// Found by name first: the plain list is oldest first, and other tests fill its first page.
+		await page.goto(`/items?q=${encodeURIComponent(name)}`);
+		const lamp = page.getByRole('link', { name });
+		await expect(lamp).toBeVisible();
+		await page.route('**/api/v1/nodes/search', async (route) => {
+			await held;
+			await route.continue();
+		});
+
+		const asked = page.waitForRequest('**/api/v1/nodes/search');
+		await page.getByPlaceholder('Search your items…').fill('zeppelin');
+		await asked;
+		await expect(lamp).toBeVisible();
+		await expect(page.getByText('Close match for “zeppelin”')).toHaveCount(0);
+
+		release();
+		await expect(lamp).toHaveCount(0);
+	} finally {
+		release();
+		await request.delete(`/api/v1/nodes/${id}`);
+	}
+});
+
+test('text too long to search a smart collection is not said to match', async ({
+	page,
+	request
+}) => {
+	const name = uniqueName('Unrelated kettle');
+	const node = await request.post('/api/v1/nodes', { data: { name } });
+	expect(node.status(), await node.text()).toBe(201);
+	const collection = await request.post('/api/v1/collections', {
+		data: {
+			name: uniqueName('Kettles'),
+			definition: { v: 1, where: { op: 'and', children: [{ kind: 'text', q: name }] }, sort: [] }
+		}
+	});
+	expect(collection.status(), await collection.text()).toBe(201);
+	const { id } = (await collection.json()) as { id: string };
+	try {
+		await page.goto(`/collections/${id}?q=${encodeURIComponent('zeppelin '.repeat(25).trim())}`);
+		await expect(page.getByRole('link', { name })).toBeVisible();
+		await expect(page.getByText(/Close match for/)).toHaveCount(0);
+	} finally {
+		await request.delete(`/api/v1/collections/${id}`);
+		await request.delete(`/api/v1/nodes/${((await node.json()) as { id: string }).id}`);
 	}
 });
