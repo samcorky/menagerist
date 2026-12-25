@@ -44,6 +44,7 @@ INSPECT_EXAMPLE: dict[str, Any] = {
     "encoding": "utf_8",
     "day_month_order": None,
     "day_month_order_certain": False,
+    "files": None,
     "column_kinds": {
         "title": "text",
         "signed_on": "partialdate",
@@ -90,7 +91,8 @@ class ColumnMappingEntry(RequestModel):
     target: str | None = Field(
         default=None,
         description="`name`, `description`, `tags`, a field's key, or null to ignore "
-        + "the column.",
+        + "the column. For a CSV zipped with its pictures, also `$cover` (one file "
+        + "name) or `$files` (one or several), or the key of a picture field.",
     )
     extra: ExtraFieldEntry | None = Field(
         default=None,
@@ -207,6 +209,11 @@ class ItemImportInspectionResponse(BaseModel):
         + "as an extra field: the first of number, yes/no, date and partial date "
         + "that takes every value, else text.",
     )
+    files: int | None = Field(
+        default=None,
+        description="How many pictures and files were zipped with the CSV; null for a "
+        + "CSV on its own.",
+    )
 
     @classmethod
     def from_domain(cls, found: ItemImportInspection) -> ItemImportInspectionResponse:
@@ -238,6 +245,7 @@ class ItemImportInspectionResponse(BaseModel):
             day_month_order=guess.order if guess else None,
             day_month_order_certain=guess.certain if guess else False,
             column_kinds={c.column: c.kind for c in found.column_kinds},
+            files=found.files,
         )
 
 

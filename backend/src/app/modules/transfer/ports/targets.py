@@ -368,6 +368,16 @@ class MediaTarget(Protocol):
         """Attach the file, or say why it is not allowed, in words for the person."""
         ...
 
+    async def make_cover(self, file: SourceFile) -> str | None:
+        """Make a file that is on an item its cover, or say why it cannot be."""
+        ...
+
+    async def checksum_without_location(
+        self, chunks: AsyncGenerator[bytes]
+    ) -> str | None:
+        """The checksum a photo has once its position is out; `None` if it has none."""
+        ...
+
 
 @dataclass(kw_only=True, frozen=True, slots=True)
 class SourceFile:
@@ -378,6 +388,7 @@ class SourceFile:
     filename: str
     content_type: str
     size: int
+    sha256: str
     cover: bool = False
     field_key: str | None = None
     source_provider: str | None = None

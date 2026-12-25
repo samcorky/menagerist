@@ -26,6 +26,7 @@ from app.modules.transfer.application.extras import (
 from app.modules.transfer.domain.bundle import BundleSource, NameLookup, split_ref
 from app.modules.transfer.domain.entity_kind import EntityKind
 from app.modules.transfer.domain.errors import BundleConflictError, InvalidBundleError
+from app.modules.transfer.domain.item_import import RefusedFile
 from app.modules.transfer.domain.plan import (
     ClashPolicy,
     Plan,
@@ -91,6 +92,9 @@ class AppliedBundle:
     # What each item's ref, and each connection made, became.
     item_ids: Mapping[str, uuid.UUID] = field(default_factory=dict)
     connection_ids: Mapping[int, uuid.UUID] = field(default_factory=dict)
+    # The pictures and files attached after them, and the ones left out.
+    files_added: int = 0
+    refused: tuple[RefusedFile, ...] = ()
 
     @property
     def total_created(self) -> int:

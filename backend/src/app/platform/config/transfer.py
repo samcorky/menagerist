@@ -27,9 +27,9 @@ class TransferSettings(MenageristBaseSettings, group="transfer", label="Imports"
         default=2 * 1024 * 1024 * 1024,
         gt=0,
         description=(
-            "Largest file of exported items, with its pictures and files, that can be "
-            + "imported, written as a size such as 2 GiB. It is also the most such a "
-            + "file may unpack to. A plain number is bytes. A CSV has its own limit of "
+            "Largest zip that can be imported, of exported items or of a CSV with its "
+            + "pictures, written as a size such as 2 GiB. It is also the most such a "
+            + "zip may unpack to. A plain number is bytes. A CSV has its own limit of "
             + "50 MB."
         ),
     )

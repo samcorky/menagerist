@@ -25,6 +25,7 @@ from app.modules.transfer.adapters.persistence.unit_of_work import (
 )
 from app.modules.transfer.adapters.storage.bundle_archives import LocalBundleArchives
 from app.modules.transfer.adapters.storage.local_import_files import import_file_store
+from app.modules.transfer.adapters.storage.table_archives import LocalTableArchives
 from app.modules.transfer.adapters.storage.zip_archive_writer import ZipArchiveWriter
 from app.modules.transfer.application.bundle_archives import (
     BundleTargets,
@@ -53,9 +54,10 @@ from app.modules.transfer.application.stored_imports import (
     PlanStoredBundleImport,
     PlanStoredItemImport,
     QueueItemImport,
+    TableUploads,
     UploadItemImport,
 )
-from app.modules.transfer.ports.bundle_archive import BundleArchives
+from app.modules.transfer.ports.bundle_archive import BundleArchives, TableArchives
 from app.modules.transfer.ports.import_file_store import ImportFileStore
 from app.modules.transfer.ports.unit_of_work import TransferRepos, TransferUnitOfWork
 from app.platform.app_info import load_app_info
@@ -112,16 +114,33 @@ def get_import_file_store() -> ImportFileStore:
     return import_file_store()
 
 
+def get_table_archives() -> TableArchives:
+    """Return what opens uploaded zips of a CSV and its pictures."""
+    return LocalTableArchives(
+        import_file_store(), max_bytes=get_transfer_settings().max_file_size
+    )
+
+
+def get_table_uploads(
+    store: Annotated[ImportFileStore, Depends(get_import_file_store)],
+    archives: Annotated[TableArchives, Depends(get_table_archives)],
+) -> TableUploads:
+    """Return what opens an uploaded CSV, with its pictures when they came too."""
+    return TableUploads(store, archives, get_transfer_settings().max_file_size)
+
+
 def get_upload_item_import_use_case(
     uow: Annotated[TransferUnitOfWork, Depends(get_transfer_uow)],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
     store: Annotated[ImportFileStore, Depends(get_import_file_store)],
+    archives: Annotated[TableArchives, Depends(get_table_archives)],
 ) -> UploadItemImport:
     settings = get_transfer_settings()
     return UploadItemImport(
         uow,
         guard,
         store,
+        archives,
         duration_of(settings.import_ttl),
         max_bundle_bytes=settings.max_file_size,
     )
@@ -159,19 +178,19 @@ def get_delete_item_import_use_case(
 def get_inspect_stored_item_import_use_case(
     repos: Annotated[TransferRepos, Depends(get_transfer_repos)],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
-    store: Annotated[ImportFileStore, Depends(get_import_file_store)],
+    uploads: Annotated[TableUploads, Depends(get_table_uploads)],
     inspect: Annotated[InspectItemImport, Depends(get_inspect_item_import_use_case)],
 ) -> InspectStoredItemImport:
-    return InspectStoredItemImport(repos, guard, store, inspect)
+    return InspectStoredItemImport(repos, guard, uploads, inspect)
 
 
 def get_plan_stored_item_import_use_case(
     repos: Annotated[TransferRepos, Depends(get_transfer_repos)],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
-    store: Annotated[ImportFileStore, Depends(get_import_file_store)],
+    uploads: Annotated[TableUploads, Depends(get_table_uploads)],
     plan: Annotated[PlanItemImport, Depends(get_plan_item_import_use_case)],
 ) -> PlanStoredItemImport:
-    return PlanStoredItemImport(repos, guard, store, plan)
+    return PlanStoredItemImport(repos, guard, uploads, plan)
 
 
 def get_queue_item_import_use_case(

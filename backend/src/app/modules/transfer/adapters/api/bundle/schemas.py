@@ -13,6 +13,7 @@ from app.modules.transfer.adapters.api.plan_schemas import (
 from app.modules.transfer.application.bundle_files import ExportBundleQuery
 from app.modules.transfer.domain.bundle import BUNDLE_FORMAT
 from app.modules.transfer.domain.entity_kind import EntityKind
+from app.modules.transfer.domain.tabular import MAX_LISTED_PROBLEMS
 from app.platform.request_model import RequestModel
 
 if TYPE_CHECKING:
@@ -21,6 +22,7 @@ if TYPE_CHECKING:
     from app.modules.transfer.application.bundle_files import CollectionExportOptions
     from app.modules.transfer.application.pipeline import AppliedBundle
     from app.modules.transfer.domain.plan import Plan
+    from app.modules.transfer.domain.table_files import PictureReport
 
 BUNDLE_EXAMPLE: dict[str, Any] = {
     "format": "menagerist-bundle",
@@ -584,6 +586,89 @@ IMPORT_RESULT_EXAMPLE: dict[str, Any] = {
     "presets_created": 1,
     "presets_skipped": 1,
 }
+
+
+_PICTURE_PROBLEM: dict[str, Any] = {
+    "row": 5,
+    "column": "Cover",
+    "name": "sleeve.jpg",
+    "message": "it is not in the zip",
+}
+_PICTURES_EXAMPLE: dict[str, Any] = {
+    "files": 1204,
+    "files_size": 398458880,
+    "unused": 3,
+    "problem_count": 1,
+    "problems": [_PICTURE_PROBLEM],
+}
+
+
+class PictureProblemResponse(BaseModel):
+    """A cell that names a file which cannot be used. Its row is still imported."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [_PICTURE_PROBLEM]})
+
+    row: int = Field(description="The spreadsheet row; the header is row 1.")
+    column: str = Field(description="What the column fills, such as `Cover`.")
+    name: str = Field(description="The file name in the cell.")
+    message: str = Field(description="Why it cannot be used.")
+
+
+class PictureReportResponse(BaseModel):
+    """What the pictures and files zipped with a CSV come to."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [_PICTURES_EXAMPLE]})
+
+    files: int = Field(description="How many pictures and files the rows name.")
+    files_size: int = Field(description="How much space they will take, in bytes.")
+    unused: int = Field(description="How many files in the zip no row names.")
+    problem_count: int = Field(description="How many names cannot be used.")
+    problems: list[PictureProblemResponse] = Field(
+        description="The names that cannot be used, the first 20 of them."
+    )
+
+    @classmethod
+    def from_domain(cls, report: PictureReport) -> PictureReportResponse:
+        """Build from what matching the names found."""
+        return cls(
+            files=report.files,
+            files_size=report.files_size,
+            unused=report.unused,
+            problem_count=len(report.problems),
+            problems=[
+                PictureProblemResponse(
+                    row=p.row, column=p.column, name=p.name, message=p.message
+                )
+                for p in report.problems[:MAX_LISTED_PROBLEMS]
+            ],
+        )
+
+
+class ItemImportPlanResponse(ImportPlanResponse):
+    """What importing a CSV would do, and what its pictures come to."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{**IMPORT_PLAN_EXAMPLE, "pictures": _PICTURES_EXAMPLE}]
+        }
+    )
+
+    pictures: PictureReportResponse | None = Field(
+        default=None, description="Null for a CSV that came without a zip."
+    )
+
+    @classmethod
+    def from_plan(cls, plan: Plan) -> ItemImportPlanResponse:
+        """Build from the file's plan."""
+        pictures = plan.pictures
+        return cls(
+            **dict(ImportPlanResponse.from_domain(plan)),
+            pictures=(
+                None
+                if pictures is None
+                else PictureReportResponse.from_domain(pictures)
+            ),
+        )
 
 
 class BundleFilePlanResponse(ImportPlanResponse):

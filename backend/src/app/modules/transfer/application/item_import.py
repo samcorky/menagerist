@@ -36,10 +36,21 @@ from app.modules.transfer.application.extra_columns import (
 from app.modules.transfer.application.extras import BundleExtras
 from app.modules.transfer.application.item_connections import ImportedRow, connect_rows
 from app.modules.transfer.application.permissions import TransferPermission
+from app.modules.transfer.application.picture_attacher import (
+    FILES_PHASE,
+    VERIFY_PHASE,
+    check_files,
+)
 from app.modules.transfer.application.pipeline import (
     AppliedBundle,
     apply_bundle,
     plan_bundle,
+)
+from app.modules.transfer.application.row_pictures import (
+    find_pictures,
+    split_mapping,
+    suggest_pictures,
+    with_picture_fields,
 )
 from app.modules.transfer.domain.bundle import (
     Bundle,
@@ -50,6 +61,7 @@ from app.modules.transfer.domain.bundle import (
 from app.modules.transfer.domain.entity_kind import EntityKind
 from app.modules.transfer.domain.errors import CellValueError, InvalidImportFileError
 from app.modules.transfer.domain.plan import ClashPolicy, Plan, PlanAction, PlanBlocker
+from app.modules.transfer.domain.table_files import TableFile
 from app.modules.transfer.domain.tabular import (
     MAX_CONNECTION_COLUMNS,
     MAX_EXTRA_FIELDS,
@@ -66,6 +78,7 @@ from app.modules.transfer.domain.tabular import (
     ExtraFieldKind,
     FieldSpec,
 )
+from app.modules.transfer.ports.bundle_archive import TableArchive
 from app.modules.transfer.ports.place_lookup import FoundPlace, PlaceLookup
 from app.modules.transfer.ports.unit_of_work import TransferRepos, TransferUnitOfWork
 from app.shared_kernel.access import Access, Requires
@@ -73,6 +86,8 @@ from app.shared_kernel.cqrs import CommandHandler, QueryHandler, UseCase
 from app.shared_kernel.progress import NULL_PROGRESS, Phase
 
 if TYPE_CHECKING:
+    from app.modules.transfer.application.picture_attacher import PictureAttacher
+    from app.modules.transfer.domain.table_files import PictureReport, RowFile
     from app.modules.transfer.ports.source_link_repository import SourceLinkRepository
     from app.modules.transfer.ports.targets import GraphTarget, PresetTarget
     from app.shared_kernel.access_guard import AccessGuard
@@ -92,6 +107,13 @@ IMPORT_PHASES = (
     Phase(key="read", label="Reading the file"),
     Phase(key="check", label="Checking rows", weight=4),
     Phase(key="add", label="Adding items", weight=5),
+)
+# The pictures are read through before anything is added, and attached at the end.
+PICTURE_IMPORT_PHASES = (
+    *IMPORT_PHASES[:2],
+    VERIFY_PHASE,
+    IMPORT_PHASES[2],
+    FILES_PHASE,
 )
 
 
@@ -117,6 +139,17 @@ class ItemImportRequest:
     connections: tuple[ConnectionColumn, ...] = ()
     whole_source: bool = False
     delete_missing: tuple[str, ...] = ()
+    # What was zipped with the file; None for a CSV on its own.
+    zipped: ZippedFiles | None = None
+
+
+@dataclass(frozen=True, kw_only=True, eq=False)
+class ZippedFiles:
+    """The files that came with a CSV, how to read them, and how much may be stored."""
+
+    files: tuple[TableFile, ...]
+    archive: TableArchive
+    max_bytes: int
 
 
 @dataclass(frozen=True, kw_only=True, eq=False)
@@ -133,6 +166,8 @@ class ItemImportInspection:
     day_month_order: DayMonthOrderGuess | None
     # Each column's kind, should it be kept as the items' own field.
     column_kinds: tuple[ColumnKind, ...] = ()
+    # How many pictures and files came with it; None for a CSV on its own.
+    files: int | None = None
 
 
 def build_item_bundle(
@@ -544,19 +579,28 @@ class _Importer:
         request: ItemImportRequest,
         extras: BundleExtras,
         progress: ProgressReporter = NULL_PROGRESS,
-    ) -> tuple[Bundle, Plan]:
-        """Plan the file; every problem in it becomes a blocker on the plan."""
+    ) -> tuple[Bundle, Plan, list[RowFile]]:
+        """Plan the file; every problem in it becomes a blocker on the plan.
+
+        A picture that cannot be found is only reported, and its row still imported.
+        """
         await progress.start("read")
-        fields = await self.fields(request.item_type)
+        zipped = request.zipped
+        fields = with_picture_fields(
+            await self.fields(request.item_type), has_files=zipped is not None
+        )
         await self._check_connections(request.connections)
         table = read_csv(request.data)
-        columns, _ = _columns(table.headers, request.mapping, fields)
+        picture_columns, mapping = split_mapping(
+            table.headers, request.mapping, fields, has_files=zipped is not None
+        )
+        columns, _ = _columns(table.headers, mapping, fields)
         addresses = await look_up_addresses(
             table, address_columns(columns), self.places
         )
         bundle, problems = build_item_bundle(
             table,
-            request.mapping,
+            mapping,
             fields,
             request.item_type,
             request.list_separator,
@@ -582,10 +626,27 @@ class _Importer:
             bundle, self.presets, self.graph, clash=ClashPolicy.SKIP, extras=extras
         )
         blockers = _blockers([text for _, text in sorted(listed, key=lambda e: e[0])])
-        return bundle, Plan(
-            bundle_id=plan.bundle_id,
-            entities=plan.entities,
-            blockers=(*plan.blockers, *_too_many(plan), *blockers),
+        pictures, report = (
+            ([], None)
+            if zipped is None
+            else find_pictures(
+                table, picture_columns, zipped.files, request.list_separator
+            )
+        )
+        return (
+            bundle,
+            Plan(
+                bundle_id=plan.bundle_id,
+                entities=plan.entities,
+                blockers=(
+                    *plan.blockers,
+                    *_too_many(plan),
+                    *_too_large(report, zipped),
+                    *blockers,
+                ),
+                pictures=report,
+            ),
+            pictures,
         )
 
 
@@ -614,6 +675,25 @@ def _too_many(plan: Plan) -> list[PlanBlocker]:
         PlanBlocker(
             code="ImportTooLargeError",
             reason=f"This import would create more than {MAX_IMPORT_ROWS:,} items.",
+        )
+    ]
+
+
+def _too_large(
+    report: PictureReport | None, zipped: ZippedFiles | None
+) -> list[PlanBlocker]:
+    """Block an import whose rows would store more than an upload may hold.
+
+    The zip itself fitted, but each row that names a picture gets a copy of its own.
+    """
+    if report is None or zipped is None or report.files_size <= zipped.max_bytes:
+        return []
+    megabytes = zipped.max_bytes // (1024 * 1024)
+    return [
+        PlanBlocker(
+            code="ImportTooLargeError",
+            reason=f"The pictures would take up more than {megabytes:,} MB, counting "
+            + "one again for each row that names it.",
         )
     ]
 
@@ -652,7 +732,11 @@ class InspectItemImport(UseCase[ItemImportRequest, ItemImportInspection]):
         self, request: ItemImportRequest, actor: Actor
     ) -> ItemImportInspection:
         """Return the headers, a few rows and a first guess at the mapping."""
-        fields = await self._importer.fields(request.item_type)
+        zipped = request.zipped
+        fields = with_picture_fields(
+            await self._importer.fields(request.item_type),
+            has_files=zipped is not None,
+        )
         table = read_csv(request.data)
         order = suggest_day_month_order(cell for row in table.rows for cell in row)
         reading = DayMonthOrder.DAY_FIRST if order is None else order.order
@@ -661,7 +745,14 @@ class InspectItemImport(UseCase[ItemImportRequest, ItemImportInspection]):
             sample_rows=table.rows[:_SAMPLE_ROWS],
             row_count=len(table.rows),
             fields=tuple(fields),
-            suggested_mapping=tuple(suggest_mapping(table.headers, fields)),
+            suggested_mapping=tuple(
+                suggest_pictures(
+                    suggest_mapping(table.headers, fields),
+                    fields,
+                    has_files=zipped is not None,
+                )
+            ),
+            files=None if zipped is None else len(zipped.files),
             encoding=table.encoding,
             day_month_order=order,
             column_kinds=tuple(
@@ -706,20 +797,22 @@ class PlanItemImport(QueryHandler[TransferRepos, ItemImportRequest, Plan]):
 
     async def _handle(self, request: ItemImportRequest, actor: Actor) -> Plan:
         """Plan the items and connections, leaving out the types they build on."""
-        _, plan = await self._importer.plan(
+        _, plan, _ = await self._importer.plan(
             request, _link_extras(request, self._repos.links, actor)
         )
         return Plan(
             bundle_id=plan.bundle_id,
             entities=tuple(e for e in plan.entities if e.kind not in _NOT_LISTED),
             blockers=plan.blockers,
+            pictures=plan.pictures,
         )
 
 
 class ImportItems(CommandHandler[TransferUnitOfWork, ItemImportRequest, AppliedBundle]):
     """Import the file: plan it as `PlanItemImport` does, then create the items.
 
-    `progress` hears the phases of `IMPORT_PHASES` and the end of a successful
+    `progress` hears the phases of `IMPORT_PHASES` (`PICTURE_IMPORT_PHASES` when
+    pictures came too) and the end of a successful
     run; a caller that wants a failure reported reports it.
 
     The links that recognise the rows next time are committed once the items are
@@ -742,20 +835,34 @@ class ImportItems(CommandHandler[TransferUnitOfWork, ItemImportRequest, AppliedB
         progress: ProgressReporter = NULL_PROGRESS,
         *,
         places: PlaceLookup | None = None,
+        attacher: PictureAttacher | None = None,
     ) -> None:
-        """Initialise with the unit of work, the access guard and the targets."""
+        """Initialise with the unit of work, the access guard and the targets.
+
+        `attacher` puts the pictures zipped with a CSV on the items.
+        """
         super().__init__(uow, guard)
         self._importer = _Importer(presets, graph, places)
         self._progress = progress
+        self._attacher = attacher
 
     async def _handle(self, request: ItemImportRequest, actor: Actor) -> AppliedBundle:
         """Plan again, and apply only a plan with nothing wrong."""
         progress = self._progress
-        await progress.begin(IMPORT_PHASES)
+        zipped = request.zipped
+        await progress.begin(IMPORT_PHASES if zipped is None else PICTURE_IMPORT_PHASES)
         async with self._uow as repos:
             # Planning fills the extras with what applying reads, so both share them.
             extras = _link_extras(request, repos.links, actor)
-            bundle, plan = await self._importer.plan(request, extras, progress)
+            bundle, plan, pictures = await self._importer.plan(
+                request, extras, progress
+            )
+            # Before anything is written, so a damaged zip adds nothing.
+            checksums = (
+                {}
+                if zipped is None or not plan.ready
+                else await check_files(zipped.archive, pictures, progress)
+            )
             adding = sum(
                 1
                 for e in plan.entities
@@ -771,6 +878,10 @@ class ImportItems(CommandHandler[TransferUnitOfWork, ItemImportRequest, AppliedB
                 progress=progress,
             )
             await self._uow.commit()
+        if zipped is not None and self._attacher is not None:
+            applied = await self._attacher.attach(
+                applied, zipped.archive, pictures, plan.pictures, checksums, progress
+            )
         await progress.done()
         logger.info("items imported", created=applied.total_created)
         return applied

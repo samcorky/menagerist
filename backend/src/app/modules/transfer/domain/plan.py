@@ -4,6 +4,7 @@ from datetime import datetime
 from enum import StrEnum
 
 from app.modules.transfer.domain.entity_kind import EntityKind
+from app.modules.transfer.domain.table_files import PictureReport
 
 
 class PlanAction(StrEnum):
@@ -88,6 +89,8 @@ class Plan:
     made_at: datetime | None = None
     made_by_version: str | None = None
     made_by_newer_version: bool = False
+    # What the pictures zipped with a CSV come to; None when none came with it.
+    pictures: PictureReport | None = None
 
     @property
     def ready(self) -> bool:
