@@ -63,6 +63,8 @@
 	// The name a match gave, kept while it is unchanged so Undo takes back only what it wrote.
 	let givenName: string | null = null;
 	let types = $state<NodeTypeResponse[]>([]);
+	// The item types could not be read, so no type's capture fields can be offered.
+	let typesFailed = $state(false);
 	let rows = $state<AttributeRow[]>([]);
 	let edgeTypes = $state<EdgeTypeResponse[]>([]);
 	let connectionKey = $state('');
@@ -133,8 +135,11 @@
 	$effect(() => {
 		if (selectedType !== null || code !== null || matcher.matches.length > 0)
 			void loadItemTypes()
-				.then((all) => (types = all))
-				.catch(() => {});
+				.then((all) => {
+					types = all;
+					typesFailed = false;
+				})
+				.catch(() => (typesFailed = true));
 	});
 
 	// A scan, a typed name or another type looks at the sources.
@@ -423,6 +428,13 @@
 				attributes={rowsToAttributes(rows, typeSchema)}
 				onopen={close}
 			/>
+
+			{#if typesFailed}
+				<p class="text-sm text-muted-foreground" role="status">
+					The item types could not be loaded, so their fields are not offered. You can still save
+					the name and a photo.
+				</p>
+			{/if}
 
 			{#if captureKeys.length > 0}
 				<AttributesEditor bind:rows schema={typeSchema} only={captureKeys} />

@@ -72,6 +72,23 @@ describe('changeKind', () => {
 		expect(field.meta.display).toBe('stars');
 	});
 
+	it('clears the switches the new kind does not offer, and keeps the ones it does', () => {
+		const text = {
+			kind: 'text',
+			meta: { kind: 'text', capture: true, barcode: true, identifies: true, hide_in_view: true }
+		};
+		expect(changeKind(text, 'longtext').meta).toEqual({
+			kind: 'text',
+			hide_in_view: true
+		});
+		expect(changeKind(text, 'number').meta).toEqual({
+			kind: 'text',
+			capture: true,
+			hide_in_view: true
+		});
+		expect(text.meta.barcode).toBe(true);
+	});
+
 	it('returns the same field when the kind is unchanged', () => {
 		expect(changeKind(field, 'rating')).toBe(field);
 	});
