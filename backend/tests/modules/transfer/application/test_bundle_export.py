@@ -20,7 +20,11 @@ from app.modules.media.adapters.storage.in_memory_media_storage import (
     InMemoryMediaStorage,
 )
 from app.modules.media.domain.media_asset import MediaStatus
-from app.modules.media.domain.media_attachment import AttachmentKey, AttachmentTarget
+from app.modules.media.domain.media_attachment import (
+    AttachmentKey,
+    AttachmentTarget,
+    MediaAttachment,
+)
 from app.modules.transfer.adapters.codecs.menagerist_bundle import MenageristBundleCodec
 from app.modules.transfer.adapters.storage.bundle_archives import InMemoryBundleArchives
 from app.modules.transfer.adapters.storage.in_memory_import_files import (
@@ -303,6 +307,27 @@ async def test_a_file_changed_during_the_export_does_not_spoil_the_zip(
     )
     data = await home.export(disc)
     assert _open(data)[0].read(f"media/{hashlib.sha256(NOTE).hexdigest()}") == NOTE
+
+
+async def test_one_file_on_two_items_is_read_once_and_listed_twice(
+    home: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The same stored file, not two uploads that happen to be alike."""
+    disc, band = await home.item("Disc"), await home.item("Band")
+    await home.attach(disc, NOTE, "note.txt")
+    attachments = home.shared.media_repos.attachments
+    [(_, asset)] = await attachments.list_files(
+        AttachmentTarget.NODE, [disc], scope=ContentFilter.of(ALICE.id)
+    )
+    await attachments.add(MediaAttachment.for_node(asset_id=asset.id, node_id=band))
+    # A second read would find nothing left to give.
+    contents = iter([NOTE])
+    monkeypatch.setattr(
+        home.storage, "retrieve", lambda *_args: _chunks(next(contents))
+    )
+    _, manifest = _open(await home.export(disc, band))
+    assert len(manifest["files"]) == 1
+    assert [a["item"] for a in manifest["attachments"]] == [str(disc), str(band)]
 
 
 async def test_a_long_name_keeps_its_ending(home: Home) -> None:
