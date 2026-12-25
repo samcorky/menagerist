@@ -119,10 +119,12 @@ class SqlAlchemyJobRunReader:
             )
         return times
 
-    async def checked_until(self) -> datetime | None:
-        """Return the furthest schedule cursor."""
+    async def checked_until(self, job_keys: Collection[str]) -> datetime | None:
+        """Leave out the cursors of jobs that no longer exist; nothing deletes them."""
         return await self._session.scalar(
-            select(func.max(ScheduleCursorModel.checked_until))
+            select(func.max(ScheduleCursorModel.checked_until)).where(
+                ScheduleCursorModel.job_key.in_(job_keys)
+            )
         )
 
     async def worker_alive(

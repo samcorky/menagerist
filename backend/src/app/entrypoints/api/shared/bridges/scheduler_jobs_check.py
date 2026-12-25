@@ -1,5 +1,6 @@
 """Bridge scheduled-job health into warn-only system readiness diagnostics."""
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
@@ -27,6 +28,7 @@ from app.platform.config import get_scheduler_settings
 from app.platform.config.server import get_server_settings
 from app.platform.database import DATABASE_OUTAGE_ERRORS
 from app.shared_kernel.actor import SYSTEM_ACTOR
+from app.shared_kernel.errors import MenageristError
 from app.shared_kernel.jobs import HealthRule, Lane
 
 if TYPE_CHECKING:
@@ -34,6 +36,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+    from app.modules.scheduling.application.assess_job_health import AdvisedJob
     from app.modules.scheduling.domain.registry import JobRegistry
     from app.modules.scheduling.ports.schedule_evaluator import ScheduleEvaluator
     from app.modules.scheduling.ports.schedule_source import ScheduleSource
@@ -59,6 +62,8 @@ ALL_KEYS = (
 )
 # Where the rows point: the one page that lists the jobs (there is no per-job view yet).
 SCHEDULED_TASKS_PATH = "/admin/scheduled-tasks"
+# How long one of the modules' own rules may take.
+_ADVICE_TIMEOUT = timedelta(seconds=3)
 
 
 def _names(names: Sequence[str]) -> str:
@@ -71,9 +76,38 @@ def _names(names: Sequence[str]) -> str:
 def _duration(span: timedelta) -> str:
     minutes = max(1, round(span.total_seconds() / 60))
     hours, minutes = divmod(minutes, 60)
+    if hours >= 48:
+        return f"{round(hours / 24)} days"
     if hours and minutes:
         return f"{hours} h {minutes} min"
     return f"{hours} h" if hours else f"{minutes} min"
+
+
+async def _ask(advised: Sequence[AdvisedJob]) -> list[str]:
+    """Run the modules' own rules; one that breaks or hangs becomes a sentence too."""
+    said: list[str] = []
+    for item in advised:
+        name = item.job.title or item.job.job_key
+        for rule in item.job.advice:
+            try:
+                async with asyncio.timeout(_ADVICE_TIMEOUT.total_seconds()):
+                    sentence = await rule(item.situation)
+            except Exception as error:
+                # A disk or database that is down is no bug, so it gets no traceback.
+                if isinstance(
+                    error, (*DATABASE_OUTAGE_ERRORS, OSError, MenageristError)
+                ):
+                    logger.warning(
+                        "job advice failed",
+                        job_key=item.job.job_key,
+                        error=type(error).__name__,
+                    )
+                else:
+                    logger.exception("job advice failed", job_key=item.job.job_key)
+                sentence = f"A check for {name} could not run."
+            if sentence:
+                said.append(sentence)
+    return said
 
 
 def _backlog_output(backlog: LaneBacklog) -> str:
@@ -155,12 +189,23 @@ class SchedulerJobsCheck:
                 )
                 for key in ALL_KEYS
             }
+        # The session is closed by now. The readiness checks share one connection, and a
+        # module's rule may wait on a slow disk.
+        advice = await _ask(health.advised)
         return self._observations(
-            health, now, fail_allowed=get_scheduler_settings().fail_on_job_health
+            health,
+            now,
+            advice=advice,
+            fail_allowed=get_scheduler_settings().fail_on_job_health,
         )
 
     def _observations(
-        self, health: JobHealth, now: datetime, *, fail_allowed: bool
+        self,
+        health: JobHealth,
+        now: datetime,
+        *,
+        advice: list[str],
+        fail_allowed: bool,
     ) -> dict[str, CheckObservation]:
         # The draft asks for absolute URIs, so with no public origin there is no link.
         links = (
@@ -211,12 +256,12 @@ class SchedulerJobsCheck:
                 fails=HealthRule.STALE in health.escalated,
             ),
         }
-        other = list(health.advice)
+        other = list(advice)
         if health.clock_ahead is not None:
             other.append(
-                "The scheduler has already checked times up to "
-                + f"{_duration(health.clock_ahead)} from now, so jobs due before then "
-                + "will not start. The server's clock may have been wrong."
+                f"The scheduler is {_duration(health.clock_ahead)} ahead of this "
+                + "server's clock. If a clock was wrong, scheduled jobs wait until the "
+                + "time catches up."
             )
         rows[OTHER_KEY] = row(len(other), " ".join(other), unit="warnings")
         backlogs = {backlog.lane: backlog for backlog in health.backlogs}

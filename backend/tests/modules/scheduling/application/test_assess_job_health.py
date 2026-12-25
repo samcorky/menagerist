@@ -20,6 +20,7 @@ from app.modules.scheduling.adapters.platform.in_memory_schedule_source import (
     InMemoryScheduleSource,
 )
 from app.modules.scheduling.application.assess_job_health import (
+    AdvisedJob,
     AssessJobHealth,
     AssessJobHealthQuery,
     JobHealth,
@@ -476,16 +477,11 @@ async def test_no_registered_jobs_is_healthy() -> None:
     assert await fixture.assess() == JobHealth()
 
 
-async def _fine(_situation: JobSituation) -> str | None:
-    return None
+async def _rule(_situation: JobSituation) -> str | None:
+    raise AssertionError("the assessment hands rules back and never runs them")
 
 
-async def _worried(situation: JobSituation) -> str | None:
-    return f"Schedule {situation.schedule}, last success {situation.last_success}."
-
-
-async def _broken(_situation: JobSituation) -> str | None:
-    raise RuntimeError("no such folder")
+ADVISED = JobDefinition(job_key="backup", schedule_key="backup.cron", advice=(_rule,))
 
 
 async def _advise(fixture: Fixture, *disabled: HealthRule) -> JobHealth:
@@ -497,33 +493,21 @@ async def _advise(fixture: Fixture, *disabled: HealthRule) -> JobHealth:
     )
 
 
-async def test_a_modules_own_rule_adds_its_sentence() -> None:
-    """A rule is told the schedule and the last success, and may say nothing."""
-    job = JobDefinition(
-        job_key="backup", schedule_key="backup.cron", advice=(_fine, _worried)
-    )
-    fixture = Fixture(job)
+async def test_jobs_with_their_own_rules_are_handed_back() -> None:
+    """With the schedule in force and the last success; other jobs are left out."""
+    fixture = Fixture(ADVISED, PURGE)
     fixture.add(finished_at=NOW)
-    assert (await _advise(fixture)).advice == (
-        f"Schedule 0 3 * * *, last success {NOW}.",
+    assert (await _advise(fixture)).advised == (
+        AdvisedJob(
+            job=ADVISED,
+            situation=JobSituation(now=NOW, schedule="0 3 * * *", last_success=NOW),
+        ),
     )
 
 
-async def test_a_rule_that_breaks_is_reported_and_stops_nothing() -> None:
-    """The other rules still speak, and the error itself stays in the log."""
-    fixture = Fixture(
-        JobDefinition(job_key="a", title="Tidy up", advice=(_broken,)),
-        JobDefinition(job_key="b", advice=(_worried,)),
-    )
-    assert (await _advise(fixture)).advice == (
-        "A check for Tidy up could not run.",
-        "Schedule None, last success None.",
-    )
-
-
-async def test_modules_rules_run_only_when_asked_for_and_not_switched_off() -> None:
+async def test_modules_rules_only_when_asked_for_and_not_switched_off() -> None:
     """The public probe does not ask, and an operator can turn them off."""
-    fixture = Fixture(JobDefinition(job_key="a", advice=(_worried,)))
+    fixture = Fixture(ADVISED)
     fixture.look_until(NOW + timedelta(days=1))
     assert await fixture.assess() == JobHealth()
     assert await _advise(fixture, HealthRule.OTHER) == JobHealth()

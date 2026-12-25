@@ -664,7 +664,9 @@ async def test_no_jobs_reads_nothing(harness: QueueHarness) -> None:
 
 async def test_the_furthest_schedule_position_is_found(harness: QueueHarness) -> None:
     """The scheduler's position is the latest over every job, or none before a tick."""
-    assert await harness.reader.checked_until() is None
+    assert await harness.reader.checked_until(["x"]) is None
     for key, moment in {"x": NOW, "y": NOW + timedelta(hours=3)}.items():
         await harness.cursors.observe(key, expression=None, timezone="UTC", now=moment)
-    assert await harness.reader.checked_until() == NOW + timedelta(hours=3)
+    assert await harness.reader.checked_until(["x", "y"]) == NOW + timedelta(hours=3)
+    # A job that no longer exists keeps its row, which must not count.
+    assert await harness.reader.checked_until(["x"]) == NOW

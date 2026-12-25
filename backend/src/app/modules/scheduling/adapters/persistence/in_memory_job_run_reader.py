@@ -67,10 +67,14 @@ class InMemoryJobRunReader:
             first_run=min((r.created_at for r in runs), default=None),
         )
 
-    async def checked_until(self) -> datetime | None:
-        """Return the furthest schedule cursor."""
+    async def checked_until(self, job_keys: Collection[str]) -> datetime | None:
+        """Return the furthest schedule cursor of these jobs."""
         return max(
-            (cursor.checked_until for cursor in self._store.cursors.values()),
+            (
+                cursor.checked_until
+                for key, cursor in self._store.cursors.items()
+                if key in job_keys
+            ),
             default=None,
         )
 

@@ -3,7 +3,6 @@
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, Mock
-from uuid import uuid7
 
 import pytest
 
@@ -12,7 +11,6 @@ from app.modules.backup.adapters.storage import instance_storage
 from app.modules.backup.adapters.storage.in_memory_backup_store import (
     InMemoryBackupStore,
 )
-from app.modules.backup.domain.backup import BackupSummary
 from app.modules.settings.domain.setting import SettingScope, StoredSetting
 from app.shared_kernel.actor import SYSTEM_ACTOR
 from app.shared_kernel.jobs import JobSituation, Lane, MissedRun, Overlap
@@ -260,37 +258,15 @@ async def test_scheduled_retention_reads_the_current_settings(
     assert _SpyPrune.built == {"user_export_ttl": ttl}
 
 
-@pytest.mark.parametrize(
-    ("schedule", "age", "expected"),
-    [
-        (None, 45, "Backups are switched off, and the last one was 45 days ago."),
-        (None, 30, None),
-        (None, None, None),
-        ("0 3 * * *", 45, None),
-    ],
-)
+@pytest.mark.parametrize("schedule", [None, "0 3 * * *"])
 async def test_backups_left_switched_off_are_mentioned(
-    monkeypatch: pytest.MonkeyPatch,
-    schedule: str | None,
-    age: int | None,
-    expected: str | None,
+    monkeypatch: pytest.MonkeyPatch, schedule: str | None
 ) -> None:
-    """Only with the schedule off, and only once the newest backup is a month old."""
+    """The backup job carries the rule, which speaks only with the schedule off."""
     now = datetime(2026, 12, 25, 12, tzinfo=UTC)
-    store = InMemoryBackupStore()
-    for days in [] if age is None else [age, age + 40]:
-        summary = BackupSummary(
-            id=uuid7(),
-            label="manual",
-            size=1,
-            created_at=now - timedelta(days=days),
-            alembic_revision="head",
-            app_version="1",
-        )
-        store.summaries[summary.id] = summary
-    monkeypatch.setattr(instance_storage, "instance_store", lambda _settings: store)
-
+    monkeypatch.setattr(
+        instance_storage, "instance_store", lambda _settings: InMemoryBackupStore()
+    )
     (rule,) = _bindings()["backup.create"].definition.advice
-    said = await rule(JobSituation(now=now, schedule=schedule, last_success=None))
-
-    assert said == expected
+    said = await rule(JobSituation(now=now, schedule=schedule, last_success=now))
+    assert (said is None) is (schedule is not None)

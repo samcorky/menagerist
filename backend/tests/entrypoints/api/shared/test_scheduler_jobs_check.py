@@ -1,12 +1,15 @@
 """Job-health diagnostics warn with one row per condition and never fail readiness."""
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import get_args
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import time_machine
+from structlog.testing import capture_logs
 
+from app.entrypoints.api.shared.bridges import scheduler_jobs_check
 from app.entrypoints.api.shared.bridges.scheduler_jobs_check import (
     ALL_KEYS,
     FAILING_KEY,
@@ -18,6 +21,7 @@ from app.entrypoints.api.shared.bridges.scheduler_jobs_check import (
     SchedulerJobsCheck,
 )
 from app.modules.scheduling.application.assess_job_health import (
+    AdvisedJob,
     AssessJobHealth,
     JobHealth,
     LaneBacklog,
@@ -27,7 +31,13 @@ from app.modules.system.adapters.platform.readiness_check_registry import (
 )
 from app.modules.system.domain.readiness import CheckStatus
 from app.platform.config.scheduler import SchedulerSettings, get_scheduler_settings
-from app.shared_kernel.jobs import HealthRule, Lane
+from app.shared_kernel.jobs import (
+    HealthAdvice,
+    HealthRule,
+    JobDefinition,
+    JobSituation,
+    Lane,
+)
 
 NOW = datetime(2026, 11, 16, 12, tzinfo=UTC)
 
@@ -269,23 +279,96 @@ async def test_an_operator_can_let_jobs_fail_readiness(
     assert only_stale[OVERDUE_KEY].status is CheckStatus.PASS
 
 
+async def _worried(_situation: JobSituation) -> str | None:
+    return "Backups are switched off."
+
+
+async def _fine(_situation: JobSituation) -> str | None:
+    return None
+
+
+async def _unplugged(_situation: JobSituation) -> str | None:
+    raise OSError("no such device")
+
+
+async def _buggy(_situation: JobSituation) -> str | None:
+    raise RuntimeError("secret detail")
+
+
+async def _hangs(_situation: JobSituation) -> str | None:
+    await asyncio.Event().wait()
+    return None
+
+
+def _advised(*rules: HealthAdvice, title: str = "") -> AdvisedJob:
+    return AdvisedJob(
+        job=JobDefinition(job_key="tidy", title=title, advice=rules),
+        situation=JobSituation(now=NOW, schedule=None, last_success=None),
+    )
+
+
 async def test_the_other_row_joins_every_sentence(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The modules' warnings and the clock's share one row, which only ever warns."""
     monkeypatch.setenv("MENAGERIST_SCHEDULER_FAIL_ON_JOB_HEALTH", "true")
     get_scheduler_settings.cache_clear()
-    health = JobHealth(
-        advice=("Backups are switched off.",), clock_ahead=timedelta(hours=2)
-    )
+    health = JobHealth(advised=(_advised(_fine, _worried),), clock_ahead=timedelta(2))
     row = (await _check(monkeypatch, health).run())[OTHER_KEY]
     assert row.status is CheckStatus.WARN
     assert (row.observed_value, row.observed_unit) == (2, "warnings")
     assert row.output == (
-        "Backups are switched off. The scheduler has already checked times up to 2 h "
-        + "from now, so jobs due before then will not start. The server's clock may "
-        + "have been wrong."
+        "Backups are switched off. The scheduler is 2 days ahead of this server's "
+        + "clock. If a clock was wrong, scheduled jobs wait until the time catches up."
     )
+
+
+async def test_a_rule_that_breaks_or_hangs_stops_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Each becomes a sentence without the error, and only a bug logs a traceback."""
+    monkeypatch.setattr(
+        scheduler_jobs_check, "_ADVICE_TIMEOUT", timedelta(milliseconds=10)
+    )
+    health = JobHealth(
+        advised=(
+            _advised(_unplugged, title="Tidy up"),
+            _advised(_buggy),
+            _advised(_hangs, _worried),
+        )
+    )
+    with capture_logs() as logs:
+        row = (await _check(monkeypatch, health).run())[OTHER_KEY]
+    assert row.output == (
+        "A check for Tidy up could not run. A check for tidy could not run. "
+        + "A check for tidy could not run. Backups are switched off."
+    )
+    assert [entry["log_level"] for entry in logs] == ["warning", "error", "warning"]
+
+
+async def test_the_modules_rules_run_after_the_connection_is_released(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The readiness checks share one connection, so a slow rule must not hold it."""
+    order: list[str] = []
+
+    async def rule(_situation: JobSituation) -> str | None:
+        order.append("rule")
+        return None
+
+    factory = MagicMock()
+    factory.return_value.__aexit__ = AsyncMock(
+        side_effect=lambda *_args: order.append("released")
+    )
+    monkeypatch.setattr(
+        AssessJobHealth,
+        "handle",
+        AsyncMock(return_value=JobHealth(advised=(_advised(rule),))),
+    )
+    await SchedulerJobsCheck(
+        factory, registry=MagicMock(), schedules=MagicMock(), evaluator=MagicMock()
+    ).run()
+    assert order == ["released", "rule"]
 
 
 @pytest.mark.parametrize("advice", [True, False])

@@ -3,6 +3,9 @@ from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
 
+# The label of the backups made automatically before a database upgrade.
+PRE_MIGRATION_LABEL = "pre-migration"
+
 
 class BackupScope(StrEnum):
     """Content included in an archive."""
