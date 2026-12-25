@@ -1375,7 +1375,15 @@ menagerist_http_request_duration_seconds_sum{method="GET",route="/api/v1/me"} 1.
     responses={
         200: {
             "description": "Metrics in the Prometheus text format.",
-            "content": {"text/plain": {"example": _METRICS_EXAMPLE}},
+            "content": {
+                "text/plain": {
+                    "schema": {
+                        "type": "string",
+                        "description": "One line per series, after its help and type.",
+                    },
+                    "example": _METRICS_EXAMPLE,
+                }
+            },
         },
         **error_response(ForbiddenError, detail=_FORBIDDEN),
         **error_response(
