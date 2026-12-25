@@ -1,3 +1,4 @@
+from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
 
 import structlog
@@ -6,10 +7,12 @@ from sqlalchemy import delete, select
 from app.modules.transfer.adapters.persistence.models import ItemImportModel
 from app.modules.transfer.domain.bundle import NameLookup
 from app.modules.transfer.domain.item_import import (
+    ImportKind,
     ImportOptions,
     ImportOutcome,
     ImportStatus,
     ItemImport,
+    RefusedFile,
 )
 from app.modules.transfer.domain.tabular import (
     ColumnMapping,
@@ -107,12 +110,24 @@ def options_from_json(data: dict[str, Any]) -> ImportOptions:
     )
 
 
+def outcome_to_json(outcome: ImportOutcome) -> dict[str, Any]:
+    """Plain data for the `outcome` column."""
+    return asdict(outcome)
+
+
+def outcome_from_json(data: dict[str, Any]) -> ImportOutcome:
+    """Rebuild what `outcome_to_json` stored, or an older row without files."""
+    refused = tuple(RefusedFile(**entry) for entry in data.get("refused", ()))
+    return ImportOutcome(**{**data, "refused": refused})
+
+
 def _to_domain(model: ItemImportModel) -> ItemImport:
     return ItemImport(
         id=model.id,
         owner_id=model.owner_id,
         filename=model.filename,
         size=model.size,
+        kind=ImportKind(model.kind),
         status=ImportStatus(model.status),
         options=None if model.options is None else options_from_json(model.options),
         grants=None if model.grants is None else frozenset(model.grants),
@@ -121,7 +136,7 @@ def _to_domain(model: ItemImportModel) -> ItemImport:
             if model.progress is None
             else ProgressSnapshot.from_dict(model.progress)
         ),
-        outcome=None if model.outcome is None else ImportOutcome(**model.outcome),
+        outcome=None if model.outcome is None else outcome_from_json(model.outcome),
         failure=model.failure,
         queued_at=model.queued_at,
         started_at=model.started_at,
@@ -133,24 +148,17 @@ def _to_domain(model: ItemImportModel) -> ItemImport:
 
 
 def _to_model(item: ItemImport) -> ItemImportModel:
-    outcome = item.outcome
     return ItemImportModel(
         id=item.id,
         owner_id=item.owner_id,
         filename=item.filename,
         size=item.size,
+        kind=item.kind.value,
         status=item.status.value,
         options=None if item.options is None else options_to_json(item.options),
         grants=None if item.grants is None else sorted(item.grants),
         progress=None if item.progress is None else item.progress.to_dict(),
-        outcome=None
-        if outcome is None
-        else {
-            "items_added": outcome.items_added,
-            "connections_added": outcome.connections_added,
-            "items_updated": outcome.items_updated,
-            "items_deleted": outcome.items_deleted,
-        },
+        outcome=None if item.outcome is None else outcome_to_json(item.outcome),
         failure=item.failure,
         queued_at=item.queued_at,
         started_at=item.started_at,

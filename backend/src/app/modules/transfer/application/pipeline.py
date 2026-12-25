@@ -7,6 +7,7 @@ does. What only some sources need travels in `BundleExtras`.
 
 import uuid
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, cast
 
@@ -87,6 +88,9 @@ class AppliedBundle:
     skipped: dict[EntityKind, int] = field(default_factory=dict)
     updated: int = 0
     deleted: int = 0
+    # What each item's ref, and each connection made, became.
+    item_ids: Mapping[str, uuid.UUID] = field(default_factory=dict)
+    connection_ids: Mapping[int, uuid.UUID] = field(default_factory=dict)
 
     @property
     def total_created(self) -> int:
@@ -908,6 +912,7 @@ class _Applier:
         self._preset_ids: dict[str, uuid.UUID] = {}
         self._type_slugs: dict[str, str] = {}
         self._relationship_slugs: dict[str, str] = {}
+        self._connection_ids: dict[int, uuid.UUID] = {}
         self._item_ids: dict[str, uuid.UUID] = {}
         self._item_names: dict[str, str] = {}
         for (kind, pack_id, ref), found in extras.external.items():
@@ -1092,6 +1097,7 @@ class _Applier:
                 target_id=self._item_ids[spec.target_ref],
                 type_slug=self._relationship_slugs[spec.type_ref],
             )
+            self._connection_ids[n] = created.entity_id
             await self._made(EntityKind.CONNECTION, ref, label, created)
             if spec.source_key is not None:
                 await self._record_link(
@@ -1158,4 +1164,6 @@ class _Applier:
             skipped=skipped,
             updated=self._updated,
             deleted=self._deleted,
+            item_ids=dict(self._item_ids),
+            connection_ids=dict(self._connection_ids),
         )

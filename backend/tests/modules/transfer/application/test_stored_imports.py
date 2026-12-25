@@ -3,6 +3,7 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
+from unittest.mock import Mock
 
 import pytest
 
@@ -169,7 +170,14 @@ class World:
             return self.reporters.setdefault(import_id, RecordingProgress())
 
         return RunQueuedImports(
-            self.uow, self.guard, self.store, self, importer, reporter
+            self.uow,
+            self.guard,
+            self.store,
+            self,
+            importer,
+            # A bundle's own import is tested in `test_stored_bundles.py`.
+            lambda _actor, _progress: Mock(),
+            reporter,
         )
 
     async def get(self, actor: Actor, item: ItemImport) -> ItemImportView:

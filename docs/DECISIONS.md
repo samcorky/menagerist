@@ -3488,3 +3488,14 @@ This finishes #341 and #1578, which waited for a rule that belongs to another mo
 - **An instance that never made a backup hears nothing.** It may be backed up some other way. Thirty days leaves room to pause backups on purpose. The automatic backup before an upgrade does not count either way. If the backup job has succeeded before but no backup is left, that is said at once.
 - **The scheduler's clock is in the same row.** The schedule position never moves back, so after the server's clock was wrongly ahead no job starts until real time catches up, with nothing to say why. More than five minutes ahead is a warning.
 - **Not built:** a queue-depth rule, since the queue rows already report runs that have waited too long.
+
+## Exported items carry their pictures in a zip beside the plain file (2026-12-25)
+
+A bundle file held items, connections and collections, so an item arrived without its cover, photos and files (#474). A zip now holds them too.
+
+- **Three things in the zip.** `bundle.json` is the version 3 file, unchanged, so it still imports on its own and an older Menagerist can read it. `manifest.json` (`menagerist-bundle-files`, version 1) lists every file and what it is on: an item by its ref, or a connection by its place in the bundle, with its name, its set, whether it is the cover and any credit. `media/<sha256>` holds each original once, however many items use it. Thumbnails are not in it; an import makes its own.
+- **By checksum, not by id.** Ids change on import, and a checksum both names the file and proves it.
+- **Nothing in a zip is trusted.** Only the names an export writes are allowed, each once, so none can leave its folder. The unpacked size is limited before anything is unpacked, and the manifest must list exactly the files that are there. Every file is read through and checked before the first item is added, so a damaged zip adds nothing.
+- **A picture is attached as an upload.** It goes through media's own `UploadAndAttachMedia` as the person, so its type is read from its bytes, its size is held to the instance's limit and it gets thumbnails. One that is refused is named in the result and its item is kept.
+- **The stored upload of a CSV, with a `kind`.** The file goes to `POST /imports/items` once, its `Content-Type` says what it is, and it waits for the same worker job, in the same turns. A plain JSON file goes this way from the Items page too: importing it in one request meant that a lost answer could lead to everything being added twice. `POST /bundles/import` stays for scripts and saved fields.
+- **2 GiB at most,** for the upload and for what it unpacks to (`MENAGERIST_TRANSFER_MAX_FILE_SIZE`).

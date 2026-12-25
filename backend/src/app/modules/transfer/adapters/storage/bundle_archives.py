@@ -1,0 +1,237 @@
+"""Uploaded bundle files, a zip or plain JSON, read without trusting them."""
+
+import asyncio
+import hashlib
+import json
+import zipfile
+import zlib
+from contextlib import asynccontextmanager
+from io import BytesIO
+from typing import IO, TYPE_CHECKING, Any, BinaryIO, Final
+
+from app.modules.transfer.domain.bundle_archive import (
+    BUNDLE_MEMBER,
+    MANIFEST_MEMBER,
+    MAX_ARCHIVE_FILES,
+    MAX_BUNDLE_BYTES,
+    MAX_MANIFEST_BYTES,
+    ArchivedFile,
+    ArchiveManifest,
+    is_media_member,
+    manifest_from_data,
+)
+from app.modules.transfer.domain.errors import InvalidBundleError
+
+if TYPE_CHECKING:
+    import uuid
+    from collections.abc import AsyncGenerator, AsyncIterator, Callable, Mapping
+
+    from app.modules.transfer.adapters.storage.in_memory_import_files import (
+        InMemoryImportFileStore,
+    )
+    from app.modules.transfer.adapters.storage.local_import_files import (
+        LocalImportFileStore,
+    )
+    from app.modules.transfer.ports.bundle_archive import BundleArchive
+
+_CHUNK: Final = 1024 * 1024
+_ZIP_START: Final = b"PK"
+_METHODS: Final = (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
+_NOT_JSON: Final = "This file isn't valid JSON."
+_DAMAGED: Final = "This zip is damaged or incomplete. Export it again."
+# What reading a broken or hostile zip can raise.
+_BROKEN = (
+    zipfile.BadZipFile,
+    zlib.error,
+    EOFError,
+    OSError,
+    NotImplementedError,
+    RuntimeError,
+)
+
+
+def _json(data: bytes) -> Mapping[str, Any]:
+    try:
+        value = json.loads(data)
+    except (ValueError, RecursionError) as exc:
+        raise InvalidBundleError(_NOT_JSON) from exc
+    if not isinstance(value, dict):
+        raise InvalidBundleError("This isn't a file Menagerist exported.")
+    return value
+
+
+class JsonBundleArchive:
+    """A plain bundle file, which holds no files."""
+
+    def __init__(self, source: BinaryIO) -> None:
+        self._source = source
+
+    async def manifest(self) -> ArchiveManifest:
+        """Nothing is attached."""
+        return ArchiveManifest()
+
+    async def bundle(self) -> Mapping[str, Any]:
+        """Parse the whole file."""
+
+        def load() -> Mapping[str, Any]:
+            data = self._source.read(MAX_BUNDLE_BYTES + 1)
+            if len(data) > MAX_BUNDLE_BYTES:
+                raise InvalidBundleError("The file is too large to read.")
+            return _json(data)
+
+        return await asyncio.to_thread(load)
+
+    async def read(self, file: ArchivedFile) -> AsyncGenerator[bytes]:
+        """There is nothing to read."""
+        raise InvalidBundleError(f"The file does not hold {file.sha256}.")
+        yield b""
+
+
+class ZipBundleArchive:
+    """A zip of a bundle and its files, whose members are all checked on opening."""
+
+    def __init__(self, source: BinaryIO, *, max_bytes: int) -> None:
+        try:
+            self._zip = zipfile.ZipFile(source)
+            self._members = self._checked(self._zip.infolist(), max_bytes)
+        except _BROKEN as exc:
+            raise InvalidBundleError(_DAMAGED) from exc
+
+    @staticmethod
+    def _checked(
+        infos: list[zipfile.ZipInfo], max_bytes: int
+    ) -> dict[str, zipfile.ZipInfo]:
+        """The members by name, if every one is expected and together they fit."""
+        members: dict[str, zipfile.ZipInfo] = {}
+        for info in infos:
+            if info.is_dir():
+                continue  # added by some tools when a person zips a folder again
+            name = info.filename
+            if name in members or not (
+                name in {MANIFEST_MEMBER, BUNDLE_MEMBER} or is_media_member(name)
+            ):
+                raise InvalidBundleError(f"The zip holds an unexpected file: {name}")
+            if info.flag_bits & 0x1 or info.compress_type not in _METHODS:
+                raise InvalidBundleError("The zip is packed in a way we cannot read.")
+            members[name] = info
+        if len(members) > MAX_ARCHIVE_FILES + 2:
+            raise InvalidBundleError("The zip holds too many files.")
+        # Its size unpacked, so a small upload cannot fill the disk.
+        if sum(info.file_size for info in members.values()) > max_bytes:
+            raise InvalidBundleError(
+                "The zip unpacks to more than this server allows "
+                + f"({max_bytes // (1024 * 1024):,} MB)."
+            )
+        return members
+
+    async def manifest(self) -> ArchiveManifest:
+        """Read the manifest and check it lists exactly the files that are there."""
+        data = await asyncio.to_thread(self._load, MANIFEST_MEMBER, MAX_MANIFEST_BYTES)
+        manifest = manifest_from_data(_json(data))
+        there = {name for name in self._members if is_media_member(name)}
+        if there != {file.member for file in manifest.files}:
+            raise InvalidBundleError(_DAMAGED)
+        for file in manifest.files:
+            if self._members[file.member].file_size != file.size:
+                raise InvalidBundleError(_DAMAGED)
+        return manifest
+
+    async def bundle(self) -> Mapping[str, Any]:
+        """Read the bundle file."""
+        return _json(
+            await asyncio.to_thread(self._load, BUNDLE_MEMBER, MAX_BUNDLE_BYTES)
+        )
+
+    def _load(self, name: str, limit: int) -> bytes:
+        info = self._members.get(name)
+        if info is None:
+            raise InvalidBundleError("This zip is not one Menagerist exported.")
+        if info.file_size > limit:
+            raise InvalidBundleError(f"The zip's {name} is too large to read.")
+        try:
+            return self._zip.read(info)
+        except _BROKEN as exc:
+            raise InvalidBundleError(_DAMAGED) from exc
+
+    async def read(self, file: ArchivedFile) -> AsyncGenerator[bytes]:
+        """Stream a file and check it is the one listed."""
+        info = self._members.get(file.member)
+        if info is None:
+            raise InvalidBundleError(_DAMAGED)
+        digest = hashlib.sha256()
+        size = 0
+        member: IO[bytes] | None = None
+        try:
+            member = await asyncio.to_thread(self._zip.open, info)
+            while chunk := await asyncio.to_thread(member.read, _CHUNK):
+                size += len(chunk)
+                digest.update(chunk)
+                yield chunk
+        except _BROKEN as exc:
+            raise InvalidBundleError(_DAMAGED) from exc
+        finally:
+            if member is not None:
+                member.close()
+        if size != file.size or digest.hexdigest() != file.sha256:
+            raise InvalidBundleError(_DAMAGED)
+
+
+def open_archive(source: BinaryIO, *, max_bytes: int) -> BundleArchive:
+    """Read `source` as a zip if it starts like one, otherwise as plain JSON.
+
+    Raises:
+        InvalidBundleError: it is a zip we cannot or will not read.
+    """
+    start = source.read(len(_ZIP_START))
+    source.seek(0)
+    if start == _ZIP_START:
+        return ZipBundleArchive(source, max_bytes=max_bytes)
+    return JsonBundleArchive(source)
+
+
+class _Archives:
+    """`BundleArchives` over whatever opens a stored upload."""
+
+    def __init__(
+        self,
+        source: Callable[[uuid.UUID, uuid.UUID], BinaryIO | None],
+        max_bytes: int,
+    ) -> None:
+        self._source = source
+        self._max_bytes = max_bytes
+
+    @asynccontextmanager
+    async def open(
+        self, owner_id: uuid.UUID, import_id: uuid.UUID
+    ) -> AsyncIterator[BundleArchive | None]:
+        """Open a stored file for as long as the block runs."""
+        source = await asyncio.to_thread(self._source, owner_id, import_id)
+        if source is None:
+            yield None
+            return
+        try:
+            yield await asyncio.to_thread(
+                open_archive, source, max_bytes=self._max_bytes
+            )
+        finally:
+            await asyncio.to_thread(source.close)
+
+
+class LocalBundleArchives(_Archives):
+    """Bundle files among the uploads on disk."""
+
+    def __init__(self, store: LocalImportFileStore, *, max_bytes: int) -> None:
+        super().__init__(store.open_file, max_bytes)
+
+
+class InMemoryBundleArchives(_Archives):
+    """Bundle files in an in-memory upload store, for tests."""
+
+    def __init__(
+        self, store: InMemoryImportFileStore, *, max_bytes: int = 64 * 1024 * 1024
+    ) -> None:
+        def source(owner_id: uuid.UUID, import_id: uuid.UUID) -> BinaryIO | None:
+            data = store.files.get((owner_id, import_id))
+            return None if data is None else BytesIO(data)
+
+        super().__init__(source, max_bytes)

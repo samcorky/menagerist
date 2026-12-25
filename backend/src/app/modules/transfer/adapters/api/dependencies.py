@@ -19,7 +19,12 @@ from app.modules.transfer.adapters.persistence.unit_of_work import (
     build_transfer_repos,
     create_transfer_uow,
 )
+from app.modules.transfer.adapters.storage.bundle_archives import LocalBundleArchives
 from app.modules.transfer.adapters.storage.local_import_files import import_file_store
+from app.modules.transfer.application.bundle_archives import (
+    BundleTargets,
+    PlanStoredBundle,
+)
 from app.modules.transfer.application.bundle_files import (
     ExportBundle,
     GetCollectionExportOptions,
@@ -36,10 +41,12 @@ from app.modules.transfer.application.stored_imports import (
     GetItemImport,
     InspectStoredItemImport,
     ListItemImports,
+    PlanStoredBundleImport,
     PlanStoredItemImport,
     QueueItemImport,
     UploadItemImport,
 )
+from app.modules.transfer.ports.bundle_archive import BundleArchives
 from app.modules.transfer.ports.import_file_store import ImportFileStore
 from app.modules.transfer.ports.unit_of_work import TransferRepos, TransferUnitOfWork
 from app.platform.app_info import load_app_info
@@ -101,8 +108,21 @@ def get_upload_item_import_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
     store: Annotated[ImportFileStore, Depends(get_import_file_store)],
 ) -> UploadItemImport:
-    keep_for = duration_of(get_transfer_settings().import_ttl)
-    return UploadItemImport(uow, guard, store, keep_for)
+    settings = get_transfer_settings()
+    return UploadItemImport(
+        uow,
+        guard,
+        store,
+        duration_of(settings.import_ttl),
+        max_bundle_bytes=settings.max_file_size,
+    )
+
+
+def get_bundle_archives() -> BundleArchives:
+    """Return what opens uploaded bundle files."""
+    return LocalBundleArchives(
+        import_file_store(), max_bytes=get_transfer_settings().max_file_size
+    )
 
 
 def get_list_item_imports_use_case(
@@ -169,6 +189,31 @@ def get_plan_bundle_import_use_case(
     return PlanBundleImport(
         guard, codecs, presets, graph, collections, load_app_info().version
     )
+
+
+def get_plan_stored_bundle_use_case(
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    archives: Annotated[BundleArchives, Depends(get_bundle_archives)],
+    codecs: Annotated[CodecRegistry, Depends(get_codecs)],
+    presets: Annotated[PresetPackTarget, Depends(get_preset_pack_target)],
+    graph: Annotated[GraphPackTarget, Depends(get_graph_pack_target)],
+    collections: Annotated[CollectionPackTarget, Depends(get_collection_pack_target)],
+) -> PlanStoredBundle:
+    return PlanStoredBundle(
+        guard,
+        archives,
+        codecs,
+        BundleTargets(presets=presets, graph=graph, collections=collections),
+        load_app_info().version,
+    )
+
+
+def get_plan_stored_bundle_import_use_case(
+    repos: Annotated[TransferRepos, Depends(get_transfer_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    plan: Annotated[PlanStoredBundle, Depends(get_plan_stored_bundle_use_case)],
+) -> PlanStoredBundleImport:
+    return PlanStoredBundleImport(repos, guard, plan)
 
 
 def get_import_bundle_use_case(

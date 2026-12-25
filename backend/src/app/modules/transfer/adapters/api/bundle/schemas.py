@@ -15,6 +15,7 @@ from app.modules.transfer.domain.entity_kind import EntityKind
 from app.platform.request_model import RequestModel
 
 if TYPE_CHECKING:
+    from app.modules.transfer.application.bundle_archives import StoredBundlePlan
     from app.modules.transfer.application.bundle_files import CollectionExportOptions
     from app.modules.transfer.application.pipeline import AppliedBundle
     from app.modules.transfer.domain.plan import Plan
@@ -520,6 +521,30 @@ IMPORT_RESULT_EXAMPLE: dict[str, Any] = {
     "presets_created": 1,
     "presets_skipped": 1,
 }
+
+
+class BundleFilePlanResponse(ImportPlanResponse):
+    """What importing an uploaded file would do, and the files that come with it."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{**IMPORT_PLAN_EXAMPLE, "files": 214, "files_size": 398458880}]
+        }
+    )
+
+    files: int = Field(
+        description="How many pictures and files it holds, each counted once."
+    )
+    files_size: int = Field(description="Their size together, in bytes.")
+
+    @classmethod
+    def from_stored(cls, stored: StoredBundlePlan) -> BundleFilePlanResponse:
+        """Build from the file's plan and what comes with it."""
+        return cls(
+            **dict(ImportPlanResponse.from_domain(stored.plan)),
+            files=stored.files,
+            files_size=stored.files_size,
+        )
 
 
 class ImportResultResponse(BaseModel):

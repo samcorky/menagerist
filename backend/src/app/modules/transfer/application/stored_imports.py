@@ -1,4 +1,4 @@
-"""Import a CSV that is uploaded once: inspect, preview and run it by id.
+"""Import a file that is uploaded once: inspect, preview and run it by id.
 
 The run happens on the worker. Queueing records the options on the import and asks
 for the `transfer.item_imports` job, whose run works through every queued import,
@@ -14,6 +14,14 @@ from typing import TYPE_CHECKING, ClassVar
 
 import structlog
 
+from app.modules.transfer.application.bundle_archives import (
+    FILE_GONE as _FILE_GONE,
+    ImportStoredBundle,
+    ImportStoredBundleCommand,
+    PlanStoredBundle,
+    PlanStoredBundleQuery,
+    StoredBundlePlan,
+)
 from app.modules.transfer.application.item_import import (
     InspectItemImport,
     ItemImportInspection,
@@ -24,9 +32,11 @@ from app.modules.transfer.application.permissions import TransferPermission
 from app.modules.transfer.domain.entity_kind import EntityKind
 from app.modules.transfer.domain.errors import (
     ImportNotFoundError,
+    InvalidImportFileError,
     InvalidImportStateError,
 )
 from app.modules.transfer.domain.item_import import (
+    ImportKind,
     ImportOptions,
     ImportOutcome,
     ImportStatus,
@@ -69,7 +79,6 @@ _INTERRUPTED = (
     "The import stopped part-way, because the server restarted. Run it again."
 )
 _OWNER_GONE = "The account that queued this import can no longer import."
-_FILE_GONE = "The uploaded file is no longer stored. Upload it again."
 _ACCESS = Requires(TransferPermission.BUNDLE_IMPORT)
 
 
@@ -130,11 +139,12 @@ async def _view(repos: TransferRepos, item: ItemImport) -> ItemImportView:
 
 @dataclass(frozen=True, kw_only=True, eq=False)
 class UploadItemImportCommand:
-    """A CSV file arriving as a stream of bytes."""
+    """A file arriving as a stream of bytes, and what it says it is."""
 
     filename: str
     chunks: AsyncIterator[bytes]
     now: datetime
+    kind: ImportKind = ImportKind.CSV
 
 
 class UploadItemImport(
@@ -154,11 +164,16 @@ class UploadItemImport(
         guard: AccessGuard,
         store: ImportFileStore,
         keep_for: timedelta,
+        max_bundle_bytes: int = MAX_IMPORT_BYTES,
     ) -> None:
-        """Initialise with the unit of work, the file store and how long to keep."""
+        """Initialise with the store, how long to keep a file and a bundle's limit."""
         super().__init__(uow, guard)
         self._store = store
         self._keep_for = keep_for
+        self._limits = {
+            ImportKind.CSV: MAX_IMPORT_BYTES,
+            ImportKind.BUNDLE: max_bundle_bytes,
+        }
 
     async def _handle(
         self, request: UploadItemImportCommand, actor: Actor
@@ -170,9 +185,10 @@ class UploadItemImport(
             size=0,
             now=request.now,
             keep_for=self._keep_for,
+            kind=request.kind,
         )
         item.size = await self._store.put(
-            actor.id, item.id, request.chunks, max_bytes=MAX_IMPORT_BYTES
+            actor.id, item.id, request.chunks, max_bytes=self._limits[request.kind]
         )
         try:
             async with self._uow as repos:
@@ -296,10 +312,25 @@ class DeleteItemImport(CommandHandler[TransferUnitOfWork, ItemImportQuery, None]
         await self._store.delete(actor.id, item.id)
 
 
+def require_kind(item: ItemImport, kind: ImportKind) -> None:
+    """Refuse to read a file as something it was not uploaded as.
+
+    Raises:
+        InvalidImportFileError: it is the other kind.
+    """
+    if item.kind is not kind:
+        raise InvalidImportFileError(
+            "This file is not a CSV."
+            if kind is ImportKind.CSV
+            else "This file is not one Menagerist exported."
+        )
+
+
 async def _stored_file(
     repos: TransferRepos, store: ImportFileStore, import_id: uuid.UUID, actor: Actor
 ) -> bytes:
     item = await _owned(repos, import_id, actor)
+    require_kind(item, ImportKind.CSV)
     data = None if item.is_finished else await store.read(actor.id, item.id)
     if data is None:
         raise InvalidImportStateError(_FILE_GONE)
@@ -386,12 +417,39 @@ class PlanStoredItemImport(QueryHandler[TransferRepos, StoredImportCommand, "Pla
         return await self._plan.handle(import_request(request.options, data), actor)
 
 
+class PlanStoredBundleImport(
+    QueryHandler[TransferRepos, ItemImportQuery, StoredBundlePlan]
+):
+    """`PlanStoredBundle` for one of the person's uploaded files.
+
+    Raises:
+        ImportNotFoundError: the person has no such file.
+        InvalidImportStateError: the file is no longer stored.
+        ValidationError: as `PlanStoredBundle`, or the file is a CSV.
+    """
+
+    access: ClassVar[Access] = _ACCESS
+
+    def __init__(
+        self, repos: TransferRepos, guard: AccessGuard, plan: PlanStoredBundle
+    ) -> None:
+        """Initialise with the repositories and the preview."""
+        super().__init__(repos, guard)
+        self._plan = plan
+
+    async def _handle(self, request: ItemImportQuery, actor: Actor) -> StoredBundlePlan:
+        """Check the file is there to preview, then preview it."""
+        item = await _owned(self._repos, request.import_id, actor)
+        require_kind(item, ImportKind.BUNDLE)
+        return await self._plan.handle(PlanStoredBundleQuery(import_id=item.id), actor)
+
+
 @dataclass(frozen=True, kw_only=True)
 class QueueItemImportCommand:
-    """An uploaded file to import with `options`."""
+    """An uploaded file to import: a CSV with `options`, a bundle without."""
 
     import_id: uuid.UUID
-    options: ImportOptions
+    options: ImportOptions | None
     now: datetime
 
 
@@ -424,6 +482,9 @@ class QueueItemImport(
         """Record the options, then ask the worker to run its queue."""
         async with self._uow as repos:
             item = await _owned(repos, request.import_id, actor)
+            require_kind(
+                item, ImportKind.BUNDLE if request.options is None else ImportKind.CSV
+            )
             item.queue(request.options, actor.grants, request.now)
             await repos.imports.save(item)
             view = await _view(repos, item)
@@ -471,6 +532,7 @@ class RunQueuedImportsCommand:
 
 
 type ImporterFactory = Callable[[Actor, ProgressReporter], ImportItems]
+type BundleImporterFactory = Callable[[Actor, ProgressReporter], ImportStoredBundle]
 
 
 class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
@@ -491,6 +553,7 @@ class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
         store: ImportFileStore,
         actors: ImportActors,
         importer: ImporterFactory,
+        bundle_importer: BundleImporterFactory,
         reporter: Callable[[uuid.UUID], ProgressReporter],
     ) -> None:
         """Initialise with fresh units of work, the file store and the import."""
@@ -499,6 +562,7 @@ class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
         self._store = store
         self._actors = actors
         self._importer = importer
+        self._bundle_importer = bundle_importer
         self._reporter = reporter
 
     async def _handle(self, request: RunQueuedImportsCommand, actor: Actor) -> int:
@@ -559,6 +623,10 @@ class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
         )
         if owner is None:
             raise InvalidImportStateError(_OWNER_GONE)
+        if item.kind is ImportKind.BUNDLE:
+            return await self._bundle_importer(owner, reporter).handle(
+                ImportStoredBundleCommand(import_id=item.id), owner
+            )
         data = await self._store.read(owner.id, item.id)
         if data is None or item.options is None:
             raise InvalidImportStateError(_FILE_GONE)

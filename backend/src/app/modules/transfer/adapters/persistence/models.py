@@ -74,11 +74,12 @@ class ItemImportModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base):
 
     filename: Mapped[str]
     size: Mapped[int] = mapped_column(BigInteger)
+    kind: Mapped[str] = mapped_column(server_default="csv")
     status: Mapped[str]
     options: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     grants: Mapped[list[str] | None] = mapped_column(JSONB)
     progress: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
-    outcome: Mapped[dict[str, int] | None] = mapped_column(JSONB)
+    outcome: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     failure: Mapped[str | None]
     queued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

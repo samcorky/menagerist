@@ -7,6 +7,7 @@ from app.entrypoints.api.shared import import_jobs
 from app.modules.transfer.adapters.storage.in_memory_import_files import (
     InMemoryImportFileStore,
 )
+from app.modules.transfer.application.bundle_archives import ImportStoredBundle
 from app.modules.transfer.application.item_import import ImportItems
 from app.modules.transfer.application.stored_imports import (
     ITEM_IMPORTS_JOB,
@@ -39,6 +40,7 @@ def test_the_drain_builds_each_import_over_its_owner() -> None:
     assert isinstance(drain, RunQueuedImports)
     owner = Actor(id=SYSTEM_ACTOR.id, roles=frozenset({"member"}))
     assert isinstance(drain._importer(owner, NULL_PROGRESS), ImportItems)
+    assert isinstance(drain._bundle_importer(owner, NULL_PROGRESS), ImportStoredBundle)
     assert isinstance(drain._reporter(owner.id), SnapshotReporter)
 
 
