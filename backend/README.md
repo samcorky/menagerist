@@ -167,7 +167,7 @@ The development history was flattened into `cd0c974e3e33_initial_schema` plus th
 
 Backend tests, migrations, and quality checks run as `poe` tasks from the workspace root - `poe test-backend`, `poe test-backend-integration`, `poe migrate`, `poe lint-backend`, `poe typecheck-backend`, etc. Full task list in the root `pyproject.toml`.
 
-Scheduled housekeeping is a CLI command to run from cron: `menagerist media cleanup` (expired media) and `menagerist data purge-deleted [--older-than-days N] [--dry-run]` (retention purge of Recently deleted content; `MENAGERIST_RETENTION_DELETED_TTL`, default `30 days`, minimum `1 day`). The purge is `PurgeExpiredNodes` and `PurgeExpiredTypes` (graph), `PurgeExpiredCollections` (collections) and `PurgeExpiredPresets` (presets), all `System` use cases that read every owner's rows by age through `list_deleted_before` / `count_deleted_before`, composed in `entrypoints/cli/purge_deleted.py` as `PurgeDeletedContent`; a future scheduler adapter calls the same use cases.
+Scheduled housekeeping is a CLI command to run from cron: `menagerist media cleanup` (expired media) and `menagerist data purge-deleted [--older-than-days N] [--dry-run]` (retention purge of Recently deleted content; `MENAGERIST_RETENTION_DELETED_TTL`, default `30 days`, minimum `1 day`). The purge is `PurgeExpiredNodes` and `PurgeExpiredTypes` (graph), `PurgeExpiredCollections` (collections), `PurgeExpiredPresets` (presets) and `PurgeExpiredViews` (views), all `System` use cases that read every owner's rows by age through `list_deleted_before` / `count_deleted_before`, composed in `entrypoints/cli/purge_deleted.py` as `PurgeDeletedContent`; a future scheduler adapter calls the same use cases.
 
 A module's domain raises its own error types, subclassing the `shared_kernel.errors` bases. Do not borrow another module's error (for example transfer's `InvalidBundleError` in the catalogue); where two modules need the same failure, each defines its own.
 
@@ -285,6 +285,12 @@ An item type may name another of the same person's types as its `parent` (a slug
 Routes: every `/collection/{collection_id}` route (get, patch, delete, `.../item`, `.../count`) accepts a UUID or a slug, resolved by `ResolveCollection` in the caller's scope (another owner's slug is the same 404 as an unknown one). `GET /collection/{id}/count` returns `{count}` exactly (uncapped; 0 for a stale or unreadable definition). `PATCH /collection/{id}` also takes `definition` (smart only), `slug` (normalised, unique per owner, 409 if taken, 400 if empty or UUID-shaped) or `regenerate_slug: true` (rebuilt from the current name with the free-suffix logic); `slug` and `regenerate_slug` together are a 400. Slugs are per owner, and a slug change keeps no history.
 
 `GET /collection` takes `q` (up to 200 characters; blank means unfiltered) to keep collections whose name or description contains the text, ignoring case and accents (Postgres `unaccent`, enabled by migration), with LIKE wildcards matched literally; it combines with `item_id` and paging.
+
+## Saved views
+
+`modules/views/` holds the maps and connections maps a person sets up in Explore and keeps by name. A `View` has a `kind` (`map` or `connections`), fixed when it is made, and a `setup`: the search words, item type and filter every page of Explore shares, and what only its kind has. The API's models give the setup its shape; it is stored as JSON and read leniently, so a view from a newer version or an edited backup still opens. A view holds no items. The filter is a graph query, judged through the `FilterChecker` port (bridge: `view_filters.py`), and `ViewStoredQueries` keeps it and the connection type it follows up to date when a connection type's slug changes. `/views/{view_id}` takes an id or a slug; `deleted` cannot be a slug, as it is a path of its own.
+
+What it has in common with collections is shared, not copied: the slug rules (`shared_kernel/slug_rules.py`) and the limits on a stored search (`shared_kernel/stored_query_limits.py`). A new kind adds a member to `ViewKind` and a setup model to the union in `schemas.py`.
 
 ## Identity
 
