@@ -14,6 +14,7 @@ from app.shared_kernel.text import matches_text
 if TYPE_CHECKING:
     import builtins
     import uuid
+    from collections.abc import Collection
     from datetime import datetime
 
     from app.modules.graph.domain.edge import Edge
@@ -154,6 +155,28 @@ class InMemoryEdgeRepository:
         if after is not None:
             ordered = [edge for edge in ordered if edge.id > after]
         return ordered[:limit]
+
+    async def between(
+        self,
+        node_ids: Collection[uuid.UUID],
+        *,
+        scope: ContentFilter,
+        limit: int,
+        relationships: Collection[str] | None = None,
+        other_ends: Collection[uuid.UUID] | None = None,
+    ) -> builtins.list[Edge]:
+        """Live edges with both ends in `node_ids`, by id, at most `limit`."""
+        others = node_ids if other_ends is None else other_ends
+        found = [
+            edge
+            for edge in self._visible(scope)
+            if (
+                (edge.source_id in node_ids and edge.target_id in others)
+                or (edge.target_id in node_ids and edge.source_id in others)
+            )
+            and (relationships is None or edge.type in relationships)
+        ]
+        return sorted(found, key=lambda edge: edge.id)[:limit]
 
     async def list(
         self,

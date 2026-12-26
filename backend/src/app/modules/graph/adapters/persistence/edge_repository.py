@@ -4,6 +4,8 @@ from typing import TYPE_CHECKING, Any
 import structlog
 from sqlalchemy import (
     and_,
+    any_,
+    cast,
     column,
     delete,
     exists,
@@ -14,7 +16,7 @@ from sqlalchemy import (
     true,
     update,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 
 from app.modules.graph.adapters.persistence.models import EdgeModel, EdgePointModel
 from app.modules.graph.adapters.persistence.node_points import write_edge_points
@@ -33,6 +35,7 @@ from app.platform.orm_mixins import claim_rows, owned_by
 if TYPE_CHECKING:
     import builtins
     import uuid
+    from collections.abc import Collection
 
     from sqlalchemy import ColumnElement, Select, SQLColumnExpression
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -190,6 +193,36 @@ class SqlAlchemyEdgeRepository:
             stmt = stmt.where(EdgeModel.id > after)
         result = await self._session.execute(stmt)
         return [_to_domain(model) for model in result.scalars()]
+
+    async def between(
+        self,
+        node_ids: Collection[uuid.UUID],
+        *,
+        scope: ContentFilter,
+        limit: int,
+        relationships: Collection[str] | None = None,
+        other_ends: Collection[uuid.UUID] | None = None,
+    ) -> builtins.list[Edge]:
+        """Live edges with both ends in `node_ids`, by id, at most `limit`."""
+        logger.debug("listing edges between nodes", nodes=len(node_ids))
+        source, target = EdgeModel.source_id, EdgeModel.target_id
+        near = cast(list(node_ids), ARRAY(UUID))
+        joined = and_(source == any_(near), target == any_(near))
+        if other_ends is not None:
+            far = cast(list(other_ends), ARRAY(UUID))
+            joined = or_(
+                and_(source == any_(near), target == any_(far)),
+                and_(target == any_(near), source == any_(far)),
+            )
+        stmt = (
+            select(EdgeModel)
+            .where(_in_scope(scope), joined)
+            .order_by(EdgeModel.id)
+            .limit(limit)
+        )
+        if relationships is not None:
+            stmt = stmt.where(EdgeModel.type.in_(relationships))
+        return [_to_domain(m) for m in (await self._session.execute(stmt)).scalars()]
 
     async def list(
         self,

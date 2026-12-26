@@ -17,6 +17,7 @@ from sqlalchemy import (
     select,
     text,
     true,
+    union_all,
     update,
 )
 from sqlalchemy.dialects.postgresql import (
@@ -91,7 +92,7 @@ if TYPE_CHECKING:
     import uuid
     from collections.abc import Collection, Mapping, Sequence
 
-    from sqlalchemy import ColumnElement, Result, Select
+    from sqlalchemy import ColumnElement, CompoundSelect, Result, Select
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.sql import Executable
 
@@ -182,6 +183,30 @@ def _of_field(field: PointField | None) -> tuple[ColumnElement[bool], ...]:
     return (
         NodePointModel.field == field.key,
         NodePointModel.sub_key == field.sub_key,
+    )
+
+
+def _ends(
+    node_ids: collections.abc.Collection[uuid.UUID],
+    scope: ContentFilter,
+    relationships: collections.abc.Collection[str] | None,
+) -> CompoundSelect[tuple[uuid.UUID, uuid.UUID]]:
+    """Each live edge at the items, once from each end that is one of them.
+
+    Two selects, not one with an `or`, so each can use its own index.
+    """
+    wanted = cast(list(node_ids), ARRAY(UUID))
+    live = and_(EdgeModel.deleted_at.is_(None), owned_by(EdgeModel, scope.user_id))
+    if relationships is not None:
+        live = and_(live, EdgeModel.type.in_(relationships))
+    source, target = EdgeModel.source_id, EdgeModel.target_id
+    return union_all(
+        select(source.label("near"), target.label("far")).where(
+            live, source == any_(wanted)
+        ),
+        select(target.label("near"), source.label("far")).where(
+            live, target == any_(wanted)
+        ),
     )
 
 
@@ -481,6 +506,48 @@ class SqlAlchemyNodeRepository:
         stmt = select(func.count()).select_from(matches.subquery())
         await _jit_off_for_text(self._session, has_text=_has_text(resolved))
         return int((await self._run(stmt, resolved)).scalar_one())
+
+    async def neighbours(
+        self,
+        of: collections.abc.Collection[uuid.UUID],
+        *,
+        scope: ContentFilter,
+        resolved: ResolvedQuery,
+        exclude_ids: collections.abc.Collection[uuid.UUID],
+        limit: int,
+        relationships: collections.abc.Collection[str] | None = None,
+    ) -> builtins.list[uuid.UUID]:
+        """Ids of live items one connection from any of `of`, in id order."""
+        logger.debug("finding neighbours", of=len(of), limit=limit)
+        ends = _ends(of, scope, relationships).subquery()
+        stmt = select(NodeModel.id).where(
+            _in_scope(scope), NodeModel.id.in_(select(ends.c.far))
+        )
+        if exclude_ids:
+            stmt = stmt.where(not_(_id_in(exclude_ids)))
+        where = compile_where(resolved, QueryEnv(scope=scope, external=self._external))
+        if where is not None:
+            stmt = stmt.where(where)
+        await _jit_off_for_text(self._session, has_text=_has_text(resolved))
+        stmt = stmt.order_by(NodeModel.id).limit(limit)
+        return list((await self._run(stmt, resolved)).scalars())
+
+    async def connection_counts(
+        self,
+        node_ids: collections.abc.Collection[uuid.UUID],
+        *,
+        scope: ContentFilter,
+    ) -> dict[uuid.UUID, int]:
+        """How many live connections to live items each item has."""
+        ends = _ends(node_ids, scope, None).subquery()
+        stmt = (
+            select(ends.c.near, func.count())
+            .join(NodeModel, NodeModel.id == ends.c.far)
+            .where(_in_scope(scope))
+            .group_by(ends.c.near)
+        )
+        rows = (await self._session.execute(stmt)).tuples()
+        return dict(rows.all())
 
     async def map_points(
         self,

@@ -194,3 +194,45 @@ def test_another_persons_item_has_no_contents_or_path(world: _World) -> None:
 
     assert contents.status_code == 404
     assert path.status_code == 404
+
+
+def test_map_connections_answers_with_items_and_what_joins_them(
+    world: _World,
+) -> None:
+    """POST /nodes/connections goes from an item, or shows what a filter finds."""
+    client = world.act_as(ALICE)
+    film, person = [
+        client.post("/api/v1/nodes", json={"name": name}).json()["id"]
+        for name in ("Alien", "Ridley")
+    ]
+    edge = client.post(
+        "/api/v1/edges", json={"source_id": film, "target_id": person, "type": "by"}
+    ).json()
+
+    around = client.post("/api/v1/nodes/connections", json={"start": film})
+    assert around.status_code == 200
+    body = around.json()
+    assert [(i["name"], i["steps"], i["connections"]) for i in body["items"]] == [
+        ("Alien", 0, 1),
+        ("Ridley", 1, 1),
+    ]
+    assert body["connections"] == [
+        {"id": edge["id"], "source_id": film, "target_id": person, "type": "by"}
+    ]
+    assert (body["truncated"], body["warnings"]) == (False, [])
+
+    def status(**json: object) -> int:
+        return client.post("/api/v1/nodes/connections", json=json).status_code
+
+    text = {"op": "and", "children": [{"kind": "text", "q": "alien"}]}
+    assert status(query={"v": 1, "where": text}) == 200
+    assert status(start=film, relationships=[]) == 200
+    assert status() == 400
+    assert status(start=film, steps=4) == 422
+    assert status(start="01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10") == 404
+    world.act_as(BOB)
+    assert status(start=film) == 404
+    nothing = client.post(
+        "/api/v1/nodes/connections", json={"query": {"v": 1, "where": text}}
+    )
+    assert nothing.json()["items"] == []

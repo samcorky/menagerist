@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING, Protocol
 if TYPE_CHECKING:
     import builtins
     import uuid
+    from collections.abc import Collection
     from datetime import datetime
 
     from app.modules.graph.domain.edge import Edge
@@ -50,6 +51,22 @@ class EdgeRepository(Protocol):
         limit: int,
     ) -> list[Edge]:
         """List non-deleted edge where `node_id` is the source or target."""
+        ...
+
+    async def between(
+        self,
+        node_ids: Collection[uuid.UUID],
+        *,
+        scope: ContentFilter,
+        limit: int,
+        relationships: Collection[str] | None = None,
+        other_ends: Collection[uuid.UUID] | None = None,
+    ) -> builtins.list[Edge]:
+        """Live edges with both ends in `node_ids`, by id, at most `limit`.
+
+        `relationships` keeps edges of those types: `None` keeps all. With
+        `other_ends`, one end is in `node_ids` and the other in those.
+        """
         ...
 
     async def list(
