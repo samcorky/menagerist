@@ -63941,7 +63941,8 @@
             "description": "Its name."
           },
           "kind": {
-            "$ref": "#/components/schemas/ViewKind"
+            "$ref": "#/components/schemas/ViewKind",
+            "description": "Which page of Explore it opened."
           },
           "deleted_at": {
             "type": "string",
@@ -78267,7 +78268,7 @@
             },
             "type": "array",
             "title": "Warnings",
-            "description": "What no longer applies. A list does not check the filters, so only a single view names their conditions."
+            "description": "Conditions of the filter that no longer apply; a list does not check them. Whether the item, type or connection type it names is still there is found out by opening it."
           },
           "created_at": {
             "type": "string",

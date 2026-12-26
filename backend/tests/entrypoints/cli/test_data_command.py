@@ -36,6 +36,7 @@ class _Purge:
             item_types=2,
             relationship_types=1,
             presets=4,
+            views=6,
         )
 
 
@@ -77,6 +78,7 @@ def test_uses_the_configured_retention_and_reports_the_counts(purge: _Purge) -> 
         "item_types": 2,
         "relationship_types": 1,
         "presets": 4,
+        "views": 6,
     }
 
 

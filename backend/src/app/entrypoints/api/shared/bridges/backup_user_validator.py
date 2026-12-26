@@ -18,7 +18,7 @@ from app.modules.graph.domain.node_type import NodeType
 from app.modules.media.domain.media_asset import MediaStatus
 from app.modules.presets.application.preset_definitions import check_definition
 from app.modules.presets.domain.preset import Preset
-from app.modules.views.domain.view import View, ViewKind
+from app.modules.views.domain.view import RESERVED_SLUGS, View, ViewKind, setup_problem
 from app.shared_kernel.actor import SYSTEM_ACTOR
 from app.shared_kernel.errors import ValidationError
 
@@ -106,6 +106,24 @@ def _validate_type(table: str, row: Mapping[str, object]) -> None:
         raise ValueError("slug must be normalised")
 
 
+def _validate_view(row: Mapping[str, object]) -> None:
+    # What is in the setup is read leniently, so one from a later
+    # version still opens, if it can be returned at all.
+    slug, setup = _text(row, "slug"), _object(row, "setup")
+    given = given_slug(slug, noun="view", reserved=RESERVED_SLUGS)
+    if str(given) != slug:
+        raise ValueError("slug must be normalised")
+    if (problem := setup_problem(setup)) is not None:
+        raise ValueError(problem)
+    View.create(
+        owner_id=SYSTEM_ACTOR.id,
+        name=_text(row, "name"),
+        slug=given,
+        kind=ViewKind(_text(row, "kind")),
+        setup=setup,
+    )
+
+
 class BackupUserImportValidator:
     """Check preset, type, media and view values before importing untrusted rows."""
 
@@ -130,15 +148,7 @@ class BackupUserImportValidator:
                 if not _text(row, "filename").strip():
                     raise ValueError("filename must be provided")
             elif table == "saved_views":
-                # What is in the setup is read leniently, so one from a later
-                # version still opens.
-                View.create(
-                    owner_id=SYSTEM_ACTOR.id,
-                    name=_text(row, "name"),
-                    slug=given_slug(_text(row, "slug"), noun="view"),
-                    kind=ViewKind(_text(row, "kind")),
-                    setup=_object(row, "setup"),
-                )
+                _validate_view(row)
             elif table == "nodes":
                 _schema(row, "extra_schema")
         except (

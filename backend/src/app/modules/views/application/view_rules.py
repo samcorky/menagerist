@@ -3,9 +3,9 @@
 from typing import TYPE_CHECKING, Any
 
 from app.modules.views.domain.errors import InvalidViewError
+from app.modules.views.domain.view import RESERVED_SLUGS, setup_problem
 from app.shared_kernel.errors import ConflictError
 from app.shared_kernel.slug_rules import derived_slug, given_slug
-from app.shared_kernel.stored_query_limits import stored_query_problem
 
 if TYPE_CHECKING:
     import uuid
@@ -14,9 +14,6 @@ if TYPE_CHECKING:
     from app.modules.views.ports.view_repository import ViewRepository
     from app.shared_kernel.content_filter import ContentFilter
     from app.shared_kernel.slug import Slug
-
-# A path of its own under `/views`, so a view with this slug could not be read by it.
-RESERVED_SLUGS = frozenset({"deleted"})
 
 
 def explicit_slug(value: str) -> Slug:
@@ -65,7 +62,7 @@ async def ensure_setup_is_usable(
         InvalidViewError: If it is too large, too deeply nested, holds text that
             cannot be stored, or its filter is not a search query.
     """
-    problem = stored_query_problem(setup, noun="A view")
+    problem = setup_problem(setup)
     if problem is not None:
         raise InvalidViewError(problem)
     if setup.get("filter") is not None:

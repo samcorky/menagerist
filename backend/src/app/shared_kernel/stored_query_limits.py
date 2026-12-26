@@ -11,8 +11,8 @@ MAX_DEPTH: Final = 12
 MAX_BYTES: Final = 32 * 1024
 
 
-def _value_problem(value: object, noun: str) -> str | None:
-    """Say why a value that holds no others could not be stored."""
+def value_problem(value: object, noun: str) -> str | None:
+    """Say why a value, such as a name, could not be stored; not what is in it."""
     if isinstance(value, float) and not math.isfinite(value):
         return f"{noun} cannot hold NaN or infinity."
     if isinstance(value, str):
@@ -39,7 +39,7 @@ def stored_query_problem(
     stack: list[tuple[object, int]] = [(query, 1)]
     while stack:
         node, depth = stack.pop()
-        problem = _value_problem(node, noun)
+        problem = value_problem(node, noun)
         if problem is not None:
             return problem
         if isinstance(node, Mapping | list):

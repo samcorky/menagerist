@@ -7,8 +7,11 @@ from typing import Any
 from app.modules.views.domain.errors import InvalidViewError
 from app.shared_kernel.mixins import Identifiable, SoftDeletable
 from app.shared_kernel.slug import Slug
+from app.shared_kernel.stored_query_limits import stored_query_problem, value_problem
 
 MAX_NAME_LENGTH = 120
+# A path of its own under `/views`, so a view with this slug could not be read by it.
+RESERVED_SLUGS = frozenset({"deleted"})
 
 
 class ViewKind(StrEnum):
@@ -18,12 +21,29 @@ class ViewKind(StrEnum):
     CONNECTIONS = "connections"
 
 
+def setup_problem(setup: dict[str, Any]) -> str | None:
+    """Say why `setup` could not be stored or returned safely, or `None` if it can.
+
+    The filter is a whole search of its own, so it has the depth of one to itself.
+    """
+    rest = {key: value for key, value in setup.items() if key != "filter"}
+    for part in (setup.get("filter"), rest):
+        if isinstance(part, dict):
+            problem = stored_query_problem(part, noun="A view")
+            if problem is not None:
+                return problem
+    return None
+
+
 def _clean_name(name: str) -> str:
     cleaned = name.strip()
     if not 1 <= len(cleaned) <= MAX_NAME_LENGTH:
         raise InvalidViewError(
             f"A view name must be 1 to {MAX_NAME_LENGTH} characters."
         )
+    problem = value_problem(cleaned, "A view name")
+    if problem is not None:
+        raise InvalidViewError(problem)
     return cleaned
 
 

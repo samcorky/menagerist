@@ -288,8 +288,9 @@ class ViewResponse(BaseModel):
     setup: ViewSetup = Field(description="What it shows and how.")
     warnings: list[ViewWarningResponse] = Field(
         description=(
-            "What no longer applies. A list does not check the filters, so only a "
-            + "single view names their conditions."
+            "Conditions of the filter that no longer apply; a list does not check "
+            + "them. Whether the item, type or connection type it names is still there "
+            + "is found out by opening it."
         )
     )
     created_at: datetime = Field(description="When it was saved.")
@@ -338,7 +339,7 @@ class DeletedViewResponse(BaseModel):
 
     id: uuid.UUID = Field(description="The view's id.")
     name: str = Field(description="Its name.")
-    kind: ViewKind
+    kind: ViewKind = Field(description="Which page of Explore it opened.")
     deleted_at: datetime = Field(description="When it was deleted.")
 
     @classmethod

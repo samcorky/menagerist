@@ -5,6 +5,10 @@ from app.entrypoints.api.shared.bridges.backup_user_validator import (
 )
 from app.modules.backup.domain.errors import CorruptBackupError
 
+NESTED: dict[str, object] = {}
+for _ in range(400):
+    NESTED = {"where": NESTED}
+
 
 @pytest.mark.parametrize(
     ("table", "row"),
@@ -54,6 +58,12 @@ from app.modules.backup.domain.errors import CorruptBackupError
         ("saved_views", {"name": "A", "slug": "a", "kind": "map", "setup": []}),
         ("saved_views", {"name": " ", "slug": "a", "kind": "map", "setup": {}}),
         ("saved_views", {"name": "A", "slug": "!", "kind": "map", "setup": {}}),
+        ("saved_views", {"name": "A", "slug": "My A", "kind": "map", "setup": {}}),
+        ("saved_views", {"name": "A", "slug": "deleted", "kind": "map", "setup": {}}),
+        (
+            "saved_views",
+            {"name": "A", "slug": "a", "kind": "map", "setup": {"filter": NESTED}},
+        ),
     ],
 )
 async def test_rejects_invalid_user_rows(table: str, row: dict[str, object]) -> None:

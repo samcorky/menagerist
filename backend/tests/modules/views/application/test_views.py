@@ -175,6 +175,27 @@ async def test_a_setup_must_be_storable_and_its_filter_a_search(views: Views) ->
     assert view.setup == {"q": "alien"}
 
 
+async def test_a_filter_may_be_as_deep_as_any_search(views: Views) -> None:
+    """Being inside a view does not cost it a level: this one is as deep as may be."""
+    money = [{"value": 1.5, "currency": "GBP"}]
+    group: dict[str, Any] = {"op": "and", "children": [{"value": money}]}
+    for _ in range(3):
+        group = {"op": "and", "children": [group]}
+
+    await views.create(setup={"filter": {"v": 1, "where": group}})
+
+    deeper = {"op": "and", "children": [group]}
+    with pytest.raises(InvalidViewError, match="12 levels"):
+        await views.create(setup={"filter": {"v": 1, "where": deeper}})
+
+
+@pytest.mark.parametrize("name", ["a\x00b", "a\ud800"])
+async def test_a_name_that_cannot_be_stored_is_refused(views: Views, name: str) -> None:
+    """In words, not as a failure of the database."""
+    with pytest.raises(InvalidViewError, match="A view name"):
+        await views.create(name)
+
+
 async def test_a_view_is_changed_in_parts(views: Views) -> None:
     """Renaming leaves the link alone; the slug follows only when asked to."""
     view = await views.create("Films", setup={"q": "alien"})
