@@ -104,6 +104,7 @@
 	let picked = $state<string | null>(null);
 	const pickedItem = $derived(result?.items.find((item) => item.id === picked) ?? null);
 	let canvas = $state<ConnectionsCanvas>();
+	let finder = $state<HTMLButtonElement | null>(null);
 
 	const asList = $derived(params.get('view') === 'list');
 	const findable = $derived<ComboboxItem[]>(
@@ -125,19 +126,33 @@
 		shown.setParams({ start: id }, false);
 	}
 
+	/** Close the card from inside it, which would otherwise take the keyboard's place with it. */
+	function closeCard() {
+		picked = null;
+		finder?.focus({ preventScroll: true });
+	}
+
+	function startFromCard(id: string) {
+		closeCard();
+		startFrom(id);
+	}
+
 	// Built on the last one, so that dots stay where they are when more is shown.
 	let graph = $state.raw<Graph | null>(null);
 	$effect(() => {
 		const found = result;
 		untrack(() => {
 			graph = found?.items.length ? buildGraph(found, graph) : null;
+			if (!found?.items.some((item) => item.id === picked)) picked = null;
 		});
 	});
 </script>
 
 <svelte:window
 	onkeydown={(event) => {
-		if (event.key === 'Escape' && !event.defaultPrevented) picked = null;
+		if (event.key !== 'Escape' || event.defaultPrevented || picked === null) return;
+		if ((event.target as Element).closest?.('[data-item-card]')) closeCard();
+		else picked = null;
 	}}
 />
 
@@ -176,7 +191,8 @@
 				class="h-9 max-w-80 min-w-0 flex-1"
 				aria-label="Find on the map"
 				items={findable}
-				value={pickedItem?.id ?? ''}
+				bind:ref={finder}
+				bind:value={() => '', () => {}}
 				placeholder="Find on the map"
 				searchPlaceholder="Search what is shown…"
 				emptyText="Not on the map"
@@ -206,30 +222,30 @@
 	</div>
 	{#if asList}
 		<ConnectionsList map={result} {shown} {start} onstart={startFrom} />
-	{:else}
-		<ConnectionsCanvas
-			bind:this={canvas}
-			{graph}
-			{colourOf}
-			{directional}
-			{nameOf}
-			selected={pickedItem?.id ?? null}
-			onselect={(id) => (picked = id)}
-			label={`A picture of ${shownLine(result)}. The list has the same in words.`}
-			class="h-[calc(100dvh-34rem)] min-h-96 sm:h-[calc(100dvh-23rem)]"
-		>
-			{#if pickedItem}
-				<ItemCard
-					item={pickedItem}
-					typeName={pickedItem.type ? shown.names.short(pickedItem.type) : 'No item type'}
-					look={appearanceOf(pickedItem.type, shown.types)}
-					readings={readingsOf(pickedItem.id, result, relationships)}
-					onstart={pickedItem.id === start ? undefined : () => startFrom(pickedItem.id)}
-					onclose={() => (picked = null)}
-				/>
-			{/if}
-		</ConnectionsCanvas>
 	{/if}
+	<!-- Hidden rather than taken away, so that it is where it was left. -->
+	<ConnectionsCanvas
+		bind:this={canvas}
+		{graph}
+		{colourOf}
+		{directional}
+		{nameOf}
+		selected={pickedItem?.id ?? null}
+		onselect={(id) => (picked = id)}
+		label={`A picture of ${shownLine(result)}. The list has the same in words.`}
+		class={asList ? 'hidden' : 'h-[calc(100dvh-34rem)] min-h-96 sm:h-[calc(100dvh-23rem)]'}
+	>
+		{#if pickedItem}
+			<ItemCard
+				item={pickedItem}
+				typeName={pickedItem.type ? shown.names.short(pickedItem.type) : 'No item type'}
+				look={appearanceOf(pickedItem.type, shown.types)}
+				readings={readingsOf(pickedItem.id, result, relationships)}
+				onstart={pickedItem.id === start ? undefined : () => startFromCard(pickedItem.id)}
+				onclose={closeCard}
+			/>
+		{/if}
+	</ConnectionsCanvas>
 	<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-sm">
 		<p class="flex items-center gap-2 text-muted-foreground" role="status">
 			{shownLine(result)}

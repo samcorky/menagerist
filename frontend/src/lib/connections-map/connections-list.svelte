@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { tick, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { ChevronRight } from '@lucide/svelte';
 	import type { ConnectionsMapResponse } from '$lib/api/client';
@@ -33,10 +34,31 @@
 		else set.add(id);
 	}
 
+	// Starting from an item takes its button away, and moves it to the top once the answer is in:
+	// the keyboard stays with it both times.
+	let list = $state<HTMLUListElement>();
+	let moving: string | null = null;
+	const focusOn = (id: string) => list?.querySelector<HTMLElement>(`[data-item="${id}"]`)?.focus();
+
+	async function startAt(id: string) {
+		moving = id;
+		onstart(id);
+		await tick();
+		focusOn(id);
+	}
+
+	$effect(() => {
+		void map;
+		untrack(() => {
+			if (moving !== null && document.activeElement === document.body) focusOn(moving);
+			moving = null;
+		});
+	});
+
 	const here = $derived(connectionsHere(map.connections));
 </script>
 
-<ul class="divide-y rounded-xl border bg-card" aria-label="Items on the map">
+<ul bind:this={list} class="divide-y rounded-xl border bg-card" aria-label="Items on the map">
 	{#each map.items as item (item.id)}
 		<li class="px-3 py-2">
 			<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -59,6 +81,7 @@
 				</Button>
 				<div class="min-w-0 flex-1">
 					<a
+						data-item={item.id}
 						class="font-medium break-words underline-offset-4 hover:underline"
 						href={resolve('/items/[id]', { id: item.id })}
 					>
@@ -77,7 +100,7 @@
 						size="sm"
 						class="pointer-coarse:h-11"
 						aria-label={`Start from ${item.name}`}
-						onclick={() => onstart(item.id)}
+						onclick={() => startAt(item.id)}
 					>
 						Start from here
 					</Button>

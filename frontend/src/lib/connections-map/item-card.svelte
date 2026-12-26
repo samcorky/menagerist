@@ -29,7 +29,8 @@
 </script>
 
 <section
-	class="absolute top-2 left-2 z-10 flex max-h-[calc(100%-1rem)] w-72 max-w-[calc(100%-1rem)] flex-col rounded-lg border bg-background shadow-lg max-sm:top-auto max-sm:bottom-2 max-sm:max-h-1/2 max-sm:w-[calc(100%-5.5rem)]"
+	data-item-card
+	class="absolute top-2 left-2 z-10 flex max-h-[calc(100%-1rem)] w-72 max-w-[calc(100%-1rem)] flex-col rounded-lg border bg-background shadow-lg @max-[40rem]:top-auto @max-[40rem]:bottom-2 @max-[40rem]:max-h-1/2 @max-[40rem]:w-[calc(100%-5.5rem)]"
 	aria-label={`${item.name} on the map`}
 >
 	<div class="flex items-start gap-3 p-3">

@@ -57,8 +57,12 @@
 
 	// The layout may take this much of each frame, which leaves the page time to answer.
 	const FRAME_MS = 10;
+	// How far a press may stray, in pixels, and still be a tap.
+	const TAP_SLACK = 5;
 	// With reduced motion it settles before it is shown, unless that would hold the page up.
 	const SETTLE_MS = 1500;
+	// The card's width and half a name.
+	const CLEAR_OF_CARD = 400;
 
 	let host = $state<HTMLDivElement>();
 	let canvas = $state<HTMLCanvasElement>();
@@ -70,13 +74,15 @@
 	let frame = 0;
 	// Follow the layout as it spreads, until the person moves the map themselves.
 	let following = true;
+	// The item found by name, kept in view until the person moves the map or it is drawn anew.
+	let centred: string | null = null;
 	let dragged: { dot: Dot; pointer: number } | null = null;
 	let grabbing = $state(false);
 	// The dot a mouse is over, which is picked out while nothing is selected.
 	let hovered = $state<string | null>(null);
 	const focused = $derived(selected ?? hovered);
 	// Where a press began, to tell a tap from a pull.
-	let pressed: { x: number; y: number } | null = null;
+	let pressed: { x: number; y: number; dot: Dot | null } | null = null;
 	let pulled = false;
 	let zooming: ZoomBehavior<HTMLCanvasElement, unknown> | null = null;
 	let surface: Selection<HTMLCanvasElement, unknown, null, undefined> | null = null;
@@ -105,12 +111,13 @@
 		const moving = layout !== null && (dragged !== null || !isSettled(layout));
 		if (layout && moving) {
 			stepFor(layout, FRAME_MS);
-			if (following) fit();
+			keepUp();
 		}
 		const context = canvas?.getContext('2d');
 		if (context && paint) {
 			const fills = paint.dots;
-			const id = focused;
+			// The item may have gone from the map while the mouse was still over it.
+			const id = focused !== null && graph.neighbours.has(focused) ? focused : null;
 			drawMap(
 				context,
 				size,
@@ -135,27 +142,46 @@
 		show(fitView(boxOf(graph.dots), size.width, size.height));
 	}
 
+	/** Move the view along with the layout. */
+	function keepUp() {
+		if (following) fit();
+		else if (centred !== null) centre(centred);
+	}
+
+	function letBe() {
+		following = false;
+		centred = null;
+	}
+
 	function showAll() {
 		following = true;
+		centred = null;
 		fit();
 		redraw();
 	}
 
 	function zoomBy(factor: number) {
 		if (!surface || !zooming) return;
-		following = false;
+		letBe();
 		surface.call(zooming.scaleBy, factor);
 	}
 
 	/** Bring an item to the middle, such as one just found by name. */
 	export function centreOn(id: string) {
-		const dot = graph.dots.find((d) => d.id === id);
-		if (!dot) return;
 		following = false;
-		// On a phone its card takes the lower half, so the middle is that of what is left.
-		const clear = size.width < 640 ? size.height / 2 : size.height;
-		show(viewOf(dot, view, size.width, clear));
+		centred = id;
+		centre(id);
 		redraw();
+	}
+
+	function centre(id: string) {
+		const dot = graph.dots.find((d) => d.id === id);
+		if (!dot || !host) return;
+		// The middle of what its card leaves clear: the upper half of a narrow map (40rem, as in
+		// item-card.svelte), or to the right of the card where the middle is too close to it.
+		const narrow = host.clientWidth < 640;
+		const width = narrow ? size.width : Math.max(size.width, 2 * CLEAR_OF_CARD);
+		show(viewOf(dot, view, width, narrow ? size.height / 2 : size.height));
 	}
 
 	function pointAt(event: PointerEvent | MouseEvent | Touch) {
@@ -175,9 +201,9 @@
 			return letGo();
 		}
 		if (event.button !== 0) return;
-		pressed = pointAt(event);
-		pulled = false;
 		const dot = dotUnder(event, event.pointerType !== 'mouse');
+		pressed = { ...pointAt(event), dot };
+		pulled = false;
 		if (!dot) return;
 		canvas!.setPointerCapture(event.pointerId);
 		dragged = { dot, pointer: event.pointerId };
@@ -185,17 +211,19 @@
 	}
 
 	function pointermove(event: PointerEvent) {
+		const { x, y } = pointAt(event);
+		// A finger is never quite still, so a small movement is still a tap.
+		if (pressed && event.buttons && Math.hypot(x - pressed.x, y - pressed.y) >= TAP_SLACK) {
+			pulled = true;
+		}
 		if (dragged?.pointer !== event.pointerId) {
 			if (event.pointerType === 'mouse') hovered = dotUnder(event, false)?.id ?? null;
 			return;
 		}
-		const { x, y } = pointAt(event);
-		// A finger is never quite still, so a small movement is still a tap.
-		if (!pulled && pressed && Math.hypot(x - pressed.x, y - pressed.y) < 5) return;
-		pulled = true;
+		if (!pulled) return;
 		dragged.dot.fx = (x - view.x) / view.k;
 		dragged.dot.fy = (y - view.y) / view.k;
-		following = false;
+		letBe();
 		layout?.alphaTarget(0.2);
 		if (layout && layout.alpha() < 0.2) layout.alpha(0.2);
 		redraw();
@@ -214,15 +242,16 @@
 		redraw();
 	}
 
-	function click(event: MouseEvent) {
-		if (pulled) return;
-		onselect(dotUnder(event, !matchMedia('(any-hover: hover)').matches)?.id ?? null);
+	/** Picks what was pressed, which may have moved on since. */
+	function click() {
+		if (!pulled) onselect(pressed?.dot?.id ?? null);
 	}
 
 	onMount(() => {
 		const element = canvas!;
 		zooming = d3zoom<HTMLCanvasElement, unknown>()
 			.scaleExtent([MIN_ZOOM, MAX_ZOOM])
+			.clickDistance(TAP_SLACK)
 			// A press on a dot pulls the dot; anywhere else moves the map. A wheel or a pinch zooms.
 			.filter((event: MouseEvent | TouchEvent | WheelEvent) => {
 				if (event.type === 'wheel') return true;
@@ -232,7 +261,7 @@
 			})
 			.on('zoom', (event: D3ZoomEvent<HTMLCanvasElement, unknown>) => {
 				view = { k: event.transform.k, x: event.transform.x, y: event.transform.y };
-				if (event.sourceEvent) following = false;
+				if (event.sourceEvent) letBe();
 				redraw();
 			});
 		surface = select(element);
@@ -240,12 +269,14 @@
 
 		const resized = new ResizeObserver(() => {
 			const { width, height } = host!.getBoundingClientRect();
+			// Hidden behind the list: it is as it was when it comes back.
+			if (width === 0) return;
 			const ratio = window.devicePixelRatio || 1;
 			const was = size;
 			size = { width, height, ratio };
 			element.width = Math.round(width * ratio);
 			element.height = Math.round(height * ratio);
-			if (following) fit();
+			if (following || centred !== null) keepUp();
 			// What was in the middle stays there, such as when a phone is turned.
 			else {
 				const { k, x, y } = view;
@@ -278,7 +309,9 @@
 			layout = next;
 			dragged = null;
 			grabbing = false;
+			hovered = null;
 			following = true;
+			centred = null;
 			if (reduced.current) stepFor(next, SETTLE_MS);
 			fit();
 			redraw();
@@ -294,7 +327,10 @@
 	});
 </script>
 
-<div bind:this={host} class={['relative overflow-hidden rounded-xl border bg-card', className]}>
+<div
+	bind:this={host}
+	class={['@container relative overflow-hidden rounded-xl border bg-card', className]}
+>
 	<p class="sr-only">{label}</p>
 	<canvas
 		bind:this={canvas}
