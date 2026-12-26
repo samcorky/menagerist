@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { leavingPage } from '$lib/leaving-page';
 	import { readViewMode, writeViewMode, type ViewMode } from '$lib/view-mode';
+	import KeptTimeline from '$lib/timeline/kept-timeline.svelte';
 	import ViewToggle from '$lib/components/view-toggle.svelte';
 	import ItemsMap from '$lib/field-types/location/ItemsMap.svelte';
 	import { mapSource } from '$lib/field-types/location/map-source';
@@ -175,6 +176,9 @@
 	let tiles = $state<MapTilesResponse | null>();
 	void mapSource().then((found) => (tiles = found));
 	const mapMode = $derived(viewMode === 'map' && tiles !== null);
+	const timelineMode = $derived(viewMode === 'timeline');
+	// Those two show what matches their own way; these are for the rows of a list.
+	const listMode = $derived(!mapMode && !timelineMode);
 	let exampleItemIds = $state<ReadonlySet<string>>(new Set());
 	let exampleFilter = $state<ExampleFilter>(readExampleFilter());
 	const showExampleFilter = $derived(exampleItemIds.size > 0 || exampleFilter !== 'all');
@@ -349,8 +353,8 @@
 	$effect(() => writeViewMode(viewMode));
 
 	function chooseView(mode: ViewMode) {
-		// The map has nothing to tick.
-		if (mode === 'map') selection.exit();
+		// The map and the timeline have nothing to tick.
+		if (mode === 'map' || mode === 'timeline') selection.exit();
 		viewMode = mode;
 	}
 
@@ -631,7 +635,7 @@
 					</Badge>
 				{/if}
 			</Button>
-			{#if !mapMode}
+			{#if listMode}
 				<NativeSelect.Root
 					size="sm"
 					class="shrink-0 max-sm:order-5 max-sm:min-w-36 max-sm:flex-1 max-sm:[&_select[data-size]]:h-11"
@@ -749,14 +753,14 @@
 					<TriangleAlert />
 					<Alert.Description>{TOO_MANY_MESSAGE}</Alert.Description>
 				</Alert.Root>
-			{:else if countLine && !mapMode}
+			{:else if countLine && listMode}
 				<p class="text-sm text-muted-foreground">{countLine}</p>
 			{/if}
 			{#if searchTextIgnored(filter, q)}
 				<p class="text-sm text-muted-foreground">{SEARCH_TOO_LONG_MESSAGE}</p>
 			{/if}
 		</div>
-	{:else if countLine && !mapMode}
+	{:else if countLine && listMode}
 		<p class="text-sm text-muted-foreground">{countLine}</p>
 	{/if}
 	{#if canSave}
@@ -799,6 +803,14 @@
 			memory="items"
 			revision={captureController.nodeCreationCount}
 			class="h-[calc(100dvh-27rem)] min-h-72 sm:h-[calc(100dvh-20rem)]"
+		/>
+	{:else if timelineMode}
+		<KeptTimeline
+			query={combine(filter, { type: selectedType, q })}
+			itemTypes={allCategories}
+			narrowed={q !== '' || selectedType !== null || conditionCount > 0}
+			memory="items"
+			revision={captureController.nodeCreationCount}
 		/>
 	{:else}
 		{#if loadingDisplay.show && shownItems.length === 0}

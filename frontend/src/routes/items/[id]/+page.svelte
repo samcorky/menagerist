@@ -71,6 +71,7 @@
 	import TypePicker from '$lib/components/type-picker.svelte';
 	import { retypeImpact } from '$lib/retype';
 	import ItemCollections from '$lib/components/item-collections.svelte';
+	import ItemTimeline from '$lib/timeline/item-timeline.svelte';
 	import ItemContents from '$lib/components/item-contents.svelte';
 	import ItemSources from '$lib/components/item-sources.svelte';
 	import ItemPath from '$lib/components/item-path.svelte';
@@ -182,6 +183,12 @@
 	let reach = $derived(reachChoices(nodeId, edges, edgeTypes));
 	// Changes when a connection is added or removed, so the trail and contents fetch again.
 	let reachKey = $derived(edges.map((e) => e.id).join());
+	// Counts up once the server has removed one: it leaves `edges` before that.
+	let edgesRemoved = $state(0);
+	// A date may be on the item or on any of its connections.
+	const timelineKey = $derived(
+		[edgesRemoved, node?.updated_at, ...edges.map((e) => `${e.id}@${e.updated_at}`)].join()
+	);
 	let nodeSchema = $derived(effectiveSchema(nodeTypes.find((nt) => nt.slug === node?.type)));
 	// An item the connections say most about shows them before its fields (#1079).
 	const connectionsFirst = $derived(connectionsComeFirst(node?.type, nodeTypes));
@@ -1094,6 +1101,7 @@
 		await Promise.all(
 			created.map((edge) => deleteEdge({ path: { edge_id: edge.id } }).catch(() => undefined))
 		);
+		edgesRemoved += 1;
 	}
 
 	function edgeTypeSchemaOf(edge: EdgeResponse): AttributesSchema | null {
@@ -1119,6 +1127,7 @@
 			toast.error(title, { description: desc });
 			return;
 		}
+		edgesRemoved += 1;
 		toast('Connection removed', {
 			action: { label: 'Undo', onClick: () => void restoreRemovedEdge(edge) },
 			duration: 5000
@@ -1837,6 +1846,14 @@
 						</form>
 					</Card.Content>
 				</Card.Root>
+				{#if node && mode !== 'edit'}
+					<ItemTimeline
+						itemId={node.id}
+						refreshKey={timelineKey}
+						relationships={edgeTypes}
+						itemTypes={nodeTypes}
+					/>
+				{/if}
 				{#if connectionsFirst && mode !== 'edit' && !loading && (schemaLayout.length > 0 || extraLayout.length > 0)}
 					<Card.Root data-testid="item-fields-card">
 						<Card.Header>
