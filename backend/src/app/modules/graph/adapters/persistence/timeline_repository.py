@@ -281,6 +281,13 @@ class SqlAlchemyTimelineRepository:
             matching = items.cte("matching").prefix_with("MATERIALIZED")
             items = select(NodeModel.id).join(matching, matching.c.id == NodeModel.id)
         connections = self._connections(of, scope, matching)
+        on_connections = _dated(
+            connections,
+            EdgeModel,
+            of.fields,
+            DateOn.CONNECTION,
+            (EdgeModel.source_id, EdgeModel.target_id),
+        )
         if of.about is not None:
             source, target = EdgeModel.source_id, EdgeModel.target_id
             wanted = NodeModel.id == of.about
@@ -289,18 +296,16 @@ class SqlAlchemyTimelineRepository:
                     case((source == of.about, target), else_=source),
                     maintain_column_froms=True,
                 )
+                if on_connections:
+                    own = union_all(*on_connections).cte("on_connections")
+                    on_connections = [select(own)]
+                    joined = joined.where(EdgeModel.id.not_in(select(own.c.holder)))
                 wanted = or_(wanted, NodeModel.id.in_(joined))
             items = select(NodeModel.id).where(_live(NodeModel, scope), wanted)
         nothing = cast(null(), UUID(as_uuid=True))
         reads = [
             *_dated(items, NodeModel, of.fields, DateOn.ITEM, (nothing, nothing)),
-            *_dated(
-                connections,
-                EdgeModel,
-                of.fields,
-                DateOn.CONNECTION,
-                (EdgeModel.source_id, EdgeModel.target_id),
-            ),
+            *on_connections,
         ]
         if of.extra_keys is None or of.extra_keys:
             reads.append(_beyond_type(items, of, nothing))

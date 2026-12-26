@@ -28,32 +28,48 @@ export interface EventWords {
 	detail: string | null;
 }
 
-/** An event in words, as read from the item the timeline is about, if it is about one. */
+/** As much of a connection as says how it joins two items. */
+export type JoiningConnection = { type: string; source_id: string; target_id: string };
+
+/** What a connection is called, as read from one of its ends. */
+function readFrom(slug: string, outgoing: boolean, types: readonly RelationshipType[]): string {
+	const type = types.find((t) => t.slug === slug);
+	if (outgoing) return type?.label ?? slug;
+	// One that reads the same both ways has no other name.
+	return type ? (reverseName(type) ?? type.label) : `${slug} (other way round)`;
+}
+
+/**
+ * An event in words, as read from the item the timeline is about, if it is about one. A date of
+ * an item it is connected to is read through one of `connections`: "Attended Download Festival".
+ */
 export function eventWords(
 	event: TimelineEventResponse,
 	types: readonly RelationshipType[],
-	about: string | null = null
+	about: string | null = null,
+	connections: readonly JoiningConnection[] = []
 ): EventWords {
 	const { item, other, field } = event;
-	if (!other) {
-		return {
-			subject: item.id === about ? null : item,
-			what: field.label,
-			object: null,
-			detail: null
-		};
+	const read = (slug: string, outgoing: boolean, object: MapItemResponse) => {
+		const what = readFrom(slug, outgoing, types);
+		const same = field.label.toLowerCase() === what.toLowerCase();
+		return { subject: null, what, object, detail: same ? null : field.label };
+	};
+	if (other) {
+		if (other.id === about) return read(field.type, false, item);
+		return { ...read(field.type, true, other), subject: item.id === about ? null : item };
 	}
-	const type = types.find((t) => t.slug === field.type);
-	const label = type?.label ?? field.type;
-	const detailFor = (what: string) =>
-		field.label.toLowerCase() === what.toLowerCase() ? null : field.label;
-	if (other.id !== about) {
-		const subject = item.id === about ? null : item;
-		return { subject, what: label, object: other, detail: detailFor(label) };
-	}
-	// One that reads the same both ways has no other name.
-	const what = type ? (reverseName(type) ?? label) : `${label} (other way round)`;
-	return { subject: null, what, object: item, detail: detailFor(what) };
+	const joining =
+		about !== null && item.id !== about
+			? connections.find((c) => c.source_id === item.id || c.target_id === item.id)
+			: undefined;
+	if (joining) return read(joining.type, joining.source_id === about, item);
+	return {
+		subject: item.id === about ? null : item,
+		what: field.label,
+		object: null,
+		detail: null
+	};
 }
 
 /** Tells an event from every other: one connection or item can have several dates. */

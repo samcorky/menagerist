@@ -16,11 +16,12 @@ from app.modules.graph.domain.timeline import (
 if TYPE_CHECKING:
     import builtins
     import uuid
-    from collections.abc import Iterator, Mapping
+    from collections.abc import Iterable, Iterator, Mapping
 
     from app.modules.graph.adapters.persistence.in_memory_node_repository import (
         InMemoryNodeRepository,
     )
+    from app.modules.graph.domain.edge import Edge
     from app.modules.graph.domain.node import Node
     from app.modules.graph.ports.timeline_repository import TimelineOf
     from app.shared_kernel.content_filter import ContentFilter
@@ -57,6 +58,25 @@ def _beyond_type(item: Node, of: TimelineOf) -> Iterator[DateField]:
             yield field
 
 
+def _read(
+    holder: Node | Edge, fields: Iterable[DateField], on: DateOn
+) -> Iterator[DatedValue]:
+    """The dates that one item or connection holds in `fields`."""
+    for field in fields:
+        if (field.on, field.type) != (on, holder.type or ""):
+            continue
+        for position, value in _held(holder.attributes, field):
+            if is_date(value):
+                yield DatedValue(
+                    value=str(value),
+                    holder_id=holder.id,
+                    field=field,
+                    position=position,
+                    source_id=getattr(holder, "source_id", None),
+                    target_id=getattr(holder, "target_id", None),
+                )
+
+
 class InMemoryTimelineRepository:
     """`TimelineRepository` over the in-memory items and connections, for tests."""
 
@@ -72,28 +92,24 @@ class InMemoryTimelineRepository:
             for edge, far in self._nodes.connected(node_id, scope)
             if of.about is None or far.id in matching
         }
-        if of.about is not None:
-            ends = {i for e in edges.values() for i in (e.source_id, e.target_id)}
-            items = {of.about, *(ends if of.connected else ())}
-        holders: list[tuple[DateOn, Any]] = [
-            *((DateOn.ITEM, node) for node in self._nodes.live(items, scope)),
-            *((DateOn.CONNECTION, edge) for edge in edges.values()),
+        on_connections = [
+            dated
+            for edge in edges.values()
+            for dated in _read(edge, of.fields, DateOn.CONNECTION)
         ]
-        for on, holder in holders:
-            extra = _beyond_type(holder, of) if on is DateOn.ITEM else ()
-            for field in (*of.fields, *extra):
-                if (field.on, field.type) != (on, holder.type or ""):
-                    continue
-                for position, value in _held(holder.attributes, field):
-                    if is_date(value):
-                        yield DatedValue(
-                            value=str(value),
-                            holder_id=holder.id,
-                            field=field,
-                            position=position,
-                            source_id=getattr(holder, "source_id", None),
-                            target_id=getattr(holder, "target_id", None),
-                        )
+        if of.about is not None:
+            items = {of.about}
+            if of.connected:
+                have = {dated.holder_id for dated in on_connections}
+                items |= {
+                    end
+                    for edge in edges.values()
+                    if edge.id not in have
+                    for end in (edge.source_id, edge.target_id)
+                }
+        yield from on_connections
+        for node in self._nodes.live(items, scope):
+            yield from _read(node, (*of.fields, *_beyond_type(node, of)), DateOn.ITEM)
 
     async def events(
         self,

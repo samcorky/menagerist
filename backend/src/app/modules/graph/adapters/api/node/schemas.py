@@ -1069,7 +1069,8 @@ class _TimelineRequest(RequestModel):
     )
     connected: bool = Field(
         default=False,
-        description="With `about`, add the dates of the items it is connected to.",
+        description="With `about`, add the dates of the items it is connected to by "
+        + "a connection with none of its own.",
     )
     field: TimelineFieldSchema | None = Field(
         default=None, description="Only this field's dates; every date if null."

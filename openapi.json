@@ -77234,7 +77234,7 @@
           "connected": {
             "type": "boolean",
             "title": "Connected",
-            "description": "With `about`, add the dates of the items it is connected to.",
+            "description": "With `about`, add the dates of the items it is connected to by a connection with none of its own.",
             "default": false
           },
           "field": {
@@ -77421,7 +77421,7 @@
           "connected": {
             "type": "boolean",
             "title": "Connected",
-            "description": "With `about`, add the dates of the items it is connected to.",
+            "description": "With `about`, add the dates of the items it is connected to by a connection with none of its own.",
             "default": false
           },
           "field": {
@@ -77892,7 +77892,7 @@
           "connected": {
             "type": "boolean",
             "title": "Connected",
-            "description": "With `about`, add the dates of the items it is connected to.",
+            "description": "With `about`, add the dates of the items it is connected to by a connection with none of its own.",
             "default": false
           },
           "field": {

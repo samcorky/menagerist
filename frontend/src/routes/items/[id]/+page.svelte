@@ -1849,6 +1849,8 @@
 				{#if node && mode !== 'edit'}
 					<ItemTimeline
 						itemId={node.id}
+						itemType={node.type ?? null}
+						connections={edges}
 						refreshKey={timelineKey}
 						relationships={edgeTypes}
 						itemTypes={nodeTypes}

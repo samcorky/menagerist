@@ -74,7 +74,8 @@ class WhoseDates:
     """What a timeline is of: the items a condition tree matches, or one item.
 
     With `about` it is that item's own dates and those of its connections, and the tree
-    says which connected items count; `connected` adds the dates of those items.
+    says which connected items count; `connected` adds the dates of those
+    items, where the connection has none of its own.
     """
 
     query: Mapping[str, Any]
