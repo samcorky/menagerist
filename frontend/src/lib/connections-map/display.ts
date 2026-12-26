@@ -23,7 +23,7 @@ export interface Display {
 export const DISPLAY: Readonly<Display> = {
 	colour: true,
 	icons: false,
-	arrows: true,
+	arrows: false,
 	names: 'zoomed',
 	alone: true,
 	bySize: true,

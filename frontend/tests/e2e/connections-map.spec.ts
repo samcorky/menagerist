@@ -310,12 +310,13 @@ test('explore: how the connections map is drawn is chosen, and remembered', asyn
 	await page.getByRole('button', { name: 'Picture' }).click();
 	await page.getByRole('button', { name: 'Display' }).click();
 	await expect(panel.getByRole('checkbox', { name: 'Icons' })).toBeChecked();
-	await expect(panel.getByRole('checkbox', { name: 'Arrows' })).not.toBeChecked();
+	await expect(panel.getByRole('checkbox', { name: 'Arrows' })).toBeChecked();
 	await expect(panel.getByRole('slider', { name: 'Spacing' })).toHaveValue('2');
 	await panel.getByRole('button', { name: 'Reset' }).press('Enter');
 	await expect(panel.getByRole('button', { name: 'Reset' })).toBeFocused();
 	await expect(line).toHaveText('8 items · 6 connections');
 	await expect(panel.getByRole('checkbox', { name: 'Icons' })).not.toBeChecked();
+	await expect(panel.getByRole('checkbox', { name: 'Arrows' })).not.toBeChecked();
 	await panel.getByRole('checkbox', { name: 'Icons' }).click();
 	if (process.env.SHOTS_DIR) {
 		await page.waitForTimeout(1500);
