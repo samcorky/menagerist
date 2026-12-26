@@ -19,6 +19,7 @@ from sqlalchemy import (
     literal_column,
     or_,
     select,
+    text as sql_text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
@@ -30,6 +31,7 @@ from app.shared_kernel.text import (
     ELSEWHERE,
     EXACT,
     FUZZY,
+    FUZZY_THRESHOLD,
     MIN_FUZZY_LENGTH,
     PREFIX,
     WORD_PREFIX,
@@ -42,6 +44,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from sqlalchemy import ColumnElement, SQLColumnExpression
+    from sqlalchemy.ext.asyncio import AsyncSession
 
 LIKE_ESCAPE = "\\"
 _MIN_PREFILTER_LENGTH = 3
@@ -236,4 +239,17 @@ def search_clause(
             unaccent_ilike(NodeModel.description, pattern),
         )
         | in_attributes
+    )
+
+
+async def prepare_for_text(session: AsyncSession) -> None:
+    """Prepare the transaction for a query that may search by text.
+
+    Turns JIT off: it over-compiles plans holding the `jsonb_path_query` subplan, about
+    0.8 s extra at 100k items, while the query itself runs in 60 to 130 ms. And sets how
+    close a name must be to count as a typo of the text (`fuzzy_name_match` reads it).
+    """
+    await session.execute(sql_text("SET LOCAL jit = off"))
+    await session.execute(
+        sql_text(f"SET LOCAL pg_trgm.word_similarity_threshold = {FUZZY_THRESHOLD}")
     )

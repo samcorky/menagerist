@@ -1,0 +1,175 @@
+"""The timeline routes, on a poster that is signed twice."""
+
+import uuid
+from typing import TYPE_CHECKING, Any
+
+import pytest
+from starlette.testclient import TestClient
+
+from app.entrypoints.api import create_app
+from app.modules.graph.adapters.api.dependencies import get_graph_repos, get_graph_uow
+from app.modules.graph.adapters.persistence.unit_of_work import (
+    build_in_memory_graph_repos,
+    create_in_memory_graph_uow,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from app.modules.graph.ports.unit_of_work import GraphRepos
+
+ALICE = uuid.UUID(int=71)
+DATE: dict[str, Any] = {"type": "string", "x-menagerist": {"kind": "partialdate"}}
+
+
+def _schema(key: str) -> dict[str, Any]:
+    return {"type": "object", "properties": {key: DATE}}
+
+
+class Shelf:
+    """A client with one poster on it, signed by two people."""
+
+    def __init__(self, client: TestClient, repos: GraphRepos) -> None:
+        self.client, self.repos = client, repos
+        self.made(
+            "node-types",
+            slug="poster",
+            label="Poster",
+            attributes_schema=_schema("printed"),
+        )
+        self.made(
+            "edge-types",
+            slug="signed-by",
+            label="Signed by",
+            attributes_schema=_schema("signed_on"),
+        )
+        self.poster = self.made(
+            "nodes", name="Alien", type="poster", attributes={"printed": "1979"}
+        )
+        self.signatures = {
+            name: self.made(
+                "edges",
+                source_id=self.poster,
+                target_id=self.made("nodes", name=name),
+                type="signed-by",
+                attributes={"signed_on": when},
+            )
+            for name, when in (("Sigourney", "2023-05-01"), ("Ridley", "2019-10"))
+        }
+
+    def made(self, what: str, **body: object) -> str:
+        """Create something and return its id."""
+        response = self.client.post(f"/api/v1/{what}", json=body)
+        assert response.status_code == 201, response.text
+        return str(response.json()["id"])
+
+    def ask(self, path: str = "", **body: object) -> dict[str, Any]:
+        """Read the timeline."""
+        response = self.client.post(f"/api/v1/nodes/timeline{path}", json=body)
+        assert response.status_code == 200, response.text
+        answer: dict[str, Any] = response.json()
+        return answer
+
+
+@pytest.fixture
+def shelf(as_user: Callable[..., None]) -> Shelf:
+    """An app over in-memory repositories."""
+    app = create_app()
+    repos = build_in_memory_graph_repos()
+    app.dependency_overrides[get_graph_repos] = lambda: repos
+    app.dependency_overrides[get_graph_uow] = lambda: create_in_memory_graph_uow(repos)
+    as_user(app, ALICE)
+    return Shelf(TestClient(app), repos)
+
+
+def test_a_poster_is_shown_gaining_its_signatures(shelf: Shelf) -> None:
+    """The newest first unless told, each with who signed it."""
+    answer = shelf.ask(about=shelf.poster, order="asc")
+
+    assert [
+        (e["date"], e["item"]["name"], e["other"] and e["other"]["name"])
+        for e in answer["events"]
+    ] == [
+        ("1979", "Alien", None),
+        ("2019-10", "Alien", "Ridley"),
+        ("2023-05-01", "Alien", "Sigourney"),
+    ]
+    printed, first, _ = answer["events"]
+    assert printed["connection_id"] is None
+    assert first["connection_id"] == shelf.signatures["Ridley"]
+    assert first["field"] == {
+        "on": "connection",
+        "type": "signed-by",
+        "key": "signed_on",
+        "sub_key": "",
+        "label": "signed_on",
+    }
+    newest = shelf.ask(about=shelf.poster)["events"]
+    assert [e["date"] for e in newest] == ["2023-05-01", "2019-10", "1979"]
+
+
+def test_a_page_is_followed_by_its_cursor(shelf: Shelf) -> None:
+    """Which another order refuses, as it does one that is made up."""
+    page = shelf.ask(limit=2, start="1979", end="2019")
+    assert [e["date"] for e in page["events"]] == ["2019-10", "1979"]
+    assert page["next_cursor"] is None
+    first = shelf.ask(limit=2)
+    rest = shelf.ask(limit=2, cursor=first["next_cursor"])
+    assert [e["date"] for e in rest["events"]] == ["1979"]
+    for body in (
+        {"cursor": "nonsense"},
+        {"cursor": first["next_cursor"], "order": "asc"},
+    ):
+        assert shelf.client.post("/api/v1/nodes/timeline", json=body).status_code == 400
+
+
+def test_a_summary_and_what_has_no_date(shelf: Shelf) -> None:
+    """Counted by period, with the fields to choose from; one can be kept to."""
+    plain = shelf.made("nodes", name="Mug")
+    summary = shelf.ask("/summary", scale="decade")
+    assert summary["periods"] == [
+        {"start": "1970", "count": 1},
+        {"start": "2010", "count": 1},
+        {"start": "2020", "count": 1},
+    ]
+    assert (summary["undated"], summary["undated_capped"]) == (1, False)
+    assert {f["key"] for f in summary["fields"]} == {"printed", "signed_on"}
+
+    signed = {"on": "connection", "key": "signed_on"}
+    assert len(shelf.ask(field=signed)["events"]) == 2
+    undated = shelf.ask("/undated")
+    assert [i["id"] for i in undated["items"]] == [plain]
+    page = shelf.ask("/undated", field={"on": "item", "key": "printed"}, limit=2)
+    assert len(page["items"]) == 2
+    rest = shelf.ask(
+        "/undated",
+        field={"on": "item", "key": "printed"},
+        limit=2,
+        cursor=page["next_cursor"],
+    )
+    assert [i["name"] for i in rest["items"]] == ["Mug"]
+
+
+def test_a_bad_request_says_what_is_wrong(shelf: Shelf) -> None:
+    """A bound that is not a date is a 400, an unknown item a 404."""
+    for body, status in (
+        ({"start": "soon"}, 400),
+        ({"about": str(uuid.uuid7())}, 404),
+        ({"limit": 101}, 422),
+        ({"field": {"on": "item", "key": "a", "extra": 1}}, 422),
+    ):
+        response = shelf.client.post("/api/v1/nodes/timeline", json=body)
+        assert response.status_code == status, response.text
+
+
+def test_what_was_deleted_meanwhile_is_left_out(
+    shelf: Shelf, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its date was read, but there is no longer an item to show for it."""
+
+    async def nothing(*_: object, **__: object) -> list[object]:
+        return []
+
+    monkeypatch.setattr(shelf.repos.nodes, "list", nothing)
+    assert shelf.ask()["events"] == []
+    assert shelf.ask("/undated")["items"] == []

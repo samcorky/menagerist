@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from app.modules.graph.ports.node_repository import NodeRepository
     from app.modules.graph.ports.node_type_repository import NodeTypeRepository
     from app.modules.graph.ports.stored_queries import StoredQueries
+    from app.modules.graph.ports.timeline_repository import TimelineRepository
 
 
 @dataclass(kw_only=True)
@@ -32,6 +33,9 @@ class GraphRepos:
     history: "HistoryRepository | None" = None
     # For a rename that stored searches must follow; only the command builder has it.
     stored_queries: "StoredQueries | None" = None
+
+    # Without it there is no timeline; both builders in the adapter supply one.
+    timeline: "TimelineRepository | None" = None
 
 
 GraphUnitOfWork = UnitOfWork[GraphRepos]

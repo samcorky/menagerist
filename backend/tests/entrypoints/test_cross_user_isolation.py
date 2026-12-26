@@ -814,6 +814,9 @@ BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
             "area": {"south": -90, "west": -180, "north": 90, "east": 180},
         }
     },
+    "TimelineRequest": lambda s: {"json": {"about": s.item}},
+    "TimelineSummaryRequest": lambda s: {"json": {"about": s.item}},
+    "UndatedRequest": lambda s: {"json": {"about": s.item}},
     "ConnectionsMapRequest": lambda s: {"json": {"start": s.item, "steps": 2}},
     "DeleteNodesRequest": lambda s: {"json": {"ids": [s.item2]}},
     "UpdateAreaRequest": lambda _: {"json": {"name": "Stolen"}},

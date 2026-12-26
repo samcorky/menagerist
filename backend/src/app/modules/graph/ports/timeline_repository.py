@@ -1,0 +1,82 @@
+import uuid
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Protocol
+
+from app.modules.graph.domain.query import ResolvedQuery
+from app.modules.graph.domain.timeline import DateField
+
+if TYPE_CHECKING:
+    import builtins
+
+    from app.modules.graph.domain.timeline import (
+        DatedValue,
+        PeriodCount,
+        Span,
+        TimelineScale,
+    )
+    from app.shared_kernel.content_filter import ContentFilter
+
+
+@dataclass(frozen=True, kw_only=True)
+class TimelineOf:
+    """Whose dates a timeline has.
+
+    Those in `fields`, on the items `resolved` matches and on the connections with such
+    an item at either end. With `about` it is one item's: its own and those of its
+    connections, where `resolved` says which connected items count. `connected` adds the
+    dates of those items themselves.
+
+    An item can have date fields of its own beyond its type's (`Node.extra_schema`).
+    `extra_keys` keeps to the ones called that; `None` counts them all.
+    """
+
+    fields: tuple[DateField, ...]
+    resolved: ResolvedQuery
+    about: uuid.UUID | None = None
+    connected: bool = False
+    extra_keys: frozenset[str] | None = None
+
+
+class TimelineRepository(Protocol):
+    """Reads the dates that live items and connections hold.
+
+    A connection counts only while the items at both its ends are live and in scope. A
+    value that is not a date, whatever its field says, is passed over.
+    """
+
+    async def events(
+        self,
+        of: TimelineOf,
+        *,
+        scope: ContentFilter,
+        span: Span,
+        limit: int,
+        newest_first: bool = False,
+        after: DatedValue | None = None,
+    ) -> builtins.list[DatedValue]:
+        """Return the dates inside `span` in order, up to `limit`, following `after`.
+
+        They are ordered by `DatedValue.sort_key`, the other way round with
+        `newest_first`.
+        """
+        ...
+
+    async def counts(
+        self, of: TimelineOf, *, scope: ContentFilter, scale: TimelineScale
+    ) -> builtins.list[PeriodCount]:
+        """Return how many dates each period with any has, the earliest first."""
+        ...
+
+    async def undated(
+        self,
+        of: TimelineOf,
+        *,
+        scope: ContentFilter,
+        limit: int,
+        after: uuid.UUID | None = None,
+    ) -> builtins.list[uuid.UUID]:
+        """Return matching items with no date, by id, up to `limit`, following `after`.
+
+        One whose connection has a date has one. With `about` there are none to tell.
+        """
+        ...

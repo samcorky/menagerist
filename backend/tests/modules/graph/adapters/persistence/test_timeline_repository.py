@@ -1,0 +1,365 @@
+"""Both adapters read the same dates, in the same order, from items and connections."""
+
+import uuid
+from datetime import date
+from typing import TYPE_CHECKING, Any
+
+import pytest
+
+from app.modules.graph.adapters.persistence.unit_of_work import (
+    build_graph_repos,
+    build_in_memory_graph_repos,
+)
+from app.modules.graph.domain.edge import Edge
+from app.modules.graph.domain.node import Node
+from app.modules.graph.domain.query import ResolvedQuery, parse_query
+from app.modules.graph.domain.timeline import (
+    DatedValue,
+    DateField,
+    DateOn,
+    Span,
+    TimelineScale,
+)
+from app.modules.graph.ports.timeline_repository import TimelineOf
+from app.shared_kernel.content_filter import ContentFilter
+
+if TYPE_CHECKING:
+    from app.modules.graph.ports.timeline_repository import TimelineRepository
+    from app.modules.graph.ports.unit_of_work import GraphRepos
+
+OWNER, OTHER = uuid.UUID(int=412), uuid.UUID(int=413)
+SCOPE = ContentFilter(user_id=OWNER)
+RELEASED = DateField(on=DateOn.ITEM, type="film", key="released")
+SHOWN = DateField(on=DateOn.ITEM, type="film", key="shown", sub_key="on")
+SIGNED = DateField(on=DateOn.CONNECTION, type="signed-by", key="signed_on")
+FIELDS = (RELEASED, SHOWN, SIGNED)
+
+
+@pytest.fixture(
+    params=["in_memory", pytest.param("postgres", marks=pytest.mark.integration)]
+)
+def repos(request: pytest.FixtureRequest) -> GraphRepos:
+    """The same scenarios run against both adapters."""
+    if request.param == "in_memory":
+        return build_in_memory_graph_repos()
+    return build_graph_repos(request.getfixturevalue("db_session"))
+
+
+def _timeline(repos: GraphRepos) -> TimelineRepository:
+    assert repos.timeline is not None
+    return repos.timeline
+
+
+def _of(text: str | None = None, **options: Any) -> TimelineOf:  # noqa: ANN401
+    raw: dict[str, Any] = {"v": 1}
+    if text:
+        raw["where"] = {"op": "and", "children": [{"kind": "text", "q": text}]}
+    resolved = ResolvedQuery(
+        query=parse_query(raw),
+        field_kinds={},
+        search_exclusions={},
+        today=date(2026, 12, 26),
+    )
+    return TimelineOf(**{"fields": FIELDS, "resolved": resolved, **options})
+
+
+async def _item(
+    repos: GraphRepos,
+    name: str,
+    kind: str = "film",
+    owner: uuid.UUID = OWNER,
+    **attributes: object,
+) -> Node:
+    node = Node.create(owner_id=owner, name=name, type=kind, attributes=attributes)
+    await repos.nodes.add(node)
+    return node
+
+
+async def _signed(
+    repos: GraphRepos,
+    item: Node,
+    person: Node,
+    when: object = None,
+    **more: Any,  # noqa: ANN401
+) -> Edge:
+    edge = Edge.create(
+        **{
+            "owner_id": OWNER,
+            "source_id": item.id,
+            "target_id": person.id,
+            "type": "signed-by",
+            "attributes": {} if when is None else {"signed_on": when},
+            **more,
+        }
+    )
+    await repos.edges.add(edge)
+    return edge
+
+
+async def _events(
+    repos: GraphRepos,
+    of: TimelineOf | None = None,
+    **options: Any,  # noqa: ANN401
+) -> list[DatedValue]:
+    settings = {"span": Span(), "limit": 50, **options}
+    return await _timeline(repos).events(of or _of(), scope=SCOPE, **settings)
+
+
+def _values(events: list[DatedValue]) -> list[str]:
+    return [event.value for event in events]
+
+
+async def test_a_poster_gains_its_signatures_over_time(repos: GraphRepos) -> None:
+    """Each signature is an event with both its ends, in the order they were made."""
+    poster = await _item(repos, "Alien poster", "poster")
+    ridley, sigourney = [
+        await _item(repos, name, "person") for name in ("Ridley", "Sigourney")
+    ]
+    later = await _signed(repos, poster, sigourney, "2023-05-01")
+    first = await _signed(repos, poster, ridley, "2019-10-12")
+    await _signed(repos, poster, await _item(repos, "Undated", "person"))
+    await _signed(repos, await _item(repos, "Another", "poster"), ridley, "2020")
+
+    about = _of(about=poster.id)
+    events = await _events(repos, about)
+
+    assert [(e.value, e.holder_id, e.source_id, e.target_id) for e in events] == [
+        ("2019-10-12", first.id, poster.id, ridley.id),
+        ("2023-05-01", later.id, poster.id, sigourney.id),
+    ]
+    assert {e.field for e in events} == {SIGNED}
+    # The same from the other end: what one person has signed.
+    signed = await _events(repos, _of(about=ridley.id))
+    assert _values(signed) == ["2019-10-12", "2020"]
+    assert await _timeline(repos).undated(about, scope=SCOPE, limit=5) == []
+
+
+async def test_one_items_timeline_can_have_the_dates_of_what_it_joins(
+    repos: GraphRepos,
+) -> None:
+    """Only when asked for, and only of the connected items the search keeps."""
+    poster = await _item(repos, "Poster", "poster")
+    alien = await _item(repos, "Alien", released="1979-05-25")
+    blade = await _item(repos, "Blade Runner", released="1982")
+    for film in (alien, blade):
+        await _signed(repos, poster, film)
+    own = await _item(repos, "Own", released="1999")
+    await _signed(repos, own, alien, "2001")
+
+    assert await _events(repos, _of(about=poster.id)) == []
+    joined = await _events(repos, _of(about=poster.id, connected=True))
+    assert _values(joined) == ["1979-05-25", "1982"]
+    some = await _events(repos, _of("blade", about=poster.id, connected=True))
+    assert _values(some) == ["1982"]
+    assert _values(await _events(repos, _of(about=own.id))) == ["1999", "2001"]
+
+
+async def test_dates_of_every_exactness_are_in_order(repos: GraphRepos) -> None:
+    """A year on its own comes before its months, and the other way round reversed."""
+    dates = ["1979-05-25", "1979", "1980", "1979-05", "1978-12-31"]
+    for value in dates:
+        await _item(repos, value, released=value)
+
+    assert _values(await _events(repos)) == sorted(dates)
+    newest = await _events(repos, newest_first=True)
+    assert _values(newest) == sorted(dates, reverse=True)
+
+
+async def test_a_page_follows_the_last_one(repos: GraphRepos) -> None:
+    """In both directions, with several dates alike and several in one item."""
+    for name in ("a", "b"):
+        await _item(
+            repos,
+            name,
+            released="1979",
+            shown=[{"on": "1979"}, {"on": "1985-02"}, {"on": "1979"}],
+        )
+    for newest_first in (False, True):
+        whole = await _events(repos, newest_first=newest_first)
+        assert len(whole) == 8
+        assert len({(e.holder_id, e.place) for e in whole}) == 8
+        paged: list[DatedValue] = []
+        while page := await _events(
+            repos,
+            newest_first=newest_first,
+            limit=3,
+            after=paged[-1] if paged else None,
+        ):
+            paged += page
+        assert paged == whole
+
+
+async def test_only_what_is_a_date_counts(repos: GraphRepos) -> None:
+    """Whatever a field holds since its type was changed, it does not fail the read."""
+    await _item(
+        repos,
+        "odd",
+        released="soon",
+        shown=[{"on": "1985-13"}, {"on": 1985}, "1985", {}, {"on": "1986"}],
+    )
+    await _item(repos, "wrong shape", released=["1979"], shown="1979")
+    await _item(repos, "another type", "book", released="1950")
+
+    assert [(e.value, e.position) for e in await _events(repos)] == [("1986", 5)]
+
+
+async def test_a_span_takes_in_both_its_ends(repos: GraphRepos) -> None:
+    """To the end of a year or month that is given as one."""
+    for value in ("1978-12-31", "1979", "1979-06", "1980-12-31", "1981"):
+        await _item(repos, value, released=value)
+
+    async def within(start: str | None, end: str | None) -> list[str]:
+        return _values(await _events(repos, span=Span(start=start, end=end)))
+
+    assert await within("1979", "1980") == ["1979", "1979-06", "1980-12-31"]
+    assert await within(None, "1979-06") == ["1978-12-31", "1979", "1979-06"]
+    assert await within("1980-12-31", None) == ["1980-12-31", "1981"]
+    # Between days, a year or a month counts as its first one.
+    assert await within("1979-01-01", "1979-12-31") == ["1979", "1979-06"]
+    assert await within("1979-01-02", "1979-12-31") == ["1979-06"]
+
+
+async def test_a_search_keeps_its_items_and_their_connections(
+    repos: GraphRepos,
+) -> None:
+    """A connection with a matching item at either end is one of them, once."""
+    alien = await _item(repos, "Alien", released="1979")
+    aliens = await _item(repos, "Aliens", released="1986")
+    brazil = await _item(repos, "Brazil", released="1985")
+    await _signed(repos, alien, aliens, "2001")
+    await _signed(repos, brazil, alien, "2002")
+    await _signed(repos, brazil, await _item(repos, "Other"), "2003")
+
+    assert _values(await _events(repos, _of("alien"))) == [
+        "1979",
+        "1986",
+        "2001",
+        "2002",
+    ]
+    only = _of("alien", fields=(SIGNED,))
+    assert _values(await _events(repos, only)) == ["2001", "2002"]
+    assert await _events(repos, _of(fields=())) == []
+
+
+async def test_a_search_with_a_typo_finds_as_much_as_elsewhere(
+    repos: GraphRepos,
+) -> None:
+    """How close a name has to be is a setting, which each search has to make."""
+    await _item(repos, "Sigourney Weaver", released="1979")
+    assert _values(await _events(repos, _of("sigorney"))) == ["1979"]
+
+
+async def test_an_items_own_date_fields_count(repos: GraphRepos) -> None:
+    """Those it has beyond its type's, whatever its type, unless another is chosen."""
+
+    def fields(**kinds: Any) -> dict[str, Any]:  # noqa: ANN401
+        return {
+            "type": "object",
+            "properties": {
+                key: {"type": "string", "x-menagerist": meta}
+                for key, meta in kinds.items()
+            },
+        }
+
+    restored = {"kind": "partialdate"}
+    for name, kind, extra, attributes in (
+        ("typed", "film", fields(restored=restored), {"restored": "2020-05"}),
+        ("untyped", None, fields(restored={"kind": "date"}), {"restored": "2021"}),
+        ("both", "film", fields(released=restored), {"released": "1979"}),
+        ("text", "film", fields(note={"kind": "text"}), {"note": "1950"}),
+        (
+            "removed",
+            "film",
+            fields(gone={"kind": "date", "archived": True}),
+            {"gone": "1951"},
+        ),
+        ("odd", "film", {"properties": []}, {"restored": "1952"}),
+    ):
+        node = Node.create(
+            owner_id=OWNER,
+            name=name,
+            type=kind,
+            attributes=attributes,
+            extra_schema=extra,
+        )
+        await repos.nodes.add(node)
+
+    events = await _events(repos)
+    assert [(e.value, e.field.type, e.field.key) for e in events] == [
+        ("1979", "film", "released"),
+        ("2020-05", "film", "restored"),
+        ("2021", "", "restored"),
+    ]
+    only = _of(fields=(), extra_keys=frozenset({"restored"}))
+    assert _values(await _events(repos, only)) == ["2020-05", "2021"]
+    assert await _events(repos, _of(fields=(), extra_keys=frozenset())) == []
+    assert (
+        await _timeline(repos).counts(
+            _of(fields=(), extra_keys=frozenset()),
+            scope=SCOPE,
+            scale=TimelineScale.YEAR,
+        )
+        == []
+    )
+    none = _of(fields=(), extra_keys=frozenset())
+    assert len(await _timeline(repos).undated(none, scope=SCOPE, limit=9)) == 6
+
+
+async def test_deleted_and_foreign_things_have_no_dates(repos: GraphRepos) -> None:
+    """Nor has a connection whose other end has gone."""
+    kept = await _item(repos, "kept")
+    gone = await _item(repos, "gone", released="1979")
+    theirs = await _item(repos, "theirs", owner=OTHER, released="1980")
+    await _signed(repos, kept, gone, "2001")
+    await _signed(repos, kept, theirs, "2002")
+    also = await _item(repos, "also kept")
+    await _signed(repos, kept, also, "2003", owner_id=OTHER)
+    cut = await _signed(repos, kept, also, "2004")
+    cut.soft_delete()
+    await repos.edges.save(cut)
+    gone.soft_delete()
+    await repos.nodes.save(gone)
+
+    assert await _events(repos) == []
+    assert await _events(repos, _of(about=kept.id, connected=True)) == []
+
+
+async def test_dates_are_counted_by_period(repos: GraphRepos) -> None:
+    """By month, a year on its own is counted as itself."""
+    person, poster = await _item(repos, "a", "person"), await _item(repos, "b")
+    for value in ("1979", "1979-05-25", "1979-05", "1986-07-18"):
+        await _item(repos, value, released=value)
+    await _signed(repos, poster, person, "1981")
+
+    async def counted(scale: TimelineScale) -> dict[str, int]:
+        found = await _timeline(repos).counts(_of(), scope=SCOPE, scale=scale)
+        assert [p.start for p in found] == sorted(p.start for p in found)
+        return {p.start: p.count for p in found}
+
+    assert await counted(TimelineScale.DECADE) == {"1970": 3, "1980": 2}
+    assert await counted(TimelineScale.YEAR) == {"1979": 3, "1981": 1, "1986": 1}
+    assert await counted(TimelineScale.MONTH) == {
+        "1979": 1,
+        "1979-05": 2,
+        "1981": 1,
+        "1986-07": 1,
+    }
+
+
+async def test_what_has_no_date_is_listed_apart(repos: GraphRepos) -> None:
+    """An item has one if any of its connections does."""
+    plain = [await _item(repos, f"plain {n}") for n in range(3)]
+    await _item(repos, "dated", released="1979")
+    poster, person = await _item(repos, "poster"), await _item(repos, "person")
+    await _signed(repos, poster, person, "2001")
+
+    async def undated(of: TimelineOf, **options: Any) -> list[uuid.UUID]:  # noqa: ANN401
+        settings = {"limit": 10, **options}
+        return await _timeline(repos).undated(of, scope=SCOPE, **settings)
+
+    assert await undated(_of()) == [n.id for n in plain]
+    assert await undated(_of(), limit=2) == [n.id for n in plain[:2]]
+    assert await undated(_of(), after=plain[0].id) == [n.id for n in plain[1:]]
+    assert await undated(_of("plain")) == [n.id for n in plain]
+    without = await undated(_of(fields=(RELEASED,)))
+    assert set(without) == {n.id for n in (*plain, poster, person)}

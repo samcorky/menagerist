@@ -1,0 +1,422 @@
+from typing import TYPE_CHECKING, Any
+
+import structlog
+from sqlalchemy import (
+    ARRAY,
+    Integer,
+    Text,
+    and_,
+    case,
+    cast,
+    column,
+    func,
+    literal,
+    null,
+    or_,
+    select,
+    text as text_clause,
+    true,
+    tuple_,
+    union_all,
+)
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import aliased
+
+from app.modules.graph.adapters.persistence.models import EdgeModel, NodeModel
+from app.modules.graph.adapters.persistence.query_env import QueryEnv
+from app.modules.graph.adapters.persistence.query_sql import compile_where
+from app.modules.graph.adapters.persistence.reach_sql import execute_walk
+from app.modules.graph.adapters.persistence.search_sql import prepare_for_text
+from app.modules.graph.application.schema_meta import NAMESPACE
+from app.modules.graph.domain.query import ConnectionCondition, walk_conditions
+from app.modules.graph.domain.timeline import (
+    DATE_KINDS,
+    DatedValue,
+    DateField,
+    DateOn,
+    PeriodCount,
+    Span,
+    TimelineScale,
+)
+from app.platform.orm_mixins import owned_by
+from app.shared_kernel.field_shapes import PARTIAL_DATE_PATTERN
+
+if TYPE_CHECKING:
+    import builtins
+    import uuid
+    from collections.abc import Iterator, Sequence
+
+    from sqlalchemy import (
+        CTE,
+        ColumnElement,
+        Executable,
+        Result,
+        Select,
+        SQLColumnExpression,
+        TableValuedAlias,
+    )
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.modules.graph.ports.external_conditions import ExternalConditions
+    from app.modules.graph.ports.timeline_repository import TimelineOf
+    from app.shared_kernel.content_filter import ContentFilter
+
+logger = structlog.get_logger()
+
+_C = "C"  # byte-wise collation: Python's string order
+_PERIOD_LENGTH = {TimelineScale.YEAR: 4, TimelineScale.MONTH: 7}
+
+
+def _live(
+    model: type[NodeModel | EdgeModel], scope: ContentFilter
+) -> ColumnElement[bool]:
+    return and_(model.deleted_at.is_(None), owned_by(model, scope.user_id))
+
+
+def _field_rows(fields: Sequence[DateField], name: str) -> TableValuedAlias:
+    """The date fields as rows, to join what holds them to."""
+
+    def listed(values: list[str]) -> ColumnElement[Any]:
+        return cast(values, ARRAY(Text))
+
+    return (
+        func.unnest(
+            listed([f.type for f in fields]),
+            listed([f.key for f in fields]),
+            listed([f.sub_key for f in fields]),
+        )
+        .table_valued("type", "key", "sub_key", name=name)
+        .render_derived()
+    )
+
+
+def _dated(
+    holders: Select[Any],
+    model: type[NodeModel | EdgeModel],
+    fields: Sequence[DateField],
+    on: DateOn,
+    ends: tuple[SQLColumnExpression[Any], SQLColumnExpression[Any]],
+) -> list[Select[*tuple[Any, ...]]]:
+    """Read each date in `fields` from the rows of `holders`.
+
+    A field of its own and a column of a table are read apart: most fields are the
+    first, and unpacking an array for each would take several times as long.
+    """
+
+    def read(
+        wanted: Sequence[DateField], kind: str
+    ) -> Iterator[Select[*tuple[Any, ...]]]:
+        if not wanted:
+            return
+        field = _field_rows(wanted, f"{on.value}_{kind}")
+        found = holders.join(field, field.c.type == model.type)
+        value: ColumnElement[Any] = model.attributes[field.c.key]
+        position: ColumnElement[int] = literal(0, Integer)
+        if kind == "column":
+            # Anything but a table is an empty one, so that a value from before a field
+            # was changed cannot fail the read.
+            rows = (
+                func.jsonb_array_elements(
+                    case(
+                        (func.jsonb_typeof(value) == "array", value),
+                        else_=cast(literal("[]", Text), JSONB),
+                    ),
+                    type_=JSONB,
+                )
+                .table_valued(
+                    column("held", JSONB), with_ordinality="n", name=f"{on.value}_rows"
+                )
+                .render_derived()
+            )
+            found = found.join(rows, literal(True))
+            value, position = (
+                rows.c.held[field.c.sub_key],
+                cast(rows.c.n, Integer),
+            )
+        text = value.astext.collate(_C)
+        yield found.where(
+            func.jsonb_typeof(value) == "string",
+            text.regexp_match(PARTIAL_DATE_PATTERN),
+        ).with_only_columns(
+            literal(on.value, Text).label("on"),
+            model.id.label("holder"),
+            model.type.label("type"),
+            field.c.key.label("key"),
+            field.c.sub_key.label("sub_key"),
+            position.label("position"),
+            text.label("value"),
+            ends[0].label("source"),
+            ends[1].label("target"),
+            maintain_column_froms=True,
+        )
+
+    mine = [f for f in fields if f.on is on]
+    return [
+        *read([f for f in mine if not f.sub_key], "own"),
+        *read([f for f in mine if f.sub_key], "column"),
+    ]
+
+
+def _beyond_type(
+    holders: Select[Any], of: TimelineOf, nothing: ColumnElement[Any]
+) -> Select[*tuple[Any, ...]]:
+    """Read each date in the fields that one item has beyond its type's."""
+    properties = NodeModel.extra_schema["properties"]
+    extra = (
+        func.jsonb_each(
+            case(
+                (func.jsonb_typeof(properties) == "object", properties),
+                else_=cast(literal("{}", Text), JSONB),
+            )
+        )
+        .table_valued(column("key", Text), column("value", JSONB), name="extra")
+        .render_derived()
+    )
+    meta = extra.c.value[NAMESPACE]
+    value = NodeModel.attributes[extra.c.key]
+    text = value.astext.collate(_C)
+    item_type = func.coalesce(NodeModel.type, "")
+    # One the type has as well is read with the type's.
+    typed = [
+        (f.type, f.key) for f in of.fields if f.on is DateOn.ITEM and not f.sub_key
+    ]
+    wanted = [
+        NodeModel.extra_schema.is_not(None),
+        meta["kind"].astext.in_(sorted(DATE_KINDS)),
+        func.coalesce(meta["archived"].astext, "false") != "true",
+        func.jsonb_typeof(value) == "string",
+        text.regexp_match(PARTIAL_DATE_PATTERN),
+    ]
+    if typed:
+        wanted.append(tuple_(item_type, extra.c.key).not_in(typed))
+    if of.extra_keys is not None:
+        wanted.append(extra.c.key.in_(sorted(of.extra_keys)))
+    return (
+        holders.join(extra, literal(True))
+        .where(*wanted)
+        .with_only_columns(
+            literal(DateOn.ITEM.value, Text).label("on"),
+            NodeModel.id.label("holder"),
+            item_type.label("type"),
+            extra.c.key.label("key"),
+            literal("", Text).label("sub_key"),
+            literal(0, Integer).label("position"),
+            text.label("value"),
+            nothing.label("source"),
+            nothing.label("target"),
+            maintain_column_froms=True,
+        )
+    )
+
+
+class SqlAlchemyTimelineRepository:
+    """Postgres-backed `TimelineRepository`, reading dates from the rows that hold them.
+
+    Which strings are dates is for each type to say, so they are not kept in a table of
+    their own, as places are: it would have to be made again whenever a type changed.
+    """
+
+    def __init__(
+        self, session: AsyncSession, external: ExternalConditions | None = None
+    ) -> None:
+        self._session = session
+        self._external = external
+
+    def _filter(
+        self, of: TimelineOf, scope: ContentFilter
+    ) -> ColumnElement[bool] | None:
+        """What the query asks of an item, or `None` for nothing."""
+        return compile_where(
+            of.resolved, QueryEnv(scope=scope, external=self._external)
+        )
+
+    def _matching(self, of: TimelineOf, scope: ContentFilter) -> Select[Any]:
+        """The ids of the live items the query matches."""
+        stmt = select(NodeModel.id).where(_live(NodeModel, scope))
+        where = self._filter(of, scope)
+        return stmt if where is None else stmt.where(where)
+
+    def _connections(
+        self, of: TimelineOf, scope: ContentFilter, matching: CTE | None
+    ) -> Select[Any]:
+        """The connections whose dates count.
+
+        The items at both ends are joined by their ids, not looked for in a list of
+        them. For a statement run often Postgres settles on a plan that knows nothing
+        of its values, and with the list that took most of a minute.
+        """
+        source, target = EdgeModel.source_id, EdgeModel.target_id
+        near, far = aliased(NodeModel), aliased(NodeModel)
+        stmt = (
+            select(EdgeModel.id)
+            .join(near, near.id == source)
+            .join(far, far.id == target)
+            .where(
+                _live(EdgeModel, scope),
+                *(
+                    and_(end.deleted_at.is_(None), owned_by(end, scope.user_id))
+                    for end in (near, far)
+                ),
+            )
+        )
+
+        def among(end: SQLColumnExpression[Any]) -> ColumnElement[bool]:
+            return true() if matching is None else end.in_(select(matching.c.id))
+
+        if of.about is None:
+            return stmt.where(or_(among(source), among(target)))
+        return stmt.where(
+            or_(
+                and_(source == of.about, among(target)),
+                and_(target == of.about, among(source)),
+            )
+        )
+
+    def _dates(self, of: TimelineOf, scope: ContentFilter) -> CTE | None:
+        """Every date the timeline has, or `None` when no field can hold one."""
+        items = self._matching(of, scope)
+        matching: CTE | None = None
+        if self._filter(of, scope) is not None:
+            # Worked out once, as a search by text is the slowest part by far.
+            matching = items.cte("matching").prefix_with("MATERIALIZED")
+            items = select(NodeModel.id).join(matching, matching.c.id == NodeModel.id)
+        connections = self._connections(of, scope, matching)
+        if of.about is not None:
+            source, target = EdgeModel.source_id, EdgeModel.target_id
+            wanted = NodeModel.id == of.about
+            if of.connected:
+                joined = connections.with_only_columns(
+                    case((source == of.about, target), else_=source),
+                    maintain_column_froms=True,
+                )
+                wanted = or_(wanted, NodeModel.id.in_(joined))
+            items = select(NodeModel.id).where(_live(NodeModel, scope), wanted)
+        nothing = cast(null(), UUID(as_uuid=True))
+        reads = [
+            *_dated(items, NodeModel, of.fields, DateOn.ITEM, (nothing, nothing)),
+            *_dated(
+                connections,
+                EdgeModel,
+                of.fields,
+                DateOn.CONNECTION,
+                (EdgeModel.source_id, EdgeModel.target_id),
+            ),
+        ]
+        if of.extra_keys is None or of.extra_keys:
+            reads.append(_beyond_type(items, of, nothing))
+        return union_all(*reads).cte("dates") if reads else None
+
+    async def _run(self, stmt: Executable, of: TimelineOf) -> Result[Any]:
+        """Execute, planned for its values each time, as they are far from alike.
+
+        A query that follows several hops runs under the walk time limit.
+        """
+        await prepare_for_text(self._session)
+        await self._session.execute(
+            text_clause("SET LOCAL plan_cache_mode = force_custom_plan")
+        )
+        if any(
+            isinstance(condition, ConnectionCondition) and condition.depth > 1
+            for _, condition in walk_conditions(of.resolved.query.where)
+        ):
+            return await execute_walk(self._session, stmt)
+        return await self._session.execute(stmt)
+
+    async def events(
+        self,
+        of: TimelineOf,
+        *,
+        scope: ContentFilter,
+        span: Span,
+        limit: int,
+        newest_first: bool = False,
+        after: DatedValue | None = None,
+    ) -> builtins.list[DatedValue]:
+        """Return the dates inside `span` in order, up to `limit`, following `after`."""
+        logger.debug("reading a timeline", fields=len(of.fields), limit=limit)
+        dates = self._dates(of, scope)
+        if dates is None:
+            return []
+        value = dates.c.value
+        place = (
+            dates.c.key
+            + "/"
+            + dates.c.sub_key
+            + ":"
+            + func.lpad(cast(dates.c.position, Text), 6, "0")
+        ).collate(_C)
+        keys = (value, dates.c.holder, place)
+        stmt = select(dates)
+        if span.start is not None:
+            # A year or a month counts as its first day.
+            first_day = value + func.substr("-01-01", func.length(value) - 3)
+            stmt = stmt.where(first_day.collate(_C) >= span.start)
+        if span.end is not None:
+            stmt = stmt.where(func.left(value, len(span.end)).collate(_C) <= span.end)
+        if after is not None:
+            row, last = tuple_(*keys), tuple_(*after.sort_key)
+            stmt = stmt.where(row < last if newest_first else row > last)
+        stmt = stmt.order_by(
+            *(key.desc() if newest_first else key.asc() for key in keys)
+        ).limit(limit)
+        return [
+            DatedValue(
+                value=r.value,
+                holder_id=r.holder,
+                field=DateField(
+                    on=DateOn(r.on), type=r.type, key=r.key, sub_key=r.sub_key
+                ),
+                position=r.position,
+                source_id=r.source,
+                target_id=r.target,
+            )
+            for r in await self._run(stmt, of)
+        ]
+
+    async def counts(
+        self, of: TimelineOf, *, scope: ContentFilter, scale: TimelineScale
+    ) -> builtins.list[PeriodCount]:
+        """Return how many dates each period with any has, the earliest first."""
+        dates = self._dates(of, scope)
+        if dates is None:
+            return []
+        start = (
+            func.left(dates.c.value, 3) + "0"
+            if scale is TimelineScale.DECADE
+            else func.left(dates.c.value, _PERIOD_LENGTH[scale])
+        )
+        periods = select(start.collate(_C).label("start")).subquery()
+        stmt = (
+            select(periods.c.start, func.count().label("found"))
+            .group_by(periods.c.start)
+            .order_by(periods.c.start)
+        )
+        return [
+            PeriodCount(start=r.start, count=r.found) for r in await self._run(stmt, of)
+        ]
+
+    async def undated(
+        self,
+        of: TimelineOf,
+        *,
+        scope: ContentFilter,
+        limit: int,
+        after: uuid.UUID | None = None,
+    ) -> builtins.list[uuid.UUID]:
+        """Return matching items with no date, by id, up to `limit`, after `after`."""
+        if of.about is not None:
+            return []
+        dates, stmt = self._dates(of, scope), self._matching(of, scope)
+        if dates is not None:
+            dated = union_all(
+                select(dates.c.holder).where(dates.c.on == DateOn.ITEM.value),
+                select(dates.c.source).where(dates.c.source.is_not(None)),
+                select(dates.c.target).where(dates.c.target.is_not(None)),
+            ).cte("dated")
+            stmt = stmt.outerjoin(dated, dated.c.holder == NodeModel.id).where(
+                dated.c.holder.is_(None)
+            )
+        if after is not None:
+            stmt = stmt.where(NodeModel.id > after)
+        stmt = stmt.order_by(NodeModel.id).limit(limit)
+        return list((await self._run(stmt, of)).scalars())
