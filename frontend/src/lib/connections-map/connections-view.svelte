@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
+	import { List, Waypoints } from '@lucide/svelte';
 	import {
 		mapConnections,
 		type ConnectionsMapRequest,
@@ -10,12 +11,16 @@
 	import TypeIcon from '$lib/components/type-icon.svelte';
 	import * as Alert from '$lib/components/ui/alert/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import * as Combobox from '$lib/components/ui/combobox/index.js';
+	import type { ComboboxItem } from '$lib/components/ui/combobox/index.js';
 	import { Spinner } from '$lib/components/ui/spinner/index.js';
 	import type { ExploreShown } from '$lib/explore';
 	import { appearanceOf } from '$lib/type-inheritance';
 	import ConnectionsCanvas from './connections-canvas.svelte';
-	import { buildGraph, type Dot, type Graph } from './graph';
-	import { leftOutLine, readSteps, shownLine, typeCounts } from './words';
+	import ConnectionsList from './connections-list.svelte';
+	import { buildGraph, type Dot, type Graph, type Line } from './graph';
+	import ItemCard from './item-card.svelte';
+	import { leftOutLine, lineName, readingsOf, readSteps, shownLine, typeCounts } from './words';
 
 	// Reads the items and connections the address asks for, and shows them: around one item, or
 	// those a filter finds. With neither there is nothing to draw, as a whole library is a tangle.
@@ -92,6 +97,34 @@
 		(dot: Dot) => appearanceOf(dot.item.type, shown.types).colour ?? 'gray'
 	);
 
+	const relationships = $derived(shown.connections.relationships ?? []);
+	const nameOf = $derived((line: Line, from: string) => lineName(line, from, relationships));
+
+	// The item picked on the map. It goes when what is shown no longer has it.
+	let picked = $state<string | null>(null);
+	const pickedItem = $derived(result?.items.find((item) => item.id === picked) ?? null);
+	let canvas = $state<ConnectionsCanvas>();
+
+	const asList = $derived(params.get('view') === 'list');
+	const findable = $derived<ComboboxItem[]>(
+		(result?.items ?? []).map((item) => ({
+			value: item.id,
+			label: item.type ? `${item.name} (${shown.names.short(item.type)})` : item.name
+		}))
+	);
+
+	function find(id: string) {
+		picked = id;
+		canvas?.centreOn(id);
+	}
+
+	function startFrom(id: string) {
+		const item = result?.items.find((i) => i.id === id);
+		if (item) shown.connections.rememberItem({ id, name: item.name, type: item.type });
+		picked = null;
+		shown.setParams({ start: id }, false);
+	}
+
 	// Built on the last one, so that dots stay where they are when more is shown.
 	let graph = $state.raw<Graph | null>(null);
 	$effect(() => {
@@ -101,6 +134,12 @@
 		});
 	});
 </script>
+
+<svelte:window
+	onkeydown={(event) => {
+		if (event.key === 'Escape' && !event.defaultPrevented) picked = null;
+	}}
+/>
 
 {#if problem}
 	<Alert.Root variant="destructive">
@@ -131,13 +170,66 @@
 {/if}
 
 {#if graph && result}
-	<ConnectionsCanvas
-		{graph}
-		{colourOf}
-		{directional}
-		label={`Connections map. ${shownLine(result)}.`}
-		class="h-[calc(100dvh-31rem)] min-h-80 sm:h-[calc(100dvh-20rem)]"
-	/>
+	<div class="flex items-center gap-2">
+		{#if !asList}
+			<Combobox.Root
+				class="h-9 max-w-80 min-w-0 flex-1"
+				aria-label="Find on the map"
+				items={findable}
+				value={pickedItem?.id ?? ''}
+				placeholder="Find on the map"
+				searchPlaceholder="Search what is shown…"
+				emptyText="Not on the map"
+				onValueChange={find}
+			/>
+		{/if}
+		<div class="ml-auto flex shrink-0 gap-1.5" role="group" aria-label="Show as">
+			<Button
+				variant={asList ? 'ghost' : 'secondary'}
+				class="pointer-coarse:h-11"
+				aria-pressed={!asList}
+				onclick={() => shown.setParams({ view: '' })}
+			>
+				<Waypoints aria-hidden="true" />
+				Picture
+			</Button>
+			<Button
+				variant={asList ? 'secondary' : 'ghost'}
+				class="pointer-coarse:h-11"
+				aria-pressed={asList}
+				onclick={() => shown.setParams({ view: 'list' })}
+			>
+				<List aria-hidden="true" />
+				List
+			</Button>
+		</div>
+	</div>
+	{#if asList}
+		<ConnectionsList map={result} {shown} {start} onstart={startFrom} />
+	{:else}
+		<ConnectionsCanvas
+			bind:this={canvas}
+			{graph}
+			{colourOf}
+			{directional}
+			{nameOf}
+			selected={pickedItem?.id ?? null}
+			onselect={(id) => (picked = id)}
+			label={`A picture of ${shownLine(result)}. The list has the same in words.`}
+			class="h-[calc(100dvh-34rem)] min-h-96 sm:h-[calc(100dvh-23rem)]"
+		>
+			{#if pickedItem}
+				<ItemCard
+					item={pickedItem}
+					typeName={pickedItem.type ? shown.names.short(pickedItem.type) : 'No item type'}
+					look={appearanceOf(pickedItem.type, shown.types)}
+					readings={readingsOf(pickedItem.id, result, relationships)}
+					onstart={pickedItem.id === start ? undefined : () => startFrom(pickedItem.id)}
+					onclose={() => (picked = null)}
+				/>
+			{/if}
+		</ConnectionsCanvas>
+	{/if}
 	<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-sm">
 		<p class="flex items-center gap-2 text-muted-foreground" role="status">
 			{shownLine(result)}

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount, untrack, type Snippet } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { Maximize, Minus, Plus } from '@lucide/svelte';
 	import { select, type Selection } from 'd3-selection';
@@ -18,6 +18,7 @@
 		MIN_ZOOM,
 		startingHeat,
 		stepFor,
+		viewOf,
 		type Dot,
 		type Graph,
 		type Line,
@@ -31,7 +32,11 @@
 		colourOf,
 		directional,
 		label,
-		class: className = ''
+		selected = null,
+		nameOf,
+		onselect,
+		class: className = '',
+		children
 	}: {
 		graph: Graph;
 		/** The type colour (a key of the palette) an item is drawn in. */
@@ -40,7 +45,14 @@
 		directional: (type: string) => boolean;
 		/** What the picture shows, for someone who cannot see it. */
 		label: string;
+		/** The item picked out, with its neighbours. */
+		selected?: string | null;
+		/** What to call a line, read from the item with this id. */
+		nameOf: (line: Line, from: string) => string;
+		onselect: (id: string | null) => void;
 		class?: string;
+		/** Laid over the picture, such as a card for the item picked. */
+		children?: Snippet;
 	} = $props();
 
 	// The layout may take this much of each frame, which leaves the page time to answer.
@@ -60,7 +72,12 @@
 	let following = true;
 	let dragged: { dot: Dot; pointer: number } | null = null;
 	let grabbing = $state(false);
-	let over = $state(false);
+	// The dot a mouse is over, which is picked out while nothing is selected.
+	let hovered = $state<string | null>(null);
+	const focused = $derived(selected ?? hovered);
+	// Where a press began, to tell a tap from a pull.
+	let pressed: { x: number; y: number } | null = null;
+	let pulled = false;
 	let zooming: ZoomBehavior<HTMLCanvasElement, unknown> | null = null;
 	let surface: Selection<HTMLCanvasElement, unknown, null, undefined> | null = null;
 	const reduced = new MediaQuery('(prefers-reduced-motion: reduce)');
@@ -93,6 +110,7 @@
 		const context = canvas?.getContext('2d');
 		if (context && paint) {
 			const fills = paint.dots;
+			const id = focused;
 			drawMap(
 				context,
 				size,
@@ -100,7 +118,8 @@
 				view,
 				paint,
 				(dot) => fills[colourOf(dot)] ?? fills.gray,
-				directional
+				directional,
+				id === null ? null : { id, nameOf: (line) => nameOf(line, id) }
 			);
 		}
 		if (moving) redraw();
@@ -128,6 +147,17 @@
 		surface.call(zooming.scaleBy, factor);
 	}
 
+	/** Bring an item to the middle, such as one just found by name. */
+	export function centreOn(id: string) {
+		const dot = graph.dots.find((d) => d.id === id);
+		if (!dot) return;
+		following = false;
+		// On a phone its card takes the lower half, so the middle is that of what is left.
+		const clear = size.width < 640 ? size.height / 2 : size.height;
+		show(viewOf(dot, view, size.width, clear));
+		redraw();
+	}
+
 	function pointAt(event: PointerEvent | MouseEvent | Touch) {
 		const box = canvas!.getBoundingClientRect();
 		return { x: event.clientX - box.left, y: event.clientY - box.top };
@@ -139,9 +169,14 @@
 	}
 
 	function pointerdown(event: PointerEvent) {
-		// A second finger means a pinch, not a pull.
-		if (!event.isPrimary) return letGo();
+		// A second finger means a pinch, not a pull or a tap.
+		if (!event.isPrimary) {
+			pulled = true;
+			return letGo();
+		}
 		if (event.button !== 0) return;
+		pressed = pointAt(event);
+		pulled = false;
 		const dot = dotUnder(event, event.pointerType !== 'mouse');
 		if (!dot) return;
 		canvas!.setPointerCapture(event.pointerId);
@@ -151,10 +186,13 @@
 
 	function pointermove(event: PointerEvent) {
 		if (dragged?.pointer !== event.pointerId) {
-			if (event.pointerType === 'mouse') over = dotUnder(event, false) !== null;
+			if (event.pointerType === 'mouse') hovered = dotUnder(event, false)?.id ?? null;
 			return;
 		}
 		const { x, y } = pointAt(event);
+		// A finger is never quite still, so a small movement is still a tap.
+		if (!pulled && pressed && Math.hypot(x - pressed.x, y - pressed.y) < 5) return;
+		pulled = true;
 		dragged.dot.fx = (x - view.x) / view.k;
 		dragged.dot.fy = (y - view.y) / view.k;
 		following = false;
@@ -174,6 +212,11 @@
 		dragged = null;
 		grabbing = false;
 		redraw();
+	}
+
+	function click(event: MouseEvent) {
+		if (pulled) return;
+		onselect(dotUnder(event, !matchMedia('(any-hover: hover)').matches)?.id ?? null);
 	}
 
 	onMount(() => {
@@ -198,10 +241,16 @@
 		const resized = new ResizeObserver(() => {
 			const { width, height } = host!.getBoundingClientRect();
 			const ratio = window.devicePixelRatio || 1;
+			const was = size;
 			size = { width, height, ratio };
 			element.width = Math.round(width * ratio);
 			element.height = Math.round(height * ratio);
 			if (following) fit();
+			// What was in the middle stays there, such as when a phone is turned.
+			else {
+				const { k, x, y } = view;
+				show({ k, x: x + (width - was.width) / 2, y: y + (height - was.height) / 2 });
+			}
 			redraw();
 		});
 		resized.observe(host!);
@@ -239,6 +288,8 @@
 	$effect(() => {
 		void colourOf;
 		void directional;
+		void focused;
+		void nameOf;
 		redraw();
 	});
 </script>
@@ -251,12 +302,14 @@
 		aria-hidden="true"
 		class={[
 			'absolute inset-0 size-full touch-none',
-			grabbing ? 'cursor-grabbing' : over ? 'cursor-pointer' : 'cursor-grab'
+			grabbing ? 'cursor-grabbing' : hovered ? 'cursor-pointer' : 'cursor-grab'
 		]}
 		onpointerdown={pointerdown}
 		onpointermove={pointermove}
 		onpointerup={pointerup}
 		onpointercancel={pointerup}
+		onpointerleave={() => (hovered = null)}
+		onclick={click}
 	></canvas>
 	<div class="absolute right-3 bottom-3 flex flex-col gap-1.5">
 		<IconButton label="Zoom in" variant="outline" onclick={() => zoomBy(1.4)}>
@@ -269,6 +322,7 @@
 			<Maximize aria-hidden="true" />
 		</IconButton>
 	</div>
+	{@render children?.()}
 	<!-- Read for their colours, so the picture uses the page's own and follows its theme. -->
 	<div bind:this={swatches} class="hidden" aria-hidden="true">
 		<span data-paint="line" class="text-muted-foreground/50"></span>
