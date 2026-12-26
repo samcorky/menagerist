@@ -74,6 +74,16 @@ test('saved views: a connections map is kept by name, changed and put back', asy
 	await arrows.click();
 	await page.keyboard.press('Escape');
 	await expect(bar).toBeVisible();
+	// Left for an item and come back to, it is as it was left.
+	await page.getByRole('button', { name: 'List', exact: true }).click();
+	await page
+		.getByRole('link', { name: `Ridley ${word}` })
+		.first()
+		.click();
+	await expect(page).toHaveURL(/\/items\//);
+	await page.goBack();
+	await page.getByRole('button', { name: 'Picture' }).click();
+	await expect(bar).toBeVisible();
 	await bar.getByRole('button', { name: 'Back to saved' }).click();
 	await expect(bar).toHaveCount(0);
 	await page.getByRole('button', { name: 'Display' }).click();
@@ -137,6 +147,16 @@ test('saved views: a map opens where it was saved', async ({ page, request }) =>
 	const { setup } = await (await request.get(`/api/v1/views/${slug}`)).json();
 	expect(setup.position.zoom).toBe(10);
 	expect(setup.position.latitude).toBeCloseTo(51.5072, 1);
+
+	// Closer than the tiles go, it is as close as it can be, and not changed for that.
+	const close = { ...setup, position: { ...setup.position, zoom: 23.5 } };
+	const put = await request.patch(`/api/v1/views/${slug}`, { data: { setup: close } });
+	expect(put.ok(), await put.text()).toBeTruthy();
+	await page.goto('/explore');
+	await page.goto(`/explore/views/${slug}`);
+	await expect(map).toBeVisible();
+	await page.waitForTimeout(1000);
+	await expect(bar).toHaveCount(0);
 	await shoot(page, 'map');
 
 	expect((await request.delete(`/api/v1/views/${slug}`)).status()).toBe(204);

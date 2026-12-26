@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { onMount, untrack, type Snippet } from 'svelte';
+	import { onDestroy, onMount, untrack, type Snippet } from 'svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import {
 		BookmarkPlus,
@@ -43,8 +43,12 @@
 		displayOf,
 		EDITED_PARAM,
 		EXPLORE_PATHS,
+		forgetLook,
 		isChanged,
+		keepLook,
+		keptLook,
 		paramsOf,
+		positionOf,
 		setupOf,
 		updatedSetup,
 		updateSetup,
@@ -96,10 +100,13 @@
 			: page.url.searchParams
 	);
 	// A saved view is drawn its own way, and changing that leaves the usual way alone.
-	let display = $state.raw(untrack(() => (opened ? displayOf(opened.setup) : readDisplay())));
+	let display = $state.raw(
+		untrack(() => (opened ? (keptLook(opened.id) ?? displayOf(opened.setup)) : readDisplay()))
+	);
 	function setDisplay(next: Display) {
 		display = next;
-		if (!saved) writeDisplay(next);
+		if (saved) keepLook(saved.id, next);
+		else writeDisplay(next);
 	}
 	const selectedType = $derived(params.get('type'));
 	const q = $derived(params.get('q') ?? '');
@@ -142,8 +149,13 @@
 	});
 
 	const canSave = $derived(auth.can('views:view:write'));
-	const besides = () => ({ display, position: position() });
+	// Until the map is moved, or where maps are turned off, it is where it was saved.
+	const besides = () => ({
+		display,
+		position: position() ?? (saved ? positionOf(saved.setup) : null)
+	});
 	const changed = $derived(saved !== undefined && isChanged(saved.setup, params, besides()));
+	const unreadable = $derived(saved?.warnings.filter((warning) => warning.path === '') ?? []);
 	let saving = $state(false);
 	let updating = $state(false);
 	let updateError = $state<string | null>(null);
@@ -156,28 +168,35 @@
 		updateError = null;
 		const answer = await updateSetup(saved.id, updatedSetup(saved.setup, params, besides()));
 		updating = false;
+		if (gone) return;
 		if (typeof answer === 'string') {
 			updateError = answer;
 			return;
 		}
 		saved = answer;
 		toast.success('View updated');
-		open(viewPath(answer.slug), true);
+		// Unless something else was changed meanwhile, which is still to be saved.
+		if (!isChanged(answer.setup, params, besides())) void open(viewPath(answer.slug), true);
 	}
+	let gone = false;
+	onDestroy(() => (gone = true));
 
-	function backToSaved() {
+	async function backToSaved() {
 		if (!saved) return;
 		display = displayOf(saved.setup);
+		forgetLook(saved.id);
 		updateError = null;
+		// First what is searched, or the map would go to where the changed search was.
+		await open(viewPath(saved.slug), true);
+		if (gone) return;
 		if (onreset) {
 			onreset();
 			resets += 1;
 		}
-		open(viewPath(saved.slug), true);
 	}
 
 	function open(address: string, replace = false) {
-		void goto(resolve(address as '/'), {
+		return goto(resolve(address as '/'), {
 			replaceState: replace,
 			keepFocus: replace,
 			noScroll: replace
@@ -362,7 +381,12 @@
 					Save as new
 				</Button>
 			{/if}
-			<Button variant="ghost" size="sm" class="pointer-coarse:h-11" onclick={backToSaved}>
+			<Button
+				variant="ghost"
+				size="sm"
+				class="pointer-coarse:h-11"
+				onclick={() => void backToSaved()}
+			>
 				Back to saved
 			</Button>
 			{#if updateError}
@@ -370,10 +394,11 @@
 			{/if}
 		</section>
 	{/if}
-	{#if saved?.warnings.length}
+	<!-- Conditions that no longer apply are said below, for the search as it is now. -->
+	{#if saved && unreadable.length}
 		<Alert.Root>
 			<Alert.Title>Part of this view no longer applies</Alert.Title>
-			<Alert.Description>{saved.warnings.map((w) => w.message).join(' ')}</Alert.Description>
+			<Alert.Description>{unreadable.map((w) => w.message).join(' ')}</Alert.Description>
 		</Alert.Root>
 	{/if}
 
@@ -426,7 +451,7 @@
 	setup={() => setupOf(kind, params, besides())}
 	onsaved={(view) => {
 		toast.success('View saved');
-		open(viewPath(view.slug));
+		void open(viewPath(view.slug));
 	}}
 />
 

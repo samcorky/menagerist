@@ -7,7 +7,7 @@
 	// The areas each map last moved to.
 	const movedTo = new SvelteMap<string, string>();
 
-	/** Where the map remembered as this is, or was left. */
+	/** Where the map remembered as this is, or was left; null while it is where it was put. */
 	export const whereLeft = (memory: string): View | null => left.get(memory) ?? null;
 
 	/** Forget it, so that the map starts afresh. */
@@ -47,6 +47,7 @@
 	import { placesAt, type PlaceOfItem } from './place-fields';
 	import { areasIn, outlinesBox } from './map-areas';
 	import { savedAreas } from '$lib/saved-areas.svelte';
+	import { samePlace } from '$lib/saved-views';
 
 	// The places of the items a search finds, on a map, on whichever page asks for it. Moving the
 	// map keeps the search; the field chosen is kept in the page's address.
@@ -243,8 +244,13 @@
 		return () => clearTimeout(timer);
 	});
 
+	// Where the map settled when asked to be somewhere, which its tiles may not let it be quite. It
+	// has not been moved until it is somewhere else.
+	let settled: View | null = null;
+
 	function onview(area: Area, columns: number, at: View) {
-		left.set(memory, at);
+		if (start && !left.has(memory)) settled ??= at;
+		if (!settled || !samePlace(settled, at)) left.set(memory, at);
 		view = { area, columns };
 		if (wantsFit) {
 			wantsFit = false;

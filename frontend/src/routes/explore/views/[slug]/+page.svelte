@@ -10,7 +10,7 @@
 	import { Spinner } from '$lib/components/ui/spinner/index.js';
 	import ConnectionsPage from '$lib/connections-map/connections-page.svelte';
 	import { forgetWhere } from '$lib/field-types/location/ItemsMap.svelte';
-	import { readView } from '$lib/saved-views';
+	import { forgetLook, readView } from '$lib/saved-views';
 
 	let view = $state.raw<ViewResponse | string | null | undefined>(undefined);
 	let attempt = $state(0);
@@ -26,7 +26,10 @@
 		view = undefined;
 		void readView(slug).then((found) => {
 			if (stale) return;
-			if (found && typeof found === 'object' && !cameBack) forgetWhere(`view:${found.id}`);
+			if (found && typeof found === 'object' && !cameBack) {
+				forgetWhere(`view:${found.id}`);
+				forgetLook(found.id);
+			}
 			view = found;
 		});
 		return () => {

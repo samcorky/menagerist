@@ -3,12 +3,7 @@
 	import SaveNamedDialog from '$lib/components/save-named-dialog.svelte';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
-	import {
-		MAX_VIEW_NAME_LENGTH,
-		saveView,
-		validateViewName,
-		type ViewSetup
-	} from '$lib/saved-views';
+	import { saveView, validateViewName, type ViewSetup } from '$lib/saved-views';
 
 	let {
 		open = $bindable(false),
@@ -46,7 +41,6 @@
 	title="Save view"
 	intro="Keeps this search and how it is shown. It always has the items that match when you open it."
 	action="Save view"
-	maxlength={MAX_VIEW_NAME_LENGTH}
 	validate={validateViewName}
 	{save}
 >

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import names from '$shared/contracts/view-names.json';
 import type { ConnectionsViewSetup, MapViewSetup, ViewResponse } from '$lib/api/client';
 
 const api = vi.hoisted(() => ({ createView: vi.fn(), getView: vi.fn(), updateView: vi.fn() }));
@@ -8,7 +9,9 @@ import { DISPLAY } from '$lib/connections-map/display';
 import {
 	displayOf,
 	isChanged,
-	MAX_VIEW_NAME_LENGTH,
+	keepLook,
+	keptLook,
+	forgetLook,
 	paramsOf,
 	positionOf,
 	readView,
@@ -89,7 +92,7 @@ describe('a setup and its address', () => {
 
 	it('draw a view the usual way where it does not say', () => {
 		expect(displayOf({ kind: 'connections' })).toEqual(DISPLAY);
-		expect(displayOf({ kind: 'connections', display: { icons: true } })).toEqual({
+		expect(displayOf({ kind: 'connections', display: { icons: true, names: 'zoomed' } })).toEqual({
 			...DISPLAY,
 			icons: true
 		});
@@ -129,6 +132,17 @@ describe('whether a view was changed', () => {
 		expect(updatedSetup(MAP, paramsOf(MAP), at(10, 10))).toMatchObject({
 			position: { latitude: 10 }
 		});
+		// Maps may be turned off, or not there yet.
+		expect(updatedSetup(MAP, paramsOf(MAP), nowhere)).toEqual(MAP);
+	});
+});
+
+describe('how a view was left', () => {
+	it('is kept until it is forgotten', () => {
+		keepLook('v', { ...DISPLAY, arrows: true });
+		expect(keptLook('v')?.arrows).toBe(true);
+		forgetLook('v');
+		expect(keptLook('v')).toBeNull();
 	});
 });
 
@@ -140,9 +154,9 @@ describe('saving and reading', () => {
 		api.createView.mockResolvedValue({ data: view });
 		expect(await saveView('  Films ', MAP)).toBe(view);
 		expect(api.createView).toHaveBeenCalledWith({ body: { name: 'Films', setup: MAP } });
-		expect(validateViewName('Films')).toBeNull();
-		expect(validateViewName('  ')).toContain('Give the view a name');
-		expect(validateViewName('x'.repeat(MAX_VIEW_NAME_LENGTH + 1))).toContain('up to 120');
+		const written = (of: { name: string; repeat?: number }) => of.name.repeat(of.repeat ?? 1);
+		for (const of of names.valid) expect(validateViewName(written(of)), written(of)).toBeNull();
+		for (const of of names.invalid) expect(validateViewName(written(of)), written(of)).toBeTruthy();
 	});
 
 	it("gives the server's reason when it has one for the person", async () => {
@@ -161,8 +175,11 @@ describe('saving and reading', () => {
 	});
 
 	it('tells a view that is not there from one that could not be read', async () => {
-		api.getView.mockResolvedValueOnce({ data: view });
+		api.getView.mockResolvedValue({ data: view });
 		expect(await readView('films')).toBe(view);
+		// By its id last, where an update looks for what was read.
+		expect(api.getView).toHaveBeenLastCalledWith({ path: { view_id: 'v' } });
+		api.getView.mockReset();
 		api.getView.mockResolvedValueOnce({ response: new Response(null, { status: 404 }) });
 		expect(await readView('films')).toBeNull();
 		api.getView.mockRejectedValueOnce(new Error('offline'));

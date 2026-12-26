@@ -21,7 +21,8 @@
 		intro: string;
 		/** The words on the button that saves. */
 		action: string;
-		maxlength: number;
+		/** Leave out where characters are counted otherwise than a field does. */
+		maxlength?: number;
 		/** What is wrong with a name, or null. */
 		validate: (name: string) => string | null;
 		/** Save it; resolves with why it could not be, or null once it is, which closes this. */

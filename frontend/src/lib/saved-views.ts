@@ -38,7 +38,8 @@ export const MAX_VIEW_NAME_LENGTH = 120;
 export const viewPath = (slug: string) => `/explore/views/${slug}` as const;
 
 export function validateViewName(name: string): string | null {
-	const length = name.trim().length;
+	// Characters as the server counts them, where an emoji is one.
+	const length = [...name.trim()].length;
 	if (length === 0) return 'Give the view a name.';
 	return length > MAX_VIEW_NAME_LENGTH
 		? `A name can be up to ${MAX_VIEW_NAME_LENGTH} characters.`
@@ -129,8 +130,8 @@ export function positionOf(setup: ViewSetup): Position | null {
 	return { lon: longitude, lat: latitude, zoom };
 }
 
-/** Whether a map is where it was saved, give or take what shows on a screen. */
-function samePlace(saved: Position | null, now: Position | null): boolean {
+/** Whether a map is where it was, give or take what shows on a screen. */
+export function samePlace(saved: Position | null, now: Position | null): boolean {
 	// One saved without a position shows every place found, wherever that has moved it.
 	if (!saved || !now) return true;
 	const nearly = (8 * 360) / (256 * 2 ** saved.zoom);
@@ -146,6 +147,12 @@ function inOrder(value: unknown): string {
 			: held
 	);
 }
+
+// How a saved view was drawn when it was left, so that coming back from an item finds it so.
+const looks = new Map<string, Display>();
+export const keepLook = (id: string, display: Display) => void looks.set(id, display);
+export const keptLook = (id: string): Display | null => looks.get(id) ?? null;
+export const forgetLook = (id: string) => void looks.delete(id);
 
 /** Whether a page shows something other than what was saved. */
 export function isChanged(
@@ -165,7 +172,7 @@ export function updatedSetup(
 	params: URLSearchParams,
 	besides: BesidesAddress
 ): ViewSetup {
-	const position = positionOf(saved) ? besides.position : null;
+	const position = positionOf(saved) && (besides.position ?? positionOf(saved));
 	return setupOf(saved.kind, params, { ...besides, position });
 }
 
@@ -205,7 +212,12 @@ export const updateSetup = (id: string, setup: ViewSetup) =>
 export async function readView(slug: string): Promise<ViewResponse | string | null> {
 	let missing = false;
 	const found = await told(async () => {
-		const answer = await getView({ path: { view_id: slug } });
+		let answer = await getView({ path: { view_id: slug } });
+		// Again by its id, which is how it is updated: an update is refused if the view was
+		// changed since it was last read at the same address.
+		if (answer.data && answer.data.id !== slug) {
+			answer = await getView({ path: { view_id: answer.data.id } });
+		}
 		missing = answer.response?.status === 404;
 		return answer;
 	}, "Couldn't read this view. Check that you are online, then try again.");
