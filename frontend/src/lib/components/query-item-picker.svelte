@@ -15,7 +15,7 @@
 		itemId: string | undefined;
 		/** The control's accessible name. */
 		label: string;
-		view: BuilderView;
+		view: Pick<BuilderView, 'catalogue' | 'itemName' | 'searchItems' | 'rememberItem'>;
 		onpick: (id: string) => void;
 	} = $props();
 

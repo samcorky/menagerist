@@ -28,12 +28,17 @@
 				</a>
 			{/snippet}
 		</Item.Root>
-		<Item.Root variant="muted">
-			<Item.Media variant="icon"><Waypoints aria-hidden="true" /></Item.Media>
-			<Item.Content>
-				<Item.Title>Connections map</Item.Title>
-				<Item.Description>How your items connect to each other. Coming soon.</Item.Description>
-			</Item.Content>
+		<Item.Root variant="outline">
+			{#snippet child({ props })}
+				<a href={resolve('/explore/connections')} {...props}>
+					<Item.Media variant="icon"><Waypoints aria-hidden="true" /></Item.Media>
+					<Item.Content>
+						<Item.Title>Connections map</Item.Title>
+						<Item.Description>See how your items connect to each other.</Item.Description>
+					</Item.Content>
+					<Item.Actions><ChevronRight class="size-4" aria-hidden="true" /></Item.Actions>
+				</a>
+			{/snippet}
 		</Item.Root>
 	</Item.Group>
 </Page>

@@ -269,6 +269,8 @@ On an item's page, connections are **cards grouped by relationship**, in the ord
 
 **Explore → Map** shows where items are, narrowed by the same search box, item type and Filters as Items (kept in the address, with no sort). Places close together on screen share one numbered marker; tapping it zooms in, or, where they are all at one spot, lists them in a card over the foot of the map. The line under the map says how many places are in view and how many matching items have none. Coming back from an item finds the map where it was left.
 
+**Explore → Connections map** shows items as dots and their connections as lines: around one item, up to three steps away, or among the items a search or filter finds. It never draws the whole library. A dot has its item type's colour, is bigger with more connections, and is named where there is room; the start has a ring. Two items share one line however many connections they have, with an arrow where the direction means something. At most 500 items are shown, the nearest first, and the page says when there are more. The drawing is a picture, hidden from screen readers, so the page says in words what it shows. With reduced motion it appears already settled. The views of Explore share the search, item type and filters, which go along when the view is changed.
+
 **Map view.** My items and a collection offer **Map** beside List and Grid, remembered per device like them. It is the same map, showing what the page's search and filters find (a collection's, only what it holds). What belongs to a list is put away while it shows: sorting, selecting and the Examples choice. Where maps are turned off, a remembered Map shows as the list.
 
 ## 18. Smart Groups
