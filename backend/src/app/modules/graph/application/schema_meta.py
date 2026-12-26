@@ -619,9 +619,13 @@ def highlighted_values(
         return {}
     read: set[object] = set()
     for entry in entries:
-        meta = _meta(properties.get(entry.get("key")))
+        # A type kept from before its highlights were checked may hold anything.
+        key = entry.get("key") if isinstance(entry, dict) else None
+        if not isinstance(key, str):
+            continue
+        meta = _meta(properties.get(key))
         progress = meta.get("kind") == PROGRESS
-        read |= {meta.get("done"), meta.get("total")} if progress else {entry["key"]}
+        read |= {meta.get("done"), meta.get("total")} if progress else {key}
     gone = archived_keys(dict(schema))
     return {
         key: value

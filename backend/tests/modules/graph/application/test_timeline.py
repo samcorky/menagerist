@@ -660,7 +660,11 @@ def test_the_values_a_type_highlights() -> None:
         },
         "x-menagerist": {
             "highlights": {
-                "card": [{"key": k} for k in ("plain", "progress", "old", "deleted")]
+                "card": [
+                    *({"key": k} for k in ("plain", "progress", "old", "deleted")),
+                    "secret",
+                    {},
+                ]
             }
         },
     }
