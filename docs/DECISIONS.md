@@ -3532,3 +3532,13 @@ A bad import had to be tidied up by hand (#237). Everything an import does now n
 - **It waits in the import queue.** `POST /imports/items/{id}/undo` marks the import `undo_queued` and asks for the same job. An import and its undo can then never run at once, people still take turns, and progress is reported the same way. An undo that fails puts the import back as it was, with the reason; one the worker was stopped in the middle of is taken up again by itself, three times at most, so that one it cannot get through does not hold up everyone's.
 - **The import forgets what it took back.** With a key column, an import remembers which item each row became. Undoing removes that link for an item that has gone, or a corrected file would leave the row out as "You deleted this after importing it". A field that got its old value back gets its old digest too, or the next import would take it for the person's own edit. A row it had restored after the person deleted it goes back to being one they deleted. A hand-made item the import only matched stays linked.
 - **A finished import's record is kept as long as deleted items are** (`MENAGERIST_RETENTION_DELETED_TTL`), not for a day, so there is something to undo from. The uploaded file still goes when the import ends. A bundle or CSV imported before this has no entries that name it, so no undo is offered.
+
+## The connections map is read in one request, a step at a time (2026-12-26)
+
+The connections map (#752) needs every item around one, whatever the connection's type or direction, and the connections among them. Listing one item's connections at a time would take a request for each item.
+
+- **`POST /nodes/connections`** answers with items and connections. With `start`, it goes up to three steps from it; without, it shows what a filter finds. Neither is refused: a whole library is not something this draws.
+- **A step at a time, not a recursive query.** Each step asks for the items one connection from the last ones, without those already found, and only as many as there is room for. So what is left out at the limit is always the furthest away, and one very connected item cannot make the database walk thousands of routes. The existing `reach` follows one connection type one way, to any depth, which is a different question.
+- **The filter decides what may be shown, and gone through.** An item it leaves out ends that branch, or the map would show two items with nothing between them. The start is always shown.
+- **At most 500 items and 2,000 connections,** with `truncated` when there were more.
+- **Each item says how many connections it has in all,** counted live to live, so a dot can be sized by it and can say that there is more to see than is drawn.

@@ -3478,6 +3478,280 @@
         "x-required-permission": "graph:item:read"
       }
     },
+    "/api/v1/nodes/connections": {
+      "post": {
+        "tags": [
+          "v1",
+          "Nodes"
+        ],
+        "summary": "Map Connections",
+        "description": "Find items and the connections between them, for a connections map.\n\nWith `start`, the items up to `steps` connections away from it, whichever way\nround the connections run, that `query` matches; without, every item it matches.\n`query` is as for `POST /nodes/search`. At most `limit` items come back, the\nnearest first, and `truncated` says when there were more.\n\n**Requires permission:** `graph:item:read`",
+        "operationId": "map_connections",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Time-Zone",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An IANA time zone, such as `Europe/London`, for relative dates like 'the last 30 days'. Missing or unknown means the server's zone (`MENAGERIST_TIME_ZONE`).",
+              "title": "Time-Zone"
+            },
+            "description": "An IANA time zone, such as `Europe/London`, for relative dates like 'the last 30 days'. Missing or unknown means the server's zone (`MENAGERIST_TIME_ZONE`)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionsMapRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionsMapResponse"
+                },
+                "example": {
+                  "connections": [
+                    {
+                      "id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5c",
+                      "source_id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+                      "target_id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5d",
+                      "type": "directed-by"
+                    }
+                  ],
+                  "items": [
+                    {
+                      "connections": 4,
+                      "id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+                      "name": "Alien",
+                      "steps": 0,
+                      "type": "film"
+                    }
+                  ],
+                  "truncated": false,
+                  "warnings": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Returned when a query is malformed or does not fit the item types.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "InvalidQueryError",
+                  "status": 400,
+                  "detail": "Choose an item to start from, or a filter.",
+                  "instance": "https://menagerist.example/api/v1/nodes/connections"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/nodes/connections"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/nodes/connections"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/nodes/connections"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/nodes/connections"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/nodes/connections"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/nodes/connections"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a requested node does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "NodeNotFoundError",
+                  "status": 404,
+                  "detail": "Node 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10 not found",
+                  "instance": "https://menagerist.example/api/v1/nodes/connections"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/nodes/connections"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests recently; wait for `Retry-After` seconds.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "RateLimitedError",
+                  "status": 429,
+                  "detail": "Too many requests. Try again later.",
+                  "instance": "https://menagerist.example/api/v1/nodes/connections"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/nodes/connections"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "graph:item:read"
+      }
+    },
     "/api/v1/nodes/search/counts": {
       "post": {
         "tags": [
@@ -59828,6 +60102,259 @@
             "deleted": false,
             "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
             "name": "Alien"
+          }
+        ]
+      },
+      "ConnectionsMapEdgeResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "The connection."
+          },
+          "source_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Id",
+            "description": "The item it runs from."
+          },
+          "target_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Target Id",
+            "description": "The item it runs to."
+          },
+          "type": {
+            "type": "string",
+            "title": "Type",
+            "description": "Its connection type's slug."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "source_id",
+          "target_id",
+          "type"
+        ],
+        "title": "ConnectionsMapEdgeResponse",
+        "description": "A connection between two items on the map.",
+        "examples": [
+          {
+            "id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5c",
+            "source_id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+            "target_id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5d",
+            "type": "directed-by"
+          }
+        ]
+      },
+      "ConnectionsMapItemResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "The item."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Its name."
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type",
+            "description": "Its item type's slug, if it has one."
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps",
+            "description": "How many connections from the start; null without a start."
+          },
+          "connections": {
+            "type": "integer",
+            "title": "Connections",
+            "description": "How many connections it has in all, shown here or not."
+          },
+          "cover_thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Thumbnail Url",
+            "description": "Where its cover thumbnail can be fetched."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "steps",
+          "connections"
+        ],
+        "title": "ConnectionsMapItemResponse",
+        "description": "An item on a connections map.",
+        "examples": [
+          {
+            "connections": 4,
+            "id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+            "name": "Alien",
+            "steps": 0,
+            "type": "film"
+          }
+        ]
+      },
+      "ConnectionsMapRequest": {
+        "properties": {
+          "start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start",
+            "description": "The item to start from. Without one, `query` needs a condition."
+          },
+          "steps": {
+            "type": "integer",
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Steps",
+            "description": "How many connections away from `start` to go.",
+            "default": 1
+          },
+          "query": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Query",
+            "description": "Which items to show: `v` and an optional `where` group. The start is always shown."
+          },
+          "relationships": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relationships",
+            "description": "Slugs of the connection types to follow, with their subtypes; every type if null."
+          },
+          "limit": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "description": "The most items to return.",
+            "default": 500
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ConnectionsMapRequest",
+        "description": "Request body for the items around one, or that a condition tree matches.",
+        "examples": [
+          {
+            "query": {
+              "sort": [],
+              "v": 1
+            },
+            "start": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+            "steps": 2
+          }
+        ]
+      },
+      "ConnectionsMapResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionsMapItemResponse"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "The items, nearest to the start first."
+          },
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionsMapEdgeResponse"
+            },
+            "type": "array",
+            "title": "Connections",
+            "description": "Every connection between two of the items, at most 2,000."
+          },
+          "truncated": {
+            "type": "boolean",
+            "title": "Truncated",
+            "description": "True when items or connections were left out for the limits."
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/QueryWarningResponse"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Parts of the query that no longer apply."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "connections",
+          "truncated",
+          "warnings"
+        ],
+        "title": "ConnectionsMapResponse",
+        "description": "Items and the connections between them.",
+        "examples": [
+          {
+            "connections": [
+              {
+                "id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5c",
+                "source_id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+                "target_id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5d",
+                "type": "directed-by"
+              }
+            ],
+            "items": [
+              {
+                "connections": 4,
+                "id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+                "name": "Alien",
+                "steps": 0,
+                "type": "film"
+              }
+            ],
+            "truncated": false,
+            "warnings": []
           }
         ]
       },

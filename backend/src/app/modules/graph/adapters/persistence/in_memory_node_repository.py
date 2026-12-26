@@ -382,6 +382,37 @@ class InMemoryNodeRepository:
         ]
         return order_hits(hits, resolved.query.sort)
 
+    async def neighbours(
+        self,
+        of: collections.abc.Collection[uuid.UUID],
+        *,
+        scope: ContentFilter,
+        resolved: ResolvedQuery,
+        exclude_ids: collections.abc.Collection[uuid.UUID],
+        limit: int,
+        relationships: collections.abc.Collection[str] | None = None,
+    ) -> builtins.list[uuid.UUID]:
+        """Ids of live items one connection from any of `of`, in id order."""
+        near = {
+            item.id
+            for node_id in of
+            for edge, item in self.connected(node_id, scope)
+            if relationships is None or edge.type in relationships
+        }
+        matching = (hit.node.id for hit in self._matching(scope, resolved))
+        found = (i for i in matching if i in near and i not in exclude_ids)
+        return sorted(found)[:limit]
+
+    async def connection_counts(
+        self,
+        node_ids: collections.abc.Collection[uuid.UUID],
+        *,
+        scope: ContentFilter,
+    ) -> dict[uuid.UUID, int]:
+        """How many live connections to live items each item has."""
+        counts = {i: len(self.connected(i, scope)) for i in node_ids}
+        return {i: count for i, count in counts.items() if count}
+
     async def search(
         self,
         *,

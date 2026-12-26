@@ -330,6 +330,33 @@ class NodeRepository(Protocol):
         """
         ...
 
+    async def neighbours(
+        self,
+        of: collections.abc.Collection[uuid.UUID],
+        *,
+        scope: ContentFilter,
+        resolved: ResolvedQuery,
+        exclude_ids: collections.abc.Collection[uuid.UUID],
+        limit: int,
+        relationships: collections.abc.Collection[str] | None = None,
+    ) -> builtins.list[uuid.UUID]:
+        """Ids of live items one connection from any of `of`, either way round.
+
+        Only those the query matches, without `exclude_ids`, each once and in id
+        order. `relationships` keeps connections of those types: `None` keeps all, an
+        empty collection none. The query's sort is ignored.
+        """
+        ...
+
+    async def connection_counts(
+        self,
+        node_ids: collections.abc.Collection[uuid.UUID],
+        *,
+        scope: ContentFilter,
+    ) -> dict[uuid.UUID, int]:
+        """How many live connections to live items each item has; none is left out."""
+        ...
+
     async def count_by_type(
         self,
         *,

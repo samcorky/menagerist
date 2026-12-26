@@ -794,6 +794,7 @@ BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
             "area": {"south": -90, "west": -180, "north": 90, "east": 180},
         }
     },
+    "ConnectionsMapRequest": lambda s: {"json": {"start": s.item, "steps": 2}},
     "DeleteNodesRequest": lambda s: {"json": {"ids": [s.item2]}},
     "UpdateAreaRequest": lambda _: {"json": {"name": "Stolen"}},
     "TagNodesRequest": lambda s: {"json": {"ids": [s.item2], "add": ["stolen"]}},

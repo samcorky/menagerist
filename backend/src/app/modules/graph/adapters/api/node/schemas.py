@@ -13,6 +13,7 @@ from app.modules.graph.adapters.api.node_type.schemas import (
 from app.modules.graph.application.create_node import CreateNodeCommand
 from app.modules.graph.application.delete_nodes import DeleteNodesCommand
 from app.modules.graph.application.duplicate_node import DuplicateNodeCommand
+from app.modules.graph.application.map_connections import MAX_ITEMS, MAX_STEPS
 from app.modules.graph.application.tag_nodes import TagNodesCommand
 from app.modules.graph.application.undo_item_change import UndoOutcome  # noqa: TC001
 from app.modules.graph.application.undo_run import UndoRunOutcome  # noqa: TC001
@@ -36,6 +37,7 @@ if TYPE_CHECKING:
     from app.modules.graph.application.aggregate_nodes import AggregateNodesResult
     from app.modules.graph.application.connection_matches import ConnectionMatch
     from app.modules.graph.application.get_computed_values import ComputedValue
+    from app.modules.graph.application.map_connections import MapConnectionsResult
     from app.modules.graph.application.map_nodes import MapNodesResult
     from app.modules.graph.application.preview_duplicate import DuplicatePreview
     from app.modules.graph.application.search_node_counts import SearchCount
@@ -803,6 +805,158 @@ class MapFieldSchema(RequestModel):
 
     key: str = Field(description="The field's key.")
     sub_key: str = Field(default="", description="A table's column, else empty.")
+
+
+_MAPPED_ITEM_EXAMPLE: dict[str, Any] = {
+    "id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+    "name": "Alien",
+    "type": "film",
+    "steps": 0,
+    "connections": 4,
+}
+_MAPPED_EDGE_EXAMPLE: dict[str, Any] = {
+    "id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5c",
+    "source_id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+    "target_id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5d",
+    "type": "directed-by",
+}
+
+
+class ConnectionsMapRequest(RequestModel):
+    """Request body for the items around one, or that a condition tree matches."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "start": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+                    "steps": 2,
+                    "query": {"v": 1, "where": None, "sort": []},
+                }
+            ]
+        }
+    )
+
+    start: uuid.UUID | None = Field(
+        default=None,
+        description="The item to start from. Without one, `query` needs a condition.",
+    )
+    steps: int = Field(
+        default=1,
+        description="How many connections away from `start` to go.",
+        ge=1,
+        le=MAX_STEPS,
+        strict=True,
+    )
+    query: dict[str, Any] = Field(
+        default_factory=lambda: {"v": 1},
+        description="Which items to show: `v` and an optional `where` group. The start "
+        + "is always shown.",
+    )
+    relationships: list[str] | None = Field(
+        default=None,
+        description="Slugs of the connection types to follow, with their subtypes; "
+        + "every type if null.",
+        max_length=200,
+    )
+    limit: int = Field(
+        default=MAX_ITEMS,
+        description="The most items to return.",
+        ge=1,
+        le=MAX_ITEMS,
+        strict=True,
+    )
+
+
+class ConnectionsMapItemResponse(BaseModel):
+    """An item on a connections map."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [_MAPPED_ITEM_EXAMPLE]})
+
+    id: uuid.UUID = Field(description="The item.")
+    name: str = Field(description="Its name.")
+    type: str | None = Field(description="Its item type's slug, if it has one.")
+    steps: int | None = Field(
+        description="How many connections from the start; null without a start."
+    )
+    connections: int = Field(
+        description="How many connections it has in all, shown here or not."
+    )
+    cover_thumbnail_url: str | None = Field(
+        default=None, description="Where its cover thumbnail can be fetched."
+    )
+
+
+class ConnectionsMapEdgeResponse(BaseModel):
+    """A connection between two items on the map."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [_MAPPED_EDGE_EXAMPLE]})
+
+    id: uuid.UUID = Field(description="The connection.")
+    source_id: uuid.UUID = Field(description="The item it runs from.")
+    target_id: uuid.UUID = Field(description="The item it runs to.")
+    type: str = Field(description="Its connection type's slug.")
+
+
+class ConnectionsMapResponse(BaseModel):
+    """Items and the connections between them."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "items": [_MAPPED_ITEM_EXAMPLE],
+                    "connections": [_MAPPED_EDGE_EXAMPLE],
+                    "truncated": False,
+                    "warnings": [],
+                }
+            ]
+        }
+    )
+
+    items: list[ConnectionsMapItemResponse] = Field(
+        description="The items, nearest to the start first."
+    )
+    connections: list[ConnectionsMapEdgeResponse] = Field(
+        description="Every connection between two of the items, at most 2,000."
+    )
+    truncated: bool = Field(
+        description="True when items or connections were left out for the limits."
+    )
+    warnings: list[QueryWarningResponse] = Field(
+        description="Parts of the query that no longer apply."
+    )
+
+    @classmethod
+    def from_result(cls, result: MapConnectionsResult) -> ConnectionsMapResponse:
+        """Build a response from a `MapConnectionsResult`."""
+        return cls(
+            items=[
+                ConnectionsMapItemResponse(
+                    id=item.node.id,
+                    name=item.node.name,
+                    type=item.node.type,
+                    steps=item.steps,
+                    connections=item.connections,
+                    cover_thumbnail_url=result.covers.get(item.node.id),
+                )
+                for item in result.items
+            ],
+            connections=[
+                ConnectionsMapEdgeResponse(
+                    id=edge.id,
+                    source_id=edge.source_id,
+                    target_id=edge.target_id,
+                    type=edge.type,
+                )
+                for edge in result.connections
+            ],
+            truncated=result.truncated,
+            warnings=[
+                QueryWarningResponse(path=w.path, message=w.message)
+                for w in result.warnings
+            ],
+        )
 
 
 class NodeMapRequest(RequestModel):

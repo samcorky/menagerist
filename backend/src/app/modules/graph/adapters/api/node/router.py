@@ -54,6 +54,7 @@ from app.modules.graph.adapters.api.dependencies import (
     get_list_item_fields_use_case,
     get_list_node_history_use_case,
     get_list_nodes_use_case,
+    get_map_connections_use_case,
     get_map_nodes_use_case,
     get_preview_duplicate_use_case,
     get_promote_extra_schema_field_use_case,
@@ -70,6 +71,8 @@ from app.modules.graph.adapters.api.dependencies import (
 )
 from app.modules.graph.adapters.api.node.schemas import (
     ChangeCountResponse,
+    ConnectionsMapRequest,
+    ConnectionsMapResponse,
     CreateNodeRequest,
     DeletedNodeResponse,
     DeleteNodesRequest,
@@ -137,6 +140,10 @@ from app.modules.graph.application.list_node_history import (
     ListNodeHistoryQuery,
 )
 from app.modules.graph.application.list_nodes import ListNodes, ListNodesQuery, NodeSort
+from app.modules.graph.application.map_connections import (
+    MapConnections,
+    MapConnectionsQuery,
+)
 from app.modules.graph.application.map_nodes import MapNodes, MapNodesQuery
 from app.modules.graph.application.preview_duplicate import (
     PreviewDuplicate,
@@ -394,6 +401,49 @@ async def map_nodes(
         actor,
     )
     return NodeMapResponse.from_result(result)
+
+
+@router.post(
+    "/connections",
+    response_model=ConnectionsMapResponse,
+    operation_id="map_connections",
+    dependencies=[Depends(rate_limited(RateLimitBucket.SEARCH))],
+    responses={
+        **RATE_LIMITED_RESPONSE,
+        **error_response(
+            InvalidQueryError, detail="Choose an item to start from, or a filter."
+        ),
+        **error_response(
+            NodeNotFoundError,
+            detail="Node 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10 not found",
+        ),
+    },
+)
+async def map_connections(
+    body: ConnectionsMapRequest,
+    use_case: Annotated[MapConnections, Depends(get_map_connections_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> ConnectionsMapResponse:
+    """Find items and the connections between them, for a connections map.
+
+    With `start`, the items up to `steps` connections away from it, whichever way
+    round the connections run, that `query` matches; without, every item it matches.
+    `query` is as for `POST /nodes/search`. At most `limit` items come back, the
+    nearest first, and `truncated` says when there were more.
+    """
+    result = await use_case.handle(
+        MapConnectionsQuery(
+            query=body.query,
+            start=body.start,
+            steps=body.steps,
+            relationships=(
+                None if body.relationships is None else frozenset(body.relationships)
+            ),
+            limit=body.limit,
+        ),
+        actor,
+    )
+    return ConnectionsMapResponse.from_result(result)
 
 
 @router.post(
