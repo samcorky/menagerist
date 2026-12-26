@@ -23,6 +23,7 @@
 		expiresSoon,
 		grantsForPreset,
 		grantsForSelection,
+		presetsFor,
 		sampleCurl,
 		tokenErrorMessage,
 		type AreaAccess,
@@ -491,7 +492,7 @@
 
 				<fieldset class="space-y-2" disabled={creating}>
 					<legend class="text-sm font-medium">Access</legend>
-					{#each Object.entries(TOKEN_PRESETS) as [key, label] (key)}
+					{#each presetsFor(grantable) as key (key)}
 						<label
 							class="flex cursor-pointer items-center gap-3 rounded-xl border px-3 has-[:checked]:border-primary pointer-coarse:min-h-11"
 						>
@@ -501,12 +502,16 @@
 								class="size-4 accent-primary"
 								value={key}
 								checked={preset === key}
-								onchange={() => choosePreset(key as TokenPreset)}
+								onchange={() => choosePreset(key)}
 							/>
-							<span class="text-sm">{label}</span>
+							<span class="text-sm">{TOKEN_PRESETS[key]}</span>
 						</label>
 					{/each}
-					{#if preset === null}
+					{#if preset === 'metrics'}
+						<p class="text-xs text-muted-foreground">
+							For a monitoring system such as Prometheus. It can't read your collection.
+						</p>
+					{:else if preset === null}
 						<p class="text-xs text-muted-foreground">Custom access, set under Advanced.</p>
 					{/if}
 				</fieldset>

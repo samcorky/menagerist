@@ -18,17 +18,21 @@ test('an administrator can give a token read access to the metrics', async ({
 		await expect(dialog).toBeVisible();
 		await dialog.getByRole('button', { name: 'Advanced' }).click();
 
-		// Neither preset hands it out: it is chosen on purpose, in Advanced.
+		// Reading the collection does not include it, and it does not include the collection.
 		const metrics = dialog.getByLabel('Metrics access', { exact: true });
 		await expect(metrics).toHaveValue('none');
 		await expect(metrics.getByRole('option')).toHaveText(['No access', 'Read']);
+		await dialog.getByRole('radio', { name: 'Metrics only' }).check();
+		await expect(metrics).toHaveValue('read');
 		const others = ['Items', 'Item types', 'Collections', 'Media', 'Presets'];
 		for (const area of [...others, 'Example packs', 'Catalogue', 'Files']) {
-			await dialog
-				.getByLabel(`${area} access`, { exact: true })
-				.selectOption({ label: 'No access' });
+			await expect(dialog.getByLabel(`${area} access`, { exact: true })).toHaveValue('none');
 		}
-		await metrics.selectOption({ label: 'Read' });
+		const shots = process.env.SHOTS_DIR;
+		if (shots) {
+			await dialog.getByRole('button', { name: 'Advanced' }).click();
+			await page.screenshot({ path: `${shots}/metrics-only-${testInfo.project.name}.png` });
+		}
 		await dialog.getByLabel('Name', { exact: true }).fill(name);
 		await dialog.getByLabel('Your password').fill(E2E_ADMIN.password);
 		await dialog.getByRole('button', { name: 'Create token' }).click();
@@ -43,7 +47,6 @@ test('an administrator can give a token read access to the metrics', async ({
 		await expect(page.locator('section[aria-labelledby="tokens-heading"]')).toContainText(
 			'Read metrics'
 		);
-		const shots = process.env.SHOTS_DIR;
 		if (shots) {
 			await page.locator('section[aria-labelledby="tokens-heading"]').screenshot({
 				path: `${shots}/token-metrics-${testInfo.project.name}.png`
@@ -62,6 +65,7 @@ test('an administrator can give a token read access to the metrics', async ({
 			expect((await response.json()).detail).toBe('Metrics are not turned on for this deployment.');
 			// Not the permission it was given: another admin area stays refused.
 			expect((await api.get('/api/v1/system/version/detail')).status()).toBe(403);
+			expect((await api.get('/api/v1/nodes')).status()).toBe(403);
 		} finally {
 			await api.dispose();
 		}

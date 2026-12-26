@@ -10,6 +10,7 @@ import {
 	expiresSoon,
 	grantsForPreset,
 	grantsForSelection,
+	presetsFor,
 	sampleCurl,
 	tokenErrorMessage
 } from '../src/lib/api-tokens';
@@ -63,7 +64,11 @@ describe('AREAS', () => {
 
 describe('presets', () => {
 	it('names the presets', () => {
-		expect(TOKEN_PRESETS).toEqual({ read: 'Read only', readWrite: 'Read and write' });
+		expect(TOKEN_PRESETS).toEqual({
+			read: 'Read only',
+			readWrite: 'Read and write',
+			metrics: 'Metrics only'
+		});
 	});
 
 	it('read is every grantable read and no write', () => {
@@ -84,7 +89,18 @@ describe('presets', () => {
 		expect(grantsForPreset('readWrite', GRANTABLE)).toEqual(GRANTABLE);
 	});
 
-	it('leaves metrics to the Advanced view, even for an administrator', () => {
+	it('offers metrics only to someone who can give it', () => {
+		expect(presetsFor(GRANTABLE)).toEqual(['read', 'readWrite']);
+		expect(presetsFor([])).toEqual(['read', 'readWrite']);
+		expect(presetsFor(ADMIN_GRANTABLE)).toEqual(['read', 'readWrite', 'metrics']);
+	});
+
+	it('metrics gives that and nothing of the collection', () => {
+		expect(grantsForPreset('metrics', ADMIN_GRANTABLE)).toEqual(['system:metrics:read']);
+		expect(grantsForPreset('metrics', GRANTABLE)).toEqual([]);
+	});
+
+	it('leaves metrics out of the collection presets, even for an administrator', () => {
 		expect(grantsForPreset('read', ADMIN_GRANTABLE)).not.toContain('system:metrics:read');
 		expect(grantsForPreset('readWrite', ADMIN_GRANTABLE)).toEqual(GRANTABLE);
 	});
