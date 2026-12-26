@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { afterNavigate } from '$app/navigation';
+	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import type { ViewResponse } from '$lib/api/client';
@@ -14,12 +14,17 @@
 
 	let view = $state.raw<ViewResponse | string | null | undefined>(undefined);
 	let attempt = $state(0);
-	// Every link the open view has had here: closing a dialog goes back through the last one.
-	let links: string[] = [];
+	// The link of the open view, and those it had here before. A dialog that closes goes back
+	// through the last one; any other way to one of those is to whatever has it now.
+	let link: string | null = null;
+	let earlier: string[] = [];
 	function renamed(changed: ViewResponse) {
-		links = [...links, changed.slug];
+		if (link && link !== changed.slug) earlier = [...earlier, link];
+		link = changed.slug;
 		view = changed;
 	}
+	let goingBack = false;
+	beforeNavigate(({ type }) => void (goingBack = type === 'popstate'));
 
 	// Opened afresh it is as it was saved; come back to, it is as it was left.
 	let cameBack = false;
@@ -29,8 +34,9 @@
 	$effect(() => {
 		void attempt;
 		// Its link was changed here: it is the one already open.
-		if (links.includes(slug)) return;
-		links = [slug];
+		if (slug === link || (goingBack && earlier.includes(slug))) return;
+		link = slug;
+		earlier = [];
 		let stale = false;
 		view = undefined;
 		void readView(slug).then((found) => {
@@ -74,7 +80,7 @@
 							size="sm"
 							class="mt-2 pointer-coarse:h-11"
 							onclick={() => {
-								links = [];
+								link = null;
 								attempt += 1;
 							}}
 						>

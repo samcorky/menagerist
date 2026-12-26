@@ -10,11 +10,14 @@
 	// What can be done with a saved view, in the list of them and on its own page.
 	let {
 		view,
+		listed = false,
 		onchanged,
 		ondeleted,
 		onrestored
 	}: {
 		view: ViewResponse;
+		/** It is a row of a list, not the page it is on. */
+		listed?: boolean;
 		onchanged: (view: ViewResponse) => void;
 		ondeleted: () => void;
 		/** It was deleted here and has been brought back. */
@@ -75,4 +78,4 @@
 	</DropdownMenu.Content>
 </DropdownMenu.Root>
 
-<EditViewDialog bind:open={editing} {view} onsaved={onchanged} />
+<EditViewDialog bind:open={editing} {view} reread={listed} onsaved={onchanged} />

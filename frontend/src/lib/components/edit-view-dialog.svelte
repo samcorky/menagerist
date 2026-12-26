@@ -12,10 +12,13 @@
 	let {
 		open = $bindable(false),
 		view,
+		reread = false,
 		onsaved
 	}: {
 		open?: boolean;
 		view: ViewResponse;
+		/** Read it again first, where `view` is from a list, which may be out of date. */
+		reread?: boolean;
 		/** Told of every change that was saved, whether or not the dialog has closed. */
 		onsaved: (view: ViewResponse) => void;
 	} = $props();
@@ -39,13 +42,21 @@
 			slug = view.slug;
 			problem = null;
 			touched = false;
-			// A list does not say when a view changes, so it is read again to be changed.
-			void readView(view.id).then((found) => {
-				if (found === null) problem = 'This view was deleted.';
-			});
+			if (reread) void catchUp(view);
 		}
 		wasOpen = open;
 	});
+
+	/** Take on what has changed since the list was read, but for what was typed meanwhile. */
+	async function catchUp(from: ViewResponse) {
+		const found = await readView(from.id);
+		if (known !== from) return;
+		if (found === null) problem = 'This view was deleted.';
+		if (!found || typeof found === 'string') return;
+		if (name === from.name) name = found.name;
+		if (slug === from.slug) slug = found.slug;
+		known = found;
+	}
 
 	async function change(
 		doing: 'saving' | 'regenerating',
@@ -69,8 +80,13 @@
 		touched = true;
 		if (busy || !known || validateViewName(name)) return;
 		const { id } = known;
-		const patch = slugPatch(known.slug, slug);
-		if (await change('saving', () => renameView(id, { name, ...patch }))) open = false;
+		// Only what was changed, so that nothing done elsewhere is put back.
+		const patch = {
+			...(name.trim() === known.name ? {} : { name: name.trim() }),
+			...slugPatch(known.slug, slug)
+		};
+		if (Object.keys(patch).length === 0) open = false;
+		else if (await change('saving', () => renameView(id, patch))) open = false;
 	}
 
 	async function regenerate() {
@@ -81,7 +97,8 @@
 	}
 </script>
 
-<ResponsiveDialog.Root {open} onOpenChange={(next) => (busy ? undefined : (open = next))}>
+<!-- Stays open while it saves, or why it could not would not be seen. -->
+<ResponsiveDialog.Root bind:open={() => open, (next) => (open = next || busy !== null)}>
 	<ResponsiveDialog.Content title="Edit view" size="md" pinned>
 		<form class="flex min-h-0 flex-1 flex-col" onsubmit={save} novalidate>
 			<ResponsiveDialog.Body class="space-y-4 px-1">

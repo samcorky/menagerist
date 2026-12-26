@@ -350,6 +350,7 @@
 				<ViewMenu
 					view={saved}
 					onchanged={(view) => {
+						if (gone) return;
 						// What was changed here and not yet saved stays in the address.
 						const search = page.url.search;
 						// Otherwise the dialog it was changed in would close.
@@ -358,7 +359,9 @@
 						onrenamed?.(view);
 						void open(`${viewPath(view.slug)}${search}`, true);
 					}}
-					ondeleted={() => void open('/explore')}
+					ondeleted={() => {
+						if (!gone) void open('/explore');
+					}}
 					onrestored={(view) => void open(viewPath(view.slug))}
 				/>
 			{/if}

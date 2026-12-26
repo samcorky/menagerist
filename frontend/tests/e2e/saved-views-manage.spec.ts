@@ -43,6 +43,11 @@ test('saved views: listed on Explore, renamed, deleted, brought back and found b
 	await dialog.getByRole('textbox', { name: 'Slug' }).fill(`around-ridley-scott-${word}`);
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(dialog.getByRole('alert')).toContainText('already exists');
+	// The dialog stays while the link is made again, though the row under it changes.
+	await dialog.getByRole('button', { name: 'Regenerate from name' }).click();
+	await expect(dialog.getByRole('textbox', { name: 'Slug' })).toHaveValue(
+		`filmed-near-london-${word}`
+	);
 	await dialog.getByRole('textbox', { name: 'Name' }).fill(`London ${word}`);
 	await dialog.getByRole('textbox', { name: 'Slug' }).fill(`london-${word}`);
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/edit-desktop.png` });
@@ -69,6 +74,17 @@ test('saved views: listed on Explore, renamed, deleted, brought back and found b
 	await expect(dialog.getByRole('textbox', { name: 'Slug' })).toHaveValue(`paris-${word}`);
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
 	await expect(page).toHaveURL(new RegExp(`/explore/views/paris-${word}\\?.*edited=1`));
+
+	// The link it had is free for another, which is then what it opens.
+	await bar.getByRole('button', { name: 'Save as new' }).click();
+	const saving = page.getByRole('dialog', { name: 'Save view' });
+	await saving.getByRole('textbox', { name: 'Name' }).fill(`London ${word}`);
+	await saving.getByRole('button', { name: 'Save view' }).click();
+	await expect(heading).toHaveText(`London ${word}`);
+	await expect(page).toHaveURL(new RegExp(`/explore/views/london-${word}$`));
+	made.push((await (await request.get(`/api/v1/views/london-${word}`)).json()).id);
+	await page.goto(`/explore/views/paris-${word}?q=other&edited=1`);
+	await expect(heading).toHaveText(`Paris ${word}`);
 
 	// Deleted, it can be brought back at once, or later from Recently deleted.
 	await options(`Paris ${word}`).click();

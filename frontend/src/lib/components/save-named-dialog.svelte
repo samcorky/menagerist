@@ -76,7 +76,8 @@
 	}
 </script>
 
-<ResponsiveDialog.Root {open} onOpenChange={handleOpenChange}>
+<!-- Stays open while it saves, or why it could not would not be seen. -->
+<ResponsiveDialog.Root bind:open={() => open, handleOpenChange}>
 	<ResponsiveDialog.Content {title} size="md" pinned>
 		<form class="flex min-h-0 flex-1 flex-col" onsubmit={handleSubmit} novalidate>
 			<ResponsiveDialog.Body class="space-y-4 px-1">

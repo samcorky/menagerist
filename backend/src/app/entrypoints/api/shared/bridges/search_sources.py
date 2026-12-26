@@ -81,9 +81,9 @@ if TYPE_CHECKING:
     from app.shared_kernel.paging import Cursor, Page
     from app.shared_kernel.settings import SettingsReader
 
-# Item types and saved fields are few. The search wants every match, not the first
-# few in id order, since it ranks them itself and the best one may be the last. So
-# their list is asked for the matches (`q`) a page at a time, up to a cap.
+# Item types, saved fields and saved views are few. The search wants every match, not
+# the first few in id order, since it ranks them itself and the best one may be the
+# last. So their list is asked for the matches (`q`) a page at a time, up to a cap.
 _MATCH_PAGE = 100
 _MATCH_CAP = 10_000
 
@@ -234,7 +234,11 @@ class ViewSource:
         self, query: str, limit: int, actor: Actor, *, collection: str | None = None
     ) -> list[SearchHit]:
         """Return the person's views matching `query`."""
-        page = await self._use_case.handle(ListViewsQuery(q=query, limit=limit), actor)
+        views = await _every_match(
+            lambda after: self._use_case.handle(
+                ListViewsQuery(after=after, limit=_MATCH_PAGE, q=query), actor
+            )
+        )
         return [
             SearchHit(
                 kind=self.kind,
@@ -243,7 +247,7 @@ class ViewSource:
                 slug=str(view.slug),
                 group=view.kind.value,
             )
-            for view in page.items
+            for view in views
         ]
 
 

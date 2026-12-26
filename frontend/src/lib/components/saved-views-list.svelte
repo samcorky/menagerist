@@ -15,7 +15,10 @@
 	const list = new PagedList<ViewResponse, null>(({ after }) =>
 		listViews({ query: { after, limit: 50, sort: ['name'] } })
 	);
-	const reload = () => void list.load(null);
+	const reload = () => void list.load(null, { keepRows: true });
+	// In place: a list read again would take the dialog it was changed in away with the row.
+	const replace = (changed: ViewResponse) =>
+		(list.rows = list.rows.map((row) => (row.id === changed.id ? changed : row)));
 	onMount(reload);
 
 	const canChange = $derived(auth.can('views:view:write'));
@@ -67,7 +70,8 @@
 						<Item.Actions class="relative z-10">
 							<ViewMenu
 								{view}
-								onchanged={reload}
+								listed
+								onchanged={replace}
 								ondeleted={() => {
 									reload();
 									heading?.focus();

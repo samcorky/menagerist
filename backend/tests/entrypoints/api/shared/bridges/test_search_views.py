@@ -41,3 +41,15 @@ async def test_a_persons_own_views_are_found_by_name() -> None:
         "map",
     )
     assert await source.find("paris", 5, ME) == []
+    # Every match, for the search to rank: the best one may be the newest.
+    for n in range(3):
+        await views.add(
+            View.create(
+                name=f"London {n}",
+                slug=Slug(f"london-{n}"),
+                owner_id=ME.id,
+                kind=ViewKind.MAP,
+                setup={},
+            )
+        )
+    assert len(await source.find("london", 1, ME)) == 4

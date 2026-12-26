@@ -219,12 +219,9 @@ export const updateSetup = (id: string, setup: ViewSetup) =>
 
 const NOT_CHANGED = "Couldn't change the view. Try again.";
 
-/** Rename a view, or change its link with it. */
-export const renameView = (id: string, change: { name: string; slug?: string }) =>
-	told(
-		() => updateView({ path: { view_id: id }, body: { ...change, name: change.name.trim() } }),
-		NOT_CHANGED
-	);
+/** Change a view's name, its link or both. */
+export const renameView = (id: string, change: { name?: string; slug?: string }) =>
+	told(() => updateView({ path: { view_id: id }, body: change }), NOT_CHANGED);
 
 /** Make a view's link from its name again. */
 export const regenerateSlug = (id: string) =>
