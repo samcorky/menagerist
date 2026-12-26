@@ -1850,7 +1850,7 @@
 					<ItemTimeline
 						itemId={node.id}
 						itemType={node.type ?? null}
-						connections={edges}
+						connected={edges.length > 0}
 						refreshKey={timelineKey}
 						relationships={edgeTypes}
 						itemTypes={nodeTypes}

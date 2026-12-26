@@ -5,7 +5,7 @@
 	import type { EdgeTypeResponse } from '$lib/api/client';
 	import { formatPartialDate } from '$lib/format-date';
 	import { appearanceOf } from '$lib/type-inheritance';
-	import { eventKey, eventWords, periodName, underHeadings, type JoiningConnection } from './words';
+	import { eventKey, eventWords, periodName, underHeadings } from './words';
 
 	// Dated events in the order given, each under the year or month it is in.
 	let {
@@ -13,7 +13,6 @@
 		relationships,
 		itemTypes,
 		about = null,
-		connections = [],
 		within = null,
 		headingLevel = 3
 	}: {
@@ -22,8 +21,6 @@
 		itemTypes: readonly NodeTypeResponse[];
 		/** The one item it is all about, which then goes without saying. */
 		about?: string | null;
-		/** That item's connections, to say how it is joined to an item whose own date is shown. */
-		connections?: readonly JoiningConnection[];
 		/** The period in view: inside a year, events are listed by month. */
 		within?: string | null;
 		headingLevel?: 3 | 4;
@@ -50,7 +47,7 @@
 			<!-- The line the events are on, with a dot for each. -->
 			<ol class="ml-1.5 space-y-3 border-l pl-5">
 				{#each group.events as event (eventKey(event))}
-					{@const words = eventWords(event, relationships, about, connections)}
+					{@const words = eventWords(event, relationships, about)}
 					{@const pictured = words.object ?? words.subject ?? event.item}
 					{@const look = appearanceOf(pictured.type, itemTypes)}
 					<li

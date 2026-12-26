@@ -1214,6 +1214,19 @@ class TimelineDateFieldResponse(BaseModel):
         )
 
 
+class TimelineThroughResponse(BaseModel):
+    """How an item with a date is joined to the one a timeline is about."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"type": "attended", "outgoing": True}]}
+    )
+
+    type: str = Field(description="The slug of the connection type.")
+    outgoing: bool = Field(
+        description="Whether the connection goes to the item with the date."
+    )
+
+
 class TimelineEventResponse(BaseModel):
     """One date, and the item or the two connected items it is about."""
 
@@ -1232,6 +1245,11 @@ class TimelineEventResponse(BaseModel):
     )
     connection_id: uuid.UUID | None = Field(
         description="The connection with the date; null for an item's own."
+    )
+    through: TimelineThroughResponse | None = Field(
+        default=None,
+        description="With `connected`, what joins a connected item with a date; "
+        + "otherwise null.",
     )
 
 
@@ -1265,7 +1283,7 @@ class TimelineResponse(BaseModel):
         for event in page.events:
             own = event.field.on is DateOn.ITEM
             item = _shown_item(page.items, event.holder_id if own else event.source_id)
-            other = _shown_item(page.items, event.target_id)
+            other = None if own else _shown_item(page.items, event.target_id)
             if item is None or (other is None and not own):
                 # Deleted since the dates were read.
                 continue
@@ -1277,6 +1295,12 @@ class TimelineResponse(BaseModel):
                     item=item,
                     other=other,
                     connection_id=None if own else event.holder_id,
+                    through=TimelineThroughResponse(
+                        type=event.through,
+                        outgoing=event.target_id == event.holder_id,
+                    )
+                    if event.through is not None
+                    else None,
                 )
             )
         return cls(

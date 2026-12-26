@@ -58,9 +58,11 @@ class DatedValue:
     holder_id: uuid.UUID
     field: DateField
     position: int = 0
-    # The ends of a connection; None for an item.
+    # The ends of a connection; None for an item, unless it is there through one, whose
+    # type is then in `through`.
     source_id: uuid.UUID | None = None
     target_id: uuid.UUID | None = None
+    through: str | None = None
 
     @property
     def place(self) -> str:

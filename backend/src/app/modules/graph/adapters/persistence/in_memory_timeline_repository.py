@@ -1,3 +1,4 @@
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from app.modules.graph.application.schema_meta import NAMESPACE
@@ -97,19 +98,32 @@ class InMemoryTimelineRepository:
             for edge in edges.values()
             for dated in _read(edge, of.fields, DateOn.CONNECTION)
         ]
+        through: dict[uuid.UUID, Edge] = {}
         if of.about is not None:
-            items = {of.about}
             if of.connected:
                 have = {dated.holder_id for dated in on_connections}
-                items |= {
-                    end
-                    for edge in edges.values()
-                    if edge.id not in have
-                    for end in (edge.source_id, edge.target_id)
-                }
+                for edge in sorted(edges.values(), key=lambda e: e.id):
+                    ends = {edge.source_id, edge.target_id} - {of.about}
+                    for far in ends if edge.id not in have else ():
+                        # The first connection speaks for an item joined twice.
+                        through.setdefault(far, edge)
+            items = {of.about, *through}
         yield from on_connections
         for node in self._nodes.live(items, scope):
-            yield from _read(node, (*of.fields, *_beyond_type(node, of)), DateOn.ITEM)
+            joined = through.get(node.id)
+            for dated in _read(
+                node, (*of.fields, *_beyond_type(node, of)), DateOn.ITEM
+            ):
+                yield (
+                    dated
+                    if joined is None
+                    else replace(
+                        dated,
+                        source_id=joined.source_id,
+                        target_id=joined.target_id,
+                        through=joined.type,
+                    )
+                )
 
     async def events(
         self,

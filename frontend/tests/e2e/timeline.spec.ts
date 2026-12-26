@@ -254,7 +254,13 @@ test('timeline: a person can have the dates of what they are connected to', asyn
 	const events = card.locator('ol').getByRole('listitem');
 	await expect(events).toHaveText([/Signed\s+Alien poster/]);
 	const choice = card.getByRole('checkbox', { name: 'Dates of connected items' });
+	// It stays under the finger while the dates are read, and says when they would not load.
+	await page.route('**/nodes/timeline', (route) => route.abort());
 	await choice.click();
+	await expect(card.getByRole('alert')).toContainText("Couldn't read these dates.");
+	await expect(choice).toBeFocused();
+	await page.unroute('**/nodes/timeline');
+	await card.getByRole('button', { name: 'Try again' }).click();
 	// The signature has a date, so when the poster was printed is not one of them.
 	await expect(events).toHaveText([/Alien screening .*June 2015/s, /Signed\s+Alien poster/]);
 	await shoot(page, 'connected', 'item-timeline');

@@ -166,6 +166,22 @@ async def test_a_connections_own_date_stands_for_the_item_it_joins(
     of = _of(about=ridley.id, connected=True)
 
     assert _values(await _events(repos, of)) == ["2015-06-12", "2019-10-12"]
+    # The first is through the connection that has no date, which says how it is read.
+    first, second = await _events(repos, of)
+    assert (first.through, first.source_id, first.target_id) == (
+        "signed-by",
+        gig.id,
+        ridley.id,
+    )
+    assert second.through is None
+    designed = await _signed(repos, ridley, poster, type="designed")
+    joined = (await _events(repos, of))[0]
+    assert (joined.value, joined.through) == ("1979", "designed")
+    assert joined.source_id == designed.source_id
+    # Joined twice without a date it is still there once.
+    await _signed(repos, poster, ridley, type="owned-by")
+    assert _values(await _events(repos, of)) == ["1979", "2015-06-12", "2019-10-12"]
+    assert (await _events(repos, of))[0].through == "designed"
     # What says when it was signed is not a date, so the connection has none.
     await _signed(repos, poster, ridley, "some day")
     assert _values(await _events(repos, of)) == ["1979", "2015-06-12", "2019-10-12"]

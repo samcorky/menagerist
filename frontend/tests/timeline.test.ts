@@ -35,7 +35,8 @@ function own(date: string, label = 'Released', key = 'released'): TimelineEventR
 		position: 0,
 		item: POSTER,
 		other: null,
-		connection_id: null
+		connection_id: null,
+		through: null
 	};
 }
 function joined(type: string, date = '2019-10-12'): TimelineEventResponse {
@@ -45,7 +46,8 @@ function joined(type: string, date = '2019-10-12'): TimelineEventResponse {
 		position: 0,
 		item: POSTER,
 		other: RIDLEY,
-		connection_id: 'c'
+		connection_id: 'c',
+		through: null
 	};
 }
 const read = (event: TimelineEventResponse, about: string | null) => {
@@ -82,16 +84,13 @@ describe('an event in words', () => {
 	});
 
 	it('reads the date of a connected item through its connection', () => {
-		const event = { ...own('2015-06-12', 'Date'), item: item('gig') };
-		const words = (type: string, source_id: string, target_id: string) => {
-			const joining = [{ type, source_id, target_id }];
-			const { subject, what, object, detail } = eventWords(event, TYPES, 'ridley', joining);
-			return [subject?.name, what, object?.name, detail];
+		const words = (type: string, outgoing: boolean) => {
+			const event = { ...own('2015', 'Date'), item: item('gig'), through: { type, outgoing } };
+			const { subject, what, object, detail } = eventWords(event, TYPES, 'ridley');
+			return [subject, what, object?.name, detail];
 		};
-		expect(words('signed-by', 'ridley', 'gig')).toEqual([undefined, 'Signed by', 'gig', 'Date']);
-		expect(words('signed-by', 'gig', 'ridley')).toEqual([undefined, 'Signed', 'gig', 'Date']);
-		// One not read with the page is named by its own date.
-		expect(words('met', 'ridley', 'else')).toEqual(['gig', 'Date', undefined, null]);
+		expect(words('signed-by', true)).toEqual([null, 'Signed by', 'gig', 'Date']);
+		expect(words('signed-by', false)).toEqual([null, 'Signed', 'gig', 'Date']);
 	});
 
 	it('tells each date of one item from the others', () => {

@@ -28,9 +28,6 @@ export interface EventWords {
 	detail: string | null;
 }
 
-/** As much of a connection as says how it joins two items. */
-export type JoiningConnection = { type: string; source_id: string; target_id: string };
-
 /** What a connection is called, as read from one of its ends. */
 function readFrom(slug: string, outgoing: boolean, types: readonly RelationshipType[]): string {
 	const type = types.find((t) => t.slug === slug);
@@ -41,15 +38,14 @@ function readFrom(slug: string, outgoing: boolean, types: readonly RelationshipT
 
 /**
  * An event in words, as read from the item the timeline is about, if it is about one. A date of
- * an item it is connected to is read through one of `connections`: "Attended Download Festival".
+ * an item it is connected to is read through their connection: "Attended Download Festival".
  */
 export function eventWords(
 	event: TimelineEventResponse,
 	types: readonly RelationshipType[],
-	about: string | null = null,
-	connections: readonly JoiningConnection[] = []
+	about: string | null = null
 ): EventWords {
-	const { item, other, field } = event;
+	const { item, other, field, through } = event;
 	const read = (slug: string, outgoing: boolean, object: MapItemResponse) => {
 		const what = readFrom(slug, outgoing, types);
 		const same = field.label.toLowerCase() === what.toLowerCase();
@@ -59,11 +55,7 @@ export function eventWords(
 		if (other.id === about) return read(field.type, false, item);
 		return { ...read(field.type, true, other), subject: item.id === about ? null : item };
 	}
-	const joining =
-		about !== null && item.id !== about
-			? connections.find((c) => c.source_id === item.id || c.target_id === item.id)
-			: undefined;
-	if (joining) return read(joining.type, joining.source_id === about, item);
+	if (through) return read(through.type, through.outgoing, item);
 	return {
 		subject: item.id === about ? null : item,
 		what: field.label,

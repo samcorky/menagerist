@@ -3,7 +3,6 @@
 	import {
 		listTimeline,
 		summariseTimeline,
-		type EdgeResponse,
 		type EdgeTypeResponse,
 		type NodeTypeResponse
 	} from '$lib/api/client';
@@ -22,15 +21,15 @@
 	let {
 		itemId,
 		itemType,
-		connections,
+		connected,
 		refreshKey,
 		relationships,
 		itemTypes
 	}: {
 		itemId: string;
 		itemType: string | null;
-		/** The item's connections, to say how it is joined to an item whose date is shown. */
-		connections: readonly EdgeResponse[];
+		/** Whether the item has connections. */
+		connected: boolean;
 		/** Changes when the item or its connections do, to read them again. */
 		refreshKey: unknown;
 		relationships: readonly EdgeTypeResponse[];
@@ -39,7 +38,7 @@
 
 	const uid = $props.id();
 	let newestFirst = $state(false);
-	let connected = $derived(hasConnectedDates(itemType));
+	let included = $derived(hasConnectedDates(itemType));
 	type Asked = { about: string; order: 'asc' | 'desc'; connected: boolean };
 	const list = new PagedList<TimelineEventResponse, Asked>(async ({ after, params }) => {
 		const { data, error, response } = await listTimeline({
@@ -51,28 +50,38 @@
 	let read = '';
 	$effect(() => {
 		void refreshKey;
-		const params = { about: itemId, order, connected };
+		const params = { about: itemId, order, connected: included };
 		// Another item's dates go at once; the same one's stay until they are read again.
 		void list.load(params, { keepRows: read === itemId });
 		read = itemId;
 	});
 
-	// How many dates there would be with those of connected items, to offer them only if there are.
-	let withConnected = $state(0);
-	const anyConnections = $derived(connections.length > 0);
+	// How many dates connected items would add, whether or not they are shown, so that the choice
+	// stays where it is while the dates are read.
+	let offer = $state.raw({ about: '', dates: 0 });
+	const addable = $derived(offer.about === itemId ? offer.dates : 0);
+	async function countDates(about: string, connected: boolean): Promise<number> {
+		const { data, error } = await summariseTimeline({
+			body: { about, connected, scale: 'decade' }
+		});
+		if (!data) throw error;
+		return data.periods.reduce((sum, { count }) => sum + count, 0);
+	}
 	$effect(() => {
 		void refreshKey;
 		const about = itemId;
-		withConnected = 0;
-		if (connected || !anyConnections) return;
+		if (!connected) {
+			offer = { about, dates: 0 };
+			return;
+		}
 		let stale = false;
-		void summariseTimeline({ body: { about, connected: true, scale: 'decade' } })
-			.then(({ data }) => {
-				if (stale || !data) return;
-				withConnected = data.periods.reduce((sum, { count }) => sum + count, 0);
-			})
+		Promise.all([countDates(about, true), countDates(about, false)]).then(
+			([every, own]) => {
+				if (!stale) offer = { about, dates: every - own };
+			},
 			// Without the offer the timeline is still right.
-			.catch(() => undefined);
+			() => undefined
+		);
 		return () => {
 			stale = true;
 		};
@@ -81,20 +90,16 @@
 	const order = $derived(newestFirst ? ('desc' as const) : ('asc' as const));
 	// Turned round, or asked for more, but not read so: what is shown is not what it says.
 	const turnFailed = $derived(
-		list.nextFailed && (list.rowsFor?.order !== order || list.rowsFor.connected !== connected)
+		list.nextFailed && (list.rowsFor?.order !== order || list.rowsFor.connected !== included)
 	);
 	// A lone date of the item's own is on the page already, and is no timeline.
 	const worthIt = $derived(
 		list.rows.length > 1 ||
 			list.rows.some((event) => event.connection_id || event.item.id !== itemId)
 	);
-	const offered = $derived(
-		connected ||
-			(!list.loading && withConnected > 0 && (list.hasMore || withConnected > list.rows.length))
-	);
 </script>
 
-{#if worthIt || (offered && !connected)}
+{#if worthIt || addable > 0}
 	<Card.Root data-testid="item-timeline">
 		<Card.Header>
 			<Card.Title class="font-heading">Timeline</Card.Title>
@@ -113,14 +118,14 @@
 			{/if}
 		</Card.Header>
 		<Card.Content class="space-y-4">
-			{#if offered}
+			{#if addable > 0}
 				<div class="flex items-center gap-2 pointer-coarse:min-h-11">
 					<Checkbox
 						id="{uid}-connected"
 						bind:checked={
-							() => connected,
+							() => included,
 							(on) => {
-								connected = on;
+								included = on;
 								setConnectedDates(itemType, on);
 							}
 						}
@@ -128,19 +133,13 @@
 					<Label for="{uid}-connected" class="font-normal">Dates of connected items</Label>
 				</div>
 			{/if}
-			{#if turnFailed}
+			{#if turnFailed || list.failed}
 				<p class="text-sm text-destructive" role="alert">
 					Couldn't read these dates.
 					<Button variant="outline" size="sm" onclick={() => void list.retry()}>Try again</Button>
 				</p>
 			{:else}
-				<TimelineEvents
-					events={list.rows}
-					{relationships}
-					{itemTypes}
-					about={itemId}
-					{connections}
-				/>
+				<TimelineEvents events={list.rows} {relationships} {itemTypes} about={itemId} />
 				{#if list.hasMore || list.nextFailed}
 					<ListFoot
 						loading={list.loading}

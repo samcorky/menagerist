@@ -77109,6 +77109,17 @@
             ],
             "title": "Connection Id",
             "description": "The connection with the date; null for an item's own."
+          },
+          "through": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimelineThroughResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `connected`, what joins a connected item with a date; otherwise null."
           }
         },
         "type": "object",
@@ -77523,6 +77534,33 @@
             "undated": 3,
             "undated_capped": false,
             "warnings": []
+          }
+        ]
+      },
+      "TimelineThroughResponse": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type",
+            "description": "The slug of the connection type."
+          },
+          "outgoing": {
+            "type": "boolean",
+            "title": "Outgoing",
+            "description": "Whether the connection goes to the item with the date."
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "outgoing"
+        ],
+        "title": "TimelineThroughResponse",
+        "description": "How an item with a date is joined to the one a timeline is about.",
+        "examples": [
+          {
+            "outgoing": true,
+            "type": "attended"
           }
         ]
       },
