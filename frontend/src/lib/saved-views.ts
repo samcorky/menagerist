@@ -1,0 +1,213 @@
+import {
+	createView,
+	getView,
+	updateView,
+	type ConnectionsViewSetup,
+	type MapViewSetup,
+	type ViewResponse
+} from '$lib/api/client';
+import { errorMessage } from '$lib/api/errors';
+import { readSteps } from '$lib/connections-map/words';
+import { DISPLAY, type Display } from '$lib/connections-map/display';
+import { FILTER_PARAM, filterToken, readFilter } from '$lib/query/items-page';
+import { countConditions } from '$lib/query/tree';
+import type { Query } from '$lib/query/types';
+
+// Saved views of Explore: a map or connections map set up and kept by name. A page of Explore
+// keeps what it shows in its address, so a saved setup is read as one and written from one.
+
+export type ViewKind = 'map' | 'connections';
+export type ViewSetup = MapViewSetup | ConnectionsViewSetup;
+export type Position = { lat: number; lon: number; zoom: number };
+
+/** What a page knows besides its address: how it is drawn, and where the map is. */
+export interface BesidesAddress {
+	display: Display;
+	position: Position | null;
+}
+
+export const EXPLORE_PATHS = {
+	map: '/explore/map',
+	connections: '/explore/connections'
+} as const satisfies Record<ViewKind, string>;
+
+/** Marks an address that no longer shows the view as it was saved, and so holds all of it. */
+export const EDITED_PARAM = 'edited';
+
+export const MAX_VIEW_NAME_LENGTH = 120;
+export const viewPath = (slug: string) => `/explore/views/${slug}` as const;
+
+export function validateViewName(name: string): string | null {
+	const length = name.trim().length;
+	if (length === 0) return 'Give the view a name.';
+	return length > MAX_VIEW_NAME_LENGTH
+		? `A name can be up to ${MAX_VIEW_NAME_LENGTH} characters.`
+		: null;
+}
+
+/** The address of a page showing what was saved. */
+export function paramsOf(setup: ViewSetup): URLSearchParams {
+	const params = new URLSearchParams();
+	const put = (name: string, value: string | null | undefined) => {
+		if (value) params.set(name, value);
+	};
+	put('q', setup.q);
+	put('type', setup.type);
+	// Read back by `readFilter`, which refuses what is not a query.
+	const filter = setup.filter as Query | null | undefined;
+	if (filter) put(FILTER_PARAM, filterToken({ ...filter, sort: filter.sort ?? [] }));
+	if (setup.kind === 'map') {
+		if (setup.field) put('field', `${setup.field.key}/${setup.field.sub_key ?? ''}`);
+		return params;
+	}
+	put('start', setup.start);
+	if (setup.start && setup.steps && setup.steps > 1) put('steps', String(setup.steps));
+	put('connection', setup.connection);
+	if (setup.as_list) put('view', 'list');
+	return params;
+}
+
+/** What to save for a page with this address. */
+export function setupOf(
+	kind: ViewKind,
+	params: URLSearchParams,
+	besides: BesidesAddress
+): ViewSetup {
+	const { query } = readFilter(params.get(FILTER_PARAM));
+	const shown = {
+		q: params.get('q')?.trim() || null,
+		type: params.get('type') || null,
+		filter:
+			countConditions(query) > 0
+				? ({ v: query.v, where: query.where, sort: [] } as unknown as Record<string, unknown>)
+				: null
+	};
+	if (kind === 'map') {
+		const field = params.get('field');
+		const slash = field?.indexOf('/') ?? -1;
+		const { position } = besides;
+		return {
+			kind,
+			...shown,
+			field:
+				field && slash > 0 ? { key: field.slice(0, slash), sub_key: field.slice(slash + 1) } : null,
+			position: position && {
+				longitude: onTheGlobe(position.lon),
+				latitude: position.lat,
+				zoom: position.zoom
+			}
+		};
+	}
+	const { bySize, ...display } = besides.display;
+	const start = params.get('start') || null;
+	return {
+		kind,
+		...shown,
+		start,
+		steps: start ? readSteps(params.get('steps')) : 1,
+		connection: params.get('connection') || null,
+		as_list: params.get('view') === 'list',
+		display: { ...display, by_size: bySize }
+	};
+}
+
+/** A map dragged round the world more than once has longitudes past 180. */
+function onTheGlobe(longitude: number): number {
+	return ((((longitude + 180) % 360) + 360) % 360) - 180;
+}
+
+/** How a saved connections map is drawn; the usual way for any choice it does not have. */
+export function displayOf(setup: ViewSetup): Display {
+	if (setup.kind !== 'connections' || !setup.display) return { ...DISPLAY };
+	const { by_size, ...display } = setup.display;
+	return { ...DISPLAY, ...display, bySize: by_size ?? DISPLAY.bySize };
+}
+
+export function positionOf(setup: ViewSetup): Position | null {
+	if (setup.kind !== 'map' || !setup.position) return null;
+	const { longitude, latitude, zoom } = setup.position;
+	return { lon: longitude, lat: latitude, zoom };
+}
+
+/** Whether a map is where it was saved, give or take what shows on a screen. */
+function samePlace(saved: Position | null, now: Position | null): boolean {
+	// One saved without a position shows every place found, wherever that has moved it.
+	if (!saved || !now) return true;
+	const nearly = (8 * 360) / (256 * 2 ** saved.zoom);
+	const apart = Math.abs(onTheGlobe(saved.lon - now.lon));
+	return saved.zoom === now.zoom && apart < nearly && Math.abs(saved.lat - now.lat) < nearly;
+}
+
+/** As text that is the same whatever order its keys are in, as the server keeps none. */
+function inOrder(value: unknown): string {
+	return JSON.stringify(value, (_, held: unknown) =>
+		held && typeof held === 'object' && !Array.isArray(held)
+			? Object.fromEntries(Object.entries(held).sort(([a], [b]) => (a < b ? -1 : 1)))
+			: held
+	);
+}
+
+/** Whether a page shows something other than what was saved. */
+export function isChanged(
+	saved: ViewSetup,
+	params: URLSearchParams,
+	besides: BesidesAddress
+): boolean {
+	if (!samePlace(positionOf(saved), besides.position)) return true;
+	const read = (from: URLSearchParams, display: Display) =>
+		inOrder(setupOf(saved.kind, from, { display, position: null }));
+	return read(paramsOf(saved), displayOf(saved)) !== read(params, besides.display);
+}
+
+/** What an update saves: a view that had no position keeps having none. */
+export function updatedSetup(
+	saved: ViewSetup,
+	params: URLSearchParams,
+	besides: BesidesAddress
+): ViewSetup {
+	const position = positionOf(saved) ? besides.position : null;
+	return setupOf(saved.kind, params, { ...besides, position });
+}
+
+type Answer = { data?: ViewResponse; error?: unknown; response?: Response | null };
+
+/** The view, or in words why not. */
+async function told(ask: () => Promise<Answer>, otherwise: string): Promise<ViewResponse | string> {
+	let answer: Answer;
+	try {
+		answer = await ask();
+	} catch {
+		return otherwise;
+	}
+	if (answer.data) return answer.data;
+	const status = answer.response?.status;
+	if (status === 412) {
+		return 'This view was changed elsewhere. Reload to see it as it is now.';
+	}
+	return status === 400 || status === 409 || status === 422
+		? errorMessage(answer.error)
+		: otherwise;
+}
+
+export const saveView = (name: string, setup: ViewSetup) =>
+	told(
+		() => createView({ body: { name: name.trim(), setup } }),
+		"Couldn't save the view. Try again."
+	);
+
+export const updateSetup = (id: string, setup: ViewSetup) =>
+	told(
+		() => updateView({ path: { view_id: id }, body: { setup } }),
+		"Couldn't update the view. Try again."
+	);
+
+/** A saved view by its slug or id; null when there is none, and a sentence when it failed. */
+export async function readView(slug: string): Promise<ViewResponse | string | null> {
+	let missing = false;
+	const found = await told(async () => {
+		const answer = await getView({ path: { view_id: slug } });
+		missing = answer.response?.status === 404;
+		return answer;
+	}, "Couldn't read this view. Check that you are online, then try again.");
+	return missing ? null : found;
+}

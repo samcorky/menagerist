@@ -6,6 +6,15 @@
 	const left = new SvelteMap<string, View>();
 	// The areas each map last moved to.
 	const movedTo = new SvelteMap<string, string>();
+
+	/** Where the map remembered as this is, or was left. */
+	export const whereLeft = (memory: string): View | null => left.get(memory) ?? null;
+
+	/** Forget it, so that the map starts afresh. */
+	export function forgetWhere(memory: string) {
+		left.delete(memory);
+		movedTo.delete(memory);
+	}
 </script>
 
 <script lang="ts">
@@ -48,6 +57,8 @@
 		typeName,
 		narrowed,
 		memory,
+		start = null,
+		field: chosen,
 		revision = 0,
 		nothing = 'None of your items has a place yet',
 		class: mapClass = ''
@@ -62,6 +73,10 @@
 		narrowed: boolean;
 		/** Where this map was left is remembered under this. */
 		memory: string;
+		/** Where to be the first time, in place of showing every place found. */
+		start?: View | null;
+		/** The location field shown, where the page's own address does not hold it. */
+		field?: { value: string | null; choose: (value: string) => void };
 		/** Changes when the items may have, to read them again. */
 		revision?: number;
 		/** Said when nothing at all has a place and nothing narrows the search. */
@@ -71,7 +86,7 @@
 
 	const SETTLE_MS = 250;
 
-	const fieldParam = $derived(page.url.searchParams.get('field'));
+	const fieldParam = $derived(chosen ? chosen.value : page.url.searchParams.get('field'));
 
 	// A type with more than one location field can have just one of them shown.
 	const fieldChoices = $derived(
@@ -120,11 +135,16 @@
 	// What the card says of each item picked, read once the card is open.
 	let details = $state.raw<Record<string, { places: PlaceOfItem[]; description: string }>>({});
 	// Move to what is found the first time, unless the map was left somewhere.
-	let wantsFit = untrack(() => !left.has(memory));
+	const from = untrack(() => left.get(memory) ?? start);
+	let wantsFit = from === null;
 	let reads = 0;
 
 	// The areas searched inside, as one string so they are re-read only when they change.
 	const areaIds = $derived(areasIn(query).sort().join());
+	// Where it was saved comes before the area searched.
+	untrack(() => {
+		if (start && !left.has(memory)) movedTo.set(memory, areaIds);
+	});
 	let outlines = $state.raw<AreaDetailResponse[]>([]);
 	$effect(() => {
 		const ids = areaIds;
@@ -249,6 +269,7 @@
 	}
 
 	function chooseField(value: string) {
+		if (chosen) return chosen.choose(value);
 		const url = new SvelteURL(page.url);
 		if (value) url.searchParams.set('field', value);
 		else url.searchParams.delete('field');
@@ -306,7 +327,7 @@
 			{tiles}
 			groups={shownGroups}
 			{outlines}
-			start={left.get(memory) ?? null}
+			start={from}
 			label="Map of your items"
 			{onview}
 			onpick={(group) => void pick(group)}

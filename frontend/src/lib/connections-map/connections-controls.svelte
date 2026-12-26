@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import { X } from '@lucide/svelte';
 	import QueryItemPicker from '$lib/components/query-item-picker.svelte';
@@ -13,9 +12,9 @@
 	// in the address.
 	let { shown }: { shown: ExploreShown } = $props();
 
-	const start = $derived(page.url.searchParams.get('start'));
-	const steps = $derived(readSteps(page.url.searchParams.get('steps')));
-	const relationship = $derived(page.url.searchParams.get('connection'));
+	const start = $derived(shown.params.get('start'));
+	const steps = $derived(readSteps(shown.params.get('steps')));
+	const relationship = $derived(shown.params.get('connection'));
 	const relationships = $derived(shown.connections.relationships ?? []);
 
 	// Untracked, or a failed read would be tried again at once, and for ever.

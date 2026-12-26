@@ -4,17 +4,27 @@
 	import { page } from '$app/state';
 	import { onMount, untrack, type Snippet } from 'svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
-	import { ChevronLeft, MapPinned, SlidersHorizontal, Waypoints } from '@lucide/svelte';
+	import {
+		BookmarkPlus,
+		ChevronLeft,
+		MapPinned,
+		SlidersHorizontal,
+		Waypoints
+	} from '@lucide/svelte';
 	import { toast } from 'svelte-sonner';
-	import type { NodeTypeResponse } from '$lib/api/client';
+	import type { NodeTypeResponse, ViewResponse } from '$lib/api/client';
+	import { auth } from '$lib/auth.svelte.js';
 	import Page from '$lib/components/page.svelte';
 	import QueryBuilder from '$lib/components/query-builder.svelte';
 	import QueryChips from '$lib/components/query-chips.svelte';
+	import SaveViewDialog from '$lib/components/save-view-dialog.svelte';
+	import * as Alert from '$lib/components/ui/alert/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
 	import { SearchField } from '$lib/components/ui/search-field/index.js';
 	import { collectionNameLookup, fetchAllCollections } from '$lib/collections';
+	import { readDisplay, writeDisplay, type Display } from '$lib/connections-map/display';
 	import { sharedParams, type ExploreShown } from '$lib/explore';
 	import { fetchItemFields, fetchSavedFields, type ItemField } from '$lib/item-fields';
 	import { cachedItemTypes, refreshItemTypes } from '$lib/palette-sources';
@@ -29,19 +39,40 @@
 	} from '$lib/query/items-page';
 	import { combine, countConditions, emptyQuery, removeAt } from '$lib/query/tree';
 	import type { Path, Query } from '$lib/query/types';
+	import {
+		displayOf,
+		EDITED_PARAM,
+		EXPLORE_PATHS,
+		isChanged,
+		paramsOf,
+		setupOf,
+		updatedSetup,
+		updateSetup,
+		viewPath,
+		type Position,
+		type ViewKind
+	} from '$lib/saved-views';
 	import { inFamilyOrder, typeNames } from '$lib/type-names';
 
 	// The frame every view of Explore has: which view, and what it shows. The search words, item
-	// type and filter are in the address and go along when the view is changed.
+	// type and filter are in the address and go along when the view is changed. A saved view shows
+	// what was saved until something is changed, and from then on all of it is in the address too.
 	let {
-		title,
-		path,
+		kind,
+		saved: opened,
+		position = () => null,
+		onreset,
 		forgetWithType = [],
 		controls,
 		children
 	}: {
-		title: string;
-		path: '/explore/map' | '/explore/connections';
+		kind: ViewKind;
+		/** The saved view this is, if it is one. */
+		saved?: ViewResponse;
+		/** Where the map is now, for a view that has one. */
+		position?: () => Position | null;
+		/** Forget where the map was moved to. */
+		onreset?: () => void;
 		/** Parameters of this view that mean nothing once another item type is chosen. */
 		forgetWithType?: string[];
 		/** The view's own controls, before the filters. */
@@ -50,11 +81,26 @@
 	} = $props();
 
 	const VIEWS = [
-		{ path: '/explore/map', label: 'Map', icon: MapPinned },
-		{ path: '/explore/connections', label: 'Connections map', icon: Waypoints }
+		{ kind: 'map', label: 'Map', icon: MapPinned },
+		{ kind: 'connections', label: 'Connections map', icon: Waypoints }
 	] as const;
 
-	const params = $derived(page.url.searchParams);
+	// As it was last saved, which an update changes.
+	let saved = $state.raw(untrack(() => opened));
+	const title = $derived(saved?.name ?? VIEWS.find((view) => view.kind === kind)!.label);
+	const path = $derived(saved ? viewPath(saved.slug) : EXPLORE_PATHS[kind]);
+
+	const params = $derived(
+		saved && !page.url.searchParams.has(EDITED_PARAM)
+			? paramsOf(saved.setup)
+			: page.url.searchParams
+	);
+	// A saved view is drawn its own way, and changing that leaves the usual way alone.
+	let display = $state.raw(untrack(() => (opened ? displayOf(opened.setup) : readDisplay())));
+	function setDisplay(next: Display) {
+		display = next;
+		if (!saved) writeDisplay(next);
+	}
 	const selectedType = $derived(params.get('type'));
 	const q = $derived(params.get('q') ?? '');
 	const filterState = $derived(readFilter(params.get(FILTER_PARAM)));
@@ -88,18 +134,73 @@
 		types: allTypes,
 		names,
 		connections,
-		setParams
+		params,
+		setParams,
+		saved,
+		display,
+		setDisplay
 	});
 
+	const canSave = $derived(auth.can('views:view:write'));
+	const besides = () => ({ display, position: position() });
+	const changed = $derived(saved !== undefined && isChanged(saved.setup, params, besides()));
+	let saving = $state(false);
+	let updating = $state(false);
+	let updateError = $state<string | null>(null);
+	// Counts up to put the map back where it was saved.
+	let resets = $state(0);
+
+	async function update() {
+		if (!saved || updating) return;
+		updating = true;
+		updateError = null;
+		const answer = await updateSetup(saved.id, updatedSetup(saved.setup, params, besides()));
+		updating = false;
+		if (typeof answer === 'string') {
+			updateError = answer;
+			return;
+		}
+		saved = answer;
+		toast.success('View updated');
+		open(viewPath(answer.slug), true);
+	}
+
+	function backToSaved() {
+		if (!saved) return;
+		display = displayOf(saved.setup);
+		updateError = null;
+		if (onreset) {
+			onreset();
+			resets += 1;
+		}
+		open(viewPath(saved.slug), true);
+	}
+
+	function open(address: string, replace = false) {
+		void goto(resolve(address as '/'), {
+			replaceState: replace,
+			keepFocus: replace,
+			noScroll: replace
+		});
+	}
+
 	/** The view with what is shared, or the one already open with everything it has. */
-	function hrefOf(to: typeof path) {
-		const search = to === path ? params.toString() : shared;
-		return resolve(search ? `${to}?${search}` : to);
+	function hrefOf(to: ViewKind) {
+		const search = to === kind ? page.url.searchParams.toString() : shared;
+		const address = to === kind ? path : EXPLORE_PATHS[to];
+		return resolve((search ? `${address}?${search}` : address) as '/');
 	}
 
 	function go(next: URLSearchParams, replace = true) {
-		const search = next.toString();
-		void goto(resolve(search ? `${path}?${search}` : path), {
+		next.delete(EDITED_PARAM);
+		let search = next.toString();
+		if (saved) {
+			const before = { display: displayOf(saved.setup), position: null };
+			// Back to what was saved is its plain address again.
+			if (!isChanged(saved.setup, next, before)) search = '';
+			else search = `${search}${search ? '&' : ''}${EDITED_PARAM}=1`;
+		}
+		void goto(resolve((search ? `${path}?${search}` : path) as '/'), {
 			replaceState: replace,
 			keepFocus: true,
 			noScroll: true
@@ -107,7 +208,7 @@
 	}
 
 	function setParams(values: Record<string, string>, replace = true) {
-		const next = new SvelteURLSearchParams(page.url.searchParams);
+		const next = new SvelteURLSearchParams(params);
 		for (const [name, value] of Object.entries(values)) {
 			if (value) next.set(name, value);
 			else next.delete(name);
@@ -137,7 +238,7 @@
 	});
 
 	const writer = createFilterWriter((next: Query, replace: boolean) =>
-		go(withFilter(page.url.searchParams, next), replace)
+		go(withFilter(params, next), replace)
 	);
 	$effect(() => () => writer.cancel());
 	$effect(() => {
@@ -207,20 +308,74 @@
 			</a>
 			<h1 class="font-heading text-3xl font-semibold tracking-tight">{title}</h1>
 		</div>
-		<nav aria-label="Views of Explore" class="flex gap-1.5">
-			{#each VIEWS as view (view.path)}
+		<div class="flex flex-wrap items-center gap-1.5">
+			<nav aria-label="Views of Explore" class="flex gap-1.5">
+				{#each VIEWS as view (view.kind)}
+					<Button
+						variant={view.kind === kind ? 'secondary' : 'ghost'}
+						class="pointer-coarse:h-11"
+						href={hrefOf(view.kind)}
+						aria-current={view.kind === kind ? 'page' : undefined}
+					>
+						<view.icon aria-hidden="true" />
+						{view.label}
+					</Button>
+				{/each}
+			</nav>
+			{#if canSave && !saved}
 				<Button
-					variant={view.path === path ? 'secondary' : 'ghost'}
+					variant="outline"
 					class="pointer-coarse:h-11"
-					href={hrefOf(view.path)}
-					aria-current={view.path === path ? 'page' : undefined}
+					aria-haspopup="dialog"
+					onclick={() => (saving = true)}
 				>
-					<view.icon aria-hidden="true" />
-					{view.label}
+					<BookmarkPlus aria-hidden="true" />
+					Save view
 				</Button>
-			{/each}
-		</nav>
+			{/if}
+		</div>
 	</div>
+
+	{#if saved && changed}
+		<section
+			aria-label="Changed view"
+			class="flex flex-wrap items-center gap-2 rounded-xl border bg-muted/40 px-3 py-2"
+		>
+			<p class="mr-auto text-sm font-medium" role="status">Changed since you saved it</p>
+			{#if canSave}
+				<Button
+					variant="outline"
+					size="sm"
+					class="pointer-coarse:h-11"
+					disabled={updating}
+					onclick={() => void update()}
+				>
+					{updating ? 'Updating…' : 'Update'}
+				</Button>
+				<Button
+					variant="outline"
+					size="sm"
+					class="pointer-coarse:h-11"
+					aria-haspopup="dialog"
+					onclick={() => (saving = true)}
+				>
+					Save as new
+				</Button>
+			{/if}
+			<Button variant="ghost" size="sm" class="pointer-coarse:h-11" onclick={backToSaved}>
+				Back to saved
+			</Button>
+			{#if updateError}
+				<p role="alert" class="basis-full text-sm text-destructive">{updateError}</p>
+			{/if}
+		</section>
+	{/if}
+	{#if saved?.warnings.length}
+		<Alert.Root>
+			<Alert.Title>Part of this view no longer applies</Alert.Title>
+			<Alert.Description>{saved.warnings.map((w) => w.message).join(' ')}</Alert.Description>
+		</Alert.Root>
+	{/if}
 
 	<div class="flex flex-wrap items-center gap-2">
 		{@render controls?.(shown)}
@@ -261,8 +416,19 @@
 	/>
 	<span class="sr-only" role="status">{filterAnnouncement}</span>
 
-	{@render children(shown)}
+	{#key resets}
+		{@render children(shown)}
+	{/key}
 </Page>
+
+<SaveViewDialog
+	bind:open={saving}
+	setup={() => setupOf(kind, params, besides())}
+	onsaved={(view) => {
+		toast.success('View saved');
+		open(viewPath(view.slug));
+	}}
+/>
 
 <QueryBuilder
 	bind:open={filtersOpen}

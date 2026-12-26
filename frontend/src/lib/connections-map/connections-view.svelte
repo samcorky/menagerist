@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import { List, Waypoints } from '@lucide/svelte';
 	import {
@@ -20,7 +19,6 @@
 	import { SOLID } from './controls';
 	import ConnectionsList from './connections-list.svelte';
 	import { buildGraph, joinedOnly, type Dot, type Graph, type Line } from './graph';
-	import { readDisplay, writeDisplay, type Display } from './display';
 	import DisplayPanel from './display-panel.svelte';
 	import ItemCard from './item-card.svelte';
 	import { leftOutLine, lineName, readingsOf, readSteps, shownLine, typeCounts } from './words';
@@ -29,7 +27,7 @@
 	// those a filter finds, or with neither, everything.
 	let { shown }: { shown: ExploreShown } = $props();
 
-	const params = $derived(page.url.searchParams);
+	const params = $derived(shown.params);
 	const start = $derived(params.get('start') || null);
 
 	// As one string, so the map is read again only when what is asked for changes.
@@ -43,11 +41,7 @@
 		});
 	});
 
-	let display = $state.raw(readDisplay());
-	function setDisplay(next: Display) {
-		display = next;
-		writeDisplay(next);
-	}
+	const display = $derived(shown.display);
 
 	// What was found, and what of it is shown.
 	let found = $state.raw<ConnectionsMapResponse | null>(null);
@@ -255,7 +249,7 @@
 				emptyText="Not on the map"
 				onValueChange={find}
 			/>
-			<DisplayPanel {display} onchange={setDisplay} />
+			<DisplayPanel {display} onchange={shown.setDisplay} />
 		</div>
 		{#if pickedItem}
 			<ItemCard
