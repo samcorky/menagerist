@@ -3,6 +3,7 @@ import type { JsonSchemaProperty, AttributesSchema, EditorField } from '$lib/sch
 import { fieldFromProperty, propertyFromField } from '$lib/field-types';
 import { resolvePendingKeys } from '$lib/field-key';
 import { renameFormulaFields } from '$lib/expression';
+import { swapped } from '$lib/move';
 import {
 	META_VERSION,
 	archivedKeys,
@@ -30,6 +31,28 @@ export type EditorItem = EditorField | EditorSection;
 
 export function isSection(item: EditorItem): item is EditorSection {
 	return '_section' in item;
+}
+
+/** Where a row of the schema editor is: a top-level row, or the `field`th field of a section. */
+export type RowAt = { index: number; field?: number };
+
+/**
+ * The rows with one moved a place up (`-1`) or down (`1`) among its neighbours: a top-level row
+ * among the top-level rows, a section's field within its section. Null when it cannot go that way.
+ */
+export function movedRow(items: readonly EditorItem[], at: RowAt, by: -1 | 1): EditorItem[] | null {
+	if (at.field === undefined) return swapped(items, at.index, by);
+	const section = items[at.index];
+	if (!section || !isSection(section)) return null;
+	const fields = swapped(section.fields, at.field, by);
+	return fields && items.map((item, i) => (i === at.index ? { ...section, fields } : item));
+}
+
+/** A row's place among its neighbours, counted from 1, and how many there are. */
+export function placeOf(items: readonly EditorItem[], at: RowAt): { place: number; of: number } {
+	if (at.field === undefined) return { place: at.index + 1, of: items.length };
+	const section = items[at.index];
+	return { place: at.field + 1, of: section && isSection(section) ? section.fields.length : 0 };
 }
 
 export function schemaToItems(
