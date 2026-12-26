@@ -1,0 +1,37 @@
+{
+  "description": "Names a saved view may have (`valid`), with the name that is kept, and may not (`invalid`). A name is trimmed and has 1 to 120 characters, counting an emoji as one. `repeat` writes the text that many times.",
+  "valid": [
+    {
+      "name": "Films",
+      "kept": "Films"
+    },
+    {
+      "name": "  Near London ",
+      "kept": "Near London"
+    },
+    {
+      "name": "x",
+      "repeat": 120
+    },
+    {
+      "name": "\ud83c\udfac",
+      "repeat": 120
+    }
+  ],
+  "invalid": [
+    {
+      "name": ""
+    },
+    {
+      "name": "   "
+    },
+    {
+      "name": "x",
+      "repeat": 121
+    },
+    {
+      "name": "\ud83c\udfac",
+      "repeat": 121
+    }
+  ]
+}

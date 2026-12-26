@@ -1,4 +1,5 @@
-import type { NodeTypeResponse } from '$lib/api/client';
+import type { NodeTypeResponse, ViewResponse } from '$lib/api/client';
+import type { Display } from '$lib/connections-map/display';
 import type { ConnectionLookups } from '$lib/query/connection-lookups.svelte';
 import type { Catalogue } from '$lib/query/fields';
 import { FILTER_PARAM } from '$lib/query/items-page';
@@ -15,8 +16,15 @@ export interface ExploreShown {
 	types: NodeTypeResponse[];
 	names: ReturnType<typeof typeNames>;
 	connections: ConnectionLookups;
+	/** What the page is asked to show: the address, or what was saved for a view still as it was. */
+	params: URLSearchParams;
 	/** Change parameters in the address; an empty value takes one out. */
 	setParams: (values: Record<string, string>, replace?: boolean) => void;
+	/** The saved view this is, if it is one. */
+	saved: ViewResponse | undefined;
+	/** How the connections map is drawn. */
+	display: Display;
+	setDisplay: (display: Display) => void;
 }
 
 /** The parameters every view shares, which go along to another one. */
