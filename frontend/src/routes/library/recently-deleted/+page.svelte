@@ -9,12 +9,15 @@
 		listDeletedCollections,
 		listDeletedEdges,
 		listDeletedNodes,
+		listDeletedViews,
 		purgeCollection,
 		purgeEdge,
 		purgeNode,
+		purgeView,
 		restoreCollection,
 		restoreEdge,
 		restoreNode,
+		restoreView,
 		type DeletedNodeSort
 	} from '$lib/api/client';
 	import { errorMessage, networkAwareError } from '$lib/api/errors';
@@ -34,6 +37,7 @@
 		deletedActionError,
 		type DeletedTab
 	} from '$lib/recently-deleted';
+	import { VIEW_KIND_LABELS } from '$lib/saved-views';
 	import { formatDateTime } from '$lib/format-date';
 	import BackButton from '$lib/components/back-button.svelte';
 	import ListTable from '$lib/components/list-table.svelte';
@@ -75,7 +79,8 @@
 	let panes = $state<Record<DeletedTab, Pane>>({
 		items: emptyPane(),
 		collections: emptyPane(),
-		connections: emptyPane()
+		connections: emptyPane(),
+		views: emptyPane()
 	});
 	let typeLabels = $state<Record<string, string>>({});
 	let connectionLabels = $state<Record<string, string>>({});
@@ -89,11 +94,27 @@
 	let sort = $state<TableSort<DeletedNodeSort> | null>(null);
 
 	const pane = $derived(panes[tab]);
+	const noun = $derived(tab === 'views' ? 'saved views' : tab);
+	const labels = $derived(
+		tab === 'connections' ? connectionLabels : tab === 'views' ? VIEW_KIND_LABELS : typeLabels
+	);
 	const canRestore = $derived(
-		tab === 'collections' ? auth.can('collections:collection:write') : auth.can('graph:item:write')
+		auth.can(
+			tab === 'collections'
+				? 'collections:collection:write'
+				: tab === 'views'
+					? 'views:view:write'
+					: 'graph:item:write'
+		)
 	);
 	const canPurge = $derived(
-		tab === 'collections' ? auth.can('collections:collection:purge') : auth.can('graph:item:purge')
+		auth.can(
+			tab === 'collections'
+				? 'collections:collection:purge'
+				: tab === 'views'
+					? 'views:view:purge'
+					: 'graph:item:purge'
+		)
 	);
 
 	async function fetchPage(which: DeletedTab, after: string | null) {
@@ -123,6 +144,17 @@
 				name: r.name,
 				deletedAt: r.deleted_at,
 				type: r.type
+			}));
+			return { rows, ids: result.data, response: result.response };
+		}
+		if (which === 'views') {
+			const result = await listDeletedViews({ query });
+			if (result.error || !result.data) return { error: networkAwareError(result).title };
+			const rows: Row[] = result.data.map((r) => ({
+				id: r.id,
+				name: r.name,
+				deletedAt: r.deleted_at,
+				type: r.kind
 			}));
 			return { rows, ids: result.data, response: result.response };
 		}
@@ -171,6 +203,7 @@
 			void load('items');
 			void load('collections');
 			void load('connections');
+			void load('views');
 		});
 	});
 
@@ -195,6 +228,10 @@
 		connections: {
 			restore: (id: string) => restoreEdge({ path: { edge_id: id } }),
 			purge: (id: string) => purgeEdge({ path: { edge_id: id } })
+		},
+		views: {
+			restore: (id: string) => restoreView({ path: { view_id: id } }),
+			purge: (id: string) => purgeView({ path: { view_id: id } })
 		}
 	};
 
@@ -264,7 +301,8 @@
 	const tabs: { id: DeletedTab; label: string }[] = [
 		{ id: 'items', label: 'Items' },
 		{ id: 'collections', label: 'Collections' },
-		{ id: 'connections', label: 'Connections' }
+		{ id: 'connections', label: 'Connections' },
+		{ id: 'views', label: 'Saved views' }
 	];
 </script>
 
@@ -342,11 +380,11 @@
 
 	<div class="outline-none" bind:this={listEl} tabindex="-1">
 		<ListTable
-			label="Deleted {tab}"
-			what="the deleted {tab}"
+			label="Deleted {noun}"
+			what="the deleted {noun}"
 			columns={[
 				tab === 'connections' ? { label: 'Between' } : { label: 'Name', sortKey: 'name' },
-				...(tab === 'items' ? [{ label: 'Type' }] : []),
+				...(tab === 'items' || tab === 'views' ? [{ label: 'Type' }] : []),
 				...(tab === 'connections' ? [{ label: 'Connection' }] : []),
 				{ label: 'When', sortKey: 'deleted_at' },
 				...(canRestore || canPurge ? [{ label: 'Actions', end: true }] : [])
@@ -374,13 +412,9 @@
 							<p class="mt-1 text-sm text-destructive" role="alert">{actionError.message}</p>
 						{/if}
 					</Table.Cell>
-					{#if tab === 'items'}
+					{#if tab !== 'collections'}
 						<Table.Cell class="text-muted-foreground">
-							{deletedItemType(row.type, typeLabels) ?? '—'}
-						</Table.Cell>
-					{:else if tab === 'connections'}
-						<Table.Cell class="text-muted-foreground">
-							{deletedItemType(row.type, connectionLabels) ?? '—'}
+							{deletedItemType(row.type, labels) ?? '—'}
 						</Table.Cell>
 					{/if}
 					<Table.Cell class="text-muted-foreground">
@@ -398,7 +432,6 @@
 				</Table.Row>
 			{/snippet}
 			{#snippet card(row)}
-				{@const labels = tab === 'connections' ? connectionLabels : typeLabels}
 				{@const type = deletedItemType(row.type, labels)}
 				<Card.Root>
 					<Card.Content

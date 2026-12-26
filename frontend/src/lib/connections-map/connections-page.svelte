@@ -5,10 +5,11 @@
 	import ConnectionsView from './connections-view.svelte';
 
 	// Explore's connections map, or one saved from it.
-	let { saved }: { saved?: ViewResponse } = $props();
+	let { saved, onrenamed }: { saved?: ViewResponse; onrenamed?: (view: ViewResponse) => void } =
+		$props();
 </script>
 
-<ExploreView kind="connections" {saved}>
+<ExploreView kind="connections" {saved} {onrenamed}>
 	{#snippet controls(shown)}
 		<ConnectionsControls {shown} />
 	{/snippet}

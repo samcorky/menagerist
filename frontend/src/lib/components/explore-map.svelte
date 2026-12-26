@@ -5,7 +5,8 @@
 	import { positionOf } from '$lib/saved-views';
 
 	// Explore's map, or one saved from it.
-	let { saved }: { saved?: ViewResponse } = $props();
+	let { saved, onrenamed }: { saved?: ViewResponse; onrenamed?: (view: ViewResponse) => void } =
+		$props();
 
 	const memory = $derived(saved ? `view:${saved.id}` : 'explore');
 </script>
@@ -14,6 +15,7 @@
 <ExploreView
 	kind="map"
 	{saved}
+	{onrenamed}
 	forgetWithType={['field']}
 	position={() => whereLeft(memory)}
 	onreset={() => forgetWhere(memory)}

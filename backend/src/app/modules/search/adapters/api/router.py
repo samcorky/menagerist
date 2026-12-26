@@ -62,7 +62,7 @@ async def search_everything(
         ),
     ] = None,
 ) -> SearchResponse:
-    """Search items, collections, item types, settings and scheduled tasks at once.
+    """Search items, collections, views, types, settings and more at once.
 
     Results are ranked across kinds, best first. Settings and scheduled tasks
     appear only for people allowed to open them. A kind that could not be searched

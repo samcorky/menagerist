@@ -1,6 +1,8 @@
 import {
 	createView,
+	deleteView,
 	getView,
+	restoreView,
 	updateView,
 	type ConnectionsViewSetup,
 	type MapViewSetup,
@@ -30,6 +32,13 @@ export const EXPLORE_PATHS = {
 	map: '/explore/map',
 	connections: '/explore/connections'
 } as const satisfies Record<ViewKind, string>;
+
+export const VIEW_KIND_LABELS: Record<ViewKind, string> = {
+	map: 'Map',
+	connections: 'Connections map'
+};
+export const viewKindLabel = (kind: string | null | undefined): string =>
+	VIEW_KIND_LABELS[kind as ViewKind] ?? 'Saved view';
 
 /** Marks an address that no longer shows the view as it was saved, and so holds all of it. */
 export const EDITED_PARAM = 'edited';
@@ -207,6 +216,30 @@ export const updateSetup = (id: string, setup: ViewSetup) =>
 		() => updateView({ path: { view_id: id }, body: { setup } }),
 		"Couldn't update the view. Try again."
 	);
+
+const NOT_CHANGED = "Couldn't change the view. Try again.";
+
+/** Change a view's name, its link or both. */
+export const renameView = (id: string, change: { name?: string; slug?: string }) =>
+	told(() => updateView({ path: { view_id: id }, body: change }), NOT_CHANGED);
+
+/** Make a view's link from its name again. */
+export const regenerateSlug = (id: string) =>
+	told(() => updateView({ path: { view_id: id }, body: { regenerate_slug: true } }), NOT_CHANGED);
+
+/** Bring a deleted view back. */
+export const bringBack = (id: string) =>
+	told(() => restoreView({ path: { view_id: id } }), "Couldn't bring the view back.");
+
+/** Delete a view; resolves with whether it has gone, which one deleted elsewhere has too. */
+export async function removeView(id: string): Promise<boolean> {
+	try {
+		const { error, response } = await deleteView({ path: { view_id: id } });
+		return !error || response?.status === 404;
+	} catch {
+		return false;
+	}
+}
 
 /** A saved view by its slug or id; null when there is none, and a sentence when it failed. */
 export async function readView(slug: string): Promise<ViewResponse | string | null> {

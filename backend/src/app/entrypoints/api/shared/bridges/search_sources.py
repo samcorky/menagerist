@@ -65,6 +65,8 @@ from app.modules.settings.application.list_settings import (
     ListSettings,
     ListSettingsQuery,
 )
+from app.modules.views.adapters.api.dependencies import get_list_views_use_case
+from app.modules.views.application.list_views import ListViews, ListViewsQuery
 from app.platform.config import get_server_settings
 from app.shared_kernel.errors import ForbiddenError
 from app.shared_kernel.paging import MAX_PAGE_ROWS
@@ -79,9 +81,9 @@ if TYPE_CHECKING:
     from app.shared_kernel.paging import Cursor, Page
     from app.shared_kernel.settings import SettingsReader
 
-# Item types and saved fields are few. The search wants every match, not the first
-# few in id order, since it ranks them itself and the best one may be the last. So
-# their list is asked for the matches (`q`) a page at a time, up to a cap.
+# Item types, saved fields and saved views are few. The search wants every match, not
+# the first few in id order, since it ranks them itself and the best one may be the
+# last. So their list is asked for the matches (`q`) a page at a time, up to a cap.
 _MATCH_PAGE = 100
 _MATCH_CAP = 10_000
 
@@ -217,6 +219,35 @@ class CollectionSource:
                 favourite=summary.collection.favourite,
             )
             for summary in result.items
+        ]
+
+
+class ViewSource:
+    """Saved views, matched by the views module on name."""
+
+    kind = SearchKind.VIEW
+
+    def __init__(self, use_case: ListViews) -> None:
+        self._use_case = use_case
+
+    async def find(
+        self, query: str, limit: int, actor: Actor, *, collection: str | None = None
+    ) -> list[SearchHit]:
+        """Return the person's views matching `query`."""
+        views = await _every_match(
+            lambda after: self._use_case.handle(
+                ListViewsQuery(after=after, limit=_MATCH_PAGE, q=query), actor
+            )
+        )
+        return [
+            SearchHit(
+                kind=self.kind,
+                ref=str(view.id),
+                title=view.name,
+                slug=str(view.slug),
+                group=view.kind.value,
+            )
+            for view in views
         ]
 
 
@@ -446,6 +477,7 @@ def get_search_sources(
     nodes: Annotated[ListNodes, Depends(get_list_nodes_use_case)],
     resolver: Annotated[ResolveCollection, Depends(get_resolve_collection_use_case)],
     collections: Annotated[ListCollections, Depends(get_list_collections_use_case)],
+    views: Annotated[ListViews, Depends(get_list_views_use_case)],
     node_types: Annotated[ListNodeTypes, Depends(get_list_node_types_use_case)],
     presets: Annotated[ListPresets, Depends(get_list_presets_use_case)],
     packs: Annotated[ListExamplePacks, Depends(get_list_example_packs_use_case)],
@@ -462,6 +494,7 @@ def get_search_sources(
     return [
         ItemSource(nodes, resolver, examples, reader),
         CollectionSource(collections),
+        ViewSource(views),
         ItemTypeSource(node_types),
         SavedFieldSource(presets),
         ExamplePackSource(packs),

@@ -21,7 +21,8 @@ test.afterEach(async ({ request }) => {
 });
 
 const popup = searchPopup;
-const HINT = /Type to search items, collections, item types, saved fields, example packs/;
+const HINT =
+	/Type to search items, collections, item types, saved fields, saved views, example packs/;
 const input = (page: Page) => popup(page).getByPlaceholder('Search everything…');
 
 /** The collection page shows its slug in the address. */

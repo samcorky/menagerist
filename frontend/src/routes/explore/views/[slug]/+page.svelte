@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { afterNavigate } from '$app/navigation';
+	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import type { ViewResponse } from '$lib/api/client';
@@ -14,6 +14,17 @@
 
 	let view = $state.raw<ViewResponse | string | null | undefined>(undefined);
 	let attempt = $state(0);
+	// The link of the open view, and those it had here before. A dialog that closes goes back
+	// through the last one; any other way to one of those is to whatever has it now.
+	let link: string | null = null;
+	let earlier: string[] = [];
+	function renamed(changed: ViewResponse) {
+		if (link && link !== changed.slug) earlier = [...earlier, link];
+		link = changed.slug;
+		view = changed;
+	}
+	let goingBack = false;
+	beforeNavigate(({ type }) => void (goingBack = type === 'popstate'));
 
 	// Opened afresh it is as it was saved; come back to, it is as it was left.
 	let cameBack = false;
@@ -22,6 +33,10 @@
 	const slug = $derived(page.params.slug ?? '');
 	$effect(() => {
 		void attempt;
+		// Its link was changed here: it is the one already open.
+		if (slug === link || (goingBack && earlier.includes(slug))) return;
+		link = slug;
+		earlier = [];
 		let stale = false;
 		view = undefined;
 		void readView(slug).then((found) => {
@@ -41,9 +56,9 @@
 {#if view && typeof view === 'object'}
 	{#key view.id}
 		{#if view.setup.kind === 'map'}
-			<ExploreMap saved={view} />
+			<ExploreMap saved={view} onrenamed={renamed} />
 		{:else}
-			<ConnectionsPage saved={view} />
+			<ConnectionsPage saved={view} onrenamed={renamed} />
 		{/if}
 	{/key}
 {:else}
@@ -64,7 +79,10 @@
 							variant="outline"
 							size="sm"
 							class="mt-2 pointer-coarse:h-11"
-							onclick={() => (attempt += 1)}
+							onclick={() => {
+								link = null;
+								attempt += 1;
+							}}
 						>
 							Try again
 						</Button>

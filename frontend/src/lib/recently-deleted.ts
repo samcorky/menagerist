@@ -4,7 +4,7 @@ import { OFFLINE_MESSAGE } from '$lib/offline';
 export const NOTHING_DELETED_MESSAGE = 'Nothing has been deleted.';
 export const DELETED_PAGE_SIZE = 50;
 
-export type DeletedTab = 'items' | 'collections' | 'connections';
+export type DeletedTab = 'items' | 'collections' | 'connections' | 'views';
 
 /** "Deleted just now", "Deleted 5 minutes ago", "Deleted 3 days ago". Elapsed time, not calendar days. */
 export function describeDeleted(deletedAt: string, now: Date): string {

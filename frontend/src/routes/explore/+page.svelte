@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import Page from '$lib/components/page.svelte';
+	import SavedViewsList from '$lib/components/saved-views-list.svelte';
 	import * as Item from '$lib/components/ui/item/index.js';
 	import { ChevronRight, MapPinned, Waypoints } from '@lucide/svelte';
 </script>
@@ -41,4 +42,6 @@
 			{/snippet}
 		</Item.Root>
 	</Item.Group>
+
+	<SavedViewsList />
 </Page>
