@@ -25,7 +25,8 @@
 		TriangleAlert,
 		SearchX,
 		Trash2,
-		X
+		X,
+		Waypoints
 	} from '@lucide/svelte';
 	import ShareIcon from '$lib/components/share-icon.svelte';
 	import { tick, untrack } from 'svelte';
@@ -342,6 +343,13 @@
 	);
 	// "Save as new, linked": `in collection <this>` plus the filters, search text and type.
 	const linkedQuery = $derived(linkedNarrow(canonicalId, adhoc, basics));
+	// The connections map of what is shown here, or of all of it when that is too much for a link.
+	const connectionsMapParams = $derived(
+		withFilter(new URLSearchParams(), {
+			...(linkedQuery ?? linkedNarrow(canonicalId, emptyQuery()) ?? emptyQuery()),
+			sort: []
+		}).toString()
+	);
 	const linkedReason = $derived(linkedBlockReason(canonicalId, adhoc, basics));
 	// A manual collection narrows by search text and type only, and offers only the linked save.
 	const manualNarrowed = $derived(
@@ -1467,6 +1475,14 @@
 				{/if}
 				{#if !unreadable}
 					<ViewToggle mode={mapMode ? 'map' : viewMode} maps={!!tiles} onchange={chooseView} />
+				{/if}
+				{#if collection && !unreadable}
+					<IconButton
+						label="Connections map"
+						href={resolve(`/explore/connections?${connectionsMapParams}`)}
+					>
+						<Waypoints aria-hidden="true" />
+					</IconButton>
 				{/if}
 			</div>
 		</div>

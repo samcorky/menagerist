@@ -318,8 +318,9 @@ describe('words and sizes', () => {
 	it('says what is shown and what is not', () => {
 		expect(shownLine(mapOf('a', []))).toBe('1 item · 0 connections');
 		expect(shownLine(mapOf('ab', [['a', 'b']]))).toBe('2 items · 1 connection');
-		expect(leftOutLine(true)).toContain('furthest');
-		expect(leftOutLine(false)).toContain('start from one item');
+		expect(leftOutLine(true, true)).toContain('furthest');
+		expect(leftOutLine(false, true)).toContain('Narrow it');
+		expect(leftOutLine(false, false)).toContain('most connected');
 	});
 
 	it('counts the item types, the most common first', () => {

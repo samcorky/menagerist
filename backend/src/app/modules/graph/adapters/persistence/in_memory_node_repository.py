@@ -413,6 +413,28 @@ class InMemoryNodeRepository:
         counts = {i: len(self.connected(i, scope)) for i in node_ids}
         return {i: count for i, count in counts.items() if count}
 
+    async def most_connected(
+        self,
+        *,
+        scope: ContentFilter,
+        limit: int,
+        relationships: collections.abc.Collection[str] | None = None,
+    ) -> builtins.list[uuid.UUID]:
+        """Ids of live items, the most connected first (ties by id), up to `limit`."""
+
+        def found(node_id: uuid.UUID) -> int:
+            return sum(
+                relationships is None or edge.type in relationships
+                for edge, _ in self.connected(node_id, scope)
+            )
+
+        live = [
+            node.id
+            for node in self._nodes.values()
+            if not node.is_deleted and scope.covers(node.owner_id)
+        ]
+        return sorted(live, key=lambda i: (-found(i), i))[:limit]
+
     async def search(
         self,
         *,

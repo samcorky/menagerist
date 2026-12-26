@@ -27,10 +27,13 @@ export function shownLine(
 }
 
 /** What was left out, and how to see it. */
-export function leftOutLine(started: boolean): string {
-	return started
-		? 'There is more than fits, so the furthest are left out. Try fewer steps, or narrow it with a filter.'
-		: 'There is more than fits. Narrow it with a filter, or start from one item.';
+export function leftOutLine(started: boolean, narrowed: boolean): string {
+	if (started) {
+		return 'There is more than fits, so the furthest are left out. Try fewer steps, or narrow it with a filter.';
+	}
+	return narrowed
+		? 'There is more than fits. Narrow it with a filter, or start from one item.'
+		: 'There is more than fits, so your most connected items come first. Search, filter or start from one item to see the rest.';
 }
 
 /** How many items of each type there are, the most common first: the key to the colours. */

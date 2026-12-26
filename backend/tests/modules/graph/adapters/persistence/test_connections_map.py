@@ -124,6 +124,27 @@ async def test_connections_are_counted_for_each_item(repos: GraphRepos) -> None:
     assert counts == {a.id: 2, b.id: 2}
 
 
+async def test_the_most_connected_come_first(repos: GraphRepos) -> None:
+    """Then by id, down to those with none; only what is live and theirs counts."""
+    a, b, c, d = [await _item(repos, name) for name in "abcd"]
+    gone, theirs = await _item(repos, "gone"), await _item(repos, "t", OTHER)
+    await _join(repos, c, d)
+    await _join(repos, d, a, "with")
+    for _ in range(3):
+        await _join(repos, b, gone)
+        await _join(repos, b, theirs)
+        await _join(repos, b, a, owner=OTHER)
+    gone.soft_delete()
+    await repos.nodes.save(gone)
+
+    async def most(**options: Any) -> list[uuid.UUID]:  # noqa: ANN401
+        return await repos.nodes.most_connected(scope=SCOPE, **{"limit": 9, **options})
+
+    assert await most() == [d.id, a.id, c.id, b.id]
+    assert await most(limit=1) == [d.id]
+    assert await most(relationships={"by"}) == [c.id, d.id, a.id, b.id]
+
+
 async def test_only_connections_with_both_ends_there_are_between(
     repos: GraphRepos,
 ) -> None:

@@ -65,7 +65,8 @@ test('explore: the connections map goes out from an item, or shows a search', as
 
 	await page.goto('/explore');
 	await page.getByRole('link', { name: 'Connections map' }).click();
-	await expect(page.getByText('Choose an item to start from')).toBeVisible();
+	// With nothing asked for, everything is there.
+	await expect(page.getByRole('status').filter({ hasText: /^\d.* items · / })).toBeVisible();
 
 	await page.getByRole('combobox', { name: 'Start from' }).click();
 	await page.getByPlaceholder('Search items…').fill(`Alien ${word}`);
@@ -89,6 +90,7 @@ test('explore: the connections map goes out from an item, or shows a search', as
 	// Without a start, a search shows what it finds and the connections among them.
 	await page.getByRole('button', { name: 'Clear start' }).click();
 	await page.getByRole('searchbox', { name: 'Search your items' }).fill(word);
+	await expect(page).toHaveURL(new RegExp(`q=${word}`));
 	await expect(line).toHaveText('4 items · 3 connections');
 
 	// The search goes along to the other view, and back.

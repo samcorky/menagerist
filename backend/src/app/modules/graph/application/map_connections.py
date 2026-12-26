@@ -43,6 +43,8 @@ MAX_STEPS: Final = 3
 class MapConnectionsQuery:
     """What to show: around `start`, or with none, the items the query matches.
 
+    With no start and no condition that is everything, the most connected first.
+
     `relationships` keeps connections of those types and their subtypes; `None` keeps
     all. The query (a condition tree as JSON) also says which items may be shown
     around a start.
@@ -106,8 +108,7 @@ class MapConnections(
         """Return the items and their connections.
 
         Raises:
-            InvalidQueryError: For a malformed query, steps or limit out of range, or
-                neither a start nor a condition.
+            InvalidQueryError: For a malformed query, or steps or limit out of range.
             NodeNotFoundError: If the start is not one of the caller's live items.
         """
         _check(query)
@@ -123,9 +124,11 @@ class MapConnections(
         elif resolved.query.where is not None:
             steps, more = await self._matching(query.limit, resolved, scope)
         else:
-            raise InvalidQueryError(
-                "Choose an item to start from, or a filter.", path="where"
+            ids = await self._repos.nodes.most_connected(
+                scope=scope, limit=query.limit + 1, relationships=relationships
             )
+            steps = dict.fromkeys(ids[: query.limit])
+            more = len(ids) > query.limit
         items = await self._items(steps, scope)
         edges, cut = await self._joining(items, scope, relationships)
         logger.debug("connections mapped", items=len(items), connections=len(edges))
@@ -146,7 +149,8 @@ class MapConnections(
         """The connections among the items, and whether any were left out.
 
         When there are too many, the ones that lead from the start to each item come
-        first, or an item would be drawn with nothing to say why it is there.
+        first, or an item would be drawn with nothing to say why it is there. Without a
+        start, one for each item does.
         """
         ids = [item.node.id for item in items]
         edges = await self._repos.edges.between(
@@ -164,8 +168,35 @@ class MapConnections(
                 relationships=relationships,
             )
             kept.update((edge.id, edge) for edge in leading)
+        if not kept:
+            kept = await self._one_each(ids, edges, scope, relationships)
         kept.update((edge.id, edge) for edge in edges)
         return list(kept.values())[:MAX_CONNECTIONS], True
+
+    async def _one_each(
+        self,
+        ids: list[uuid.UUID],
+        edges: list[Edge],
+        scope: ContentFilter,
+        relationships: frozenset[str] | None,
+    ) -> dict[uuid.UUID, Edge]:
+        """A connection for every item that has one among the others."""
+        kept: dict[uuid.UUID, Edge] = {}
+        bare = set(ids)
+        while edges and bare:
+            for edge in edges:
+                if edge.source_id in bare or edge.target_id in bare:
+                    kept[edge.id] = edge
+                    bare -= {edge.source_id, edge.target_id}
+            # Those whose connections were all too far down the list to be read.
+            edges = await self._repos.edges.between(
+                sorted(bare),
+                other_ends=ids,
+                scope=scope,
+                limit=MAX_CONNECTIONS,
+                relationships=relationships,
+            )
+        return kept
 
     async def _around(
         self,
