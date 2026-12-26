@@ -64675,6 +64675,12 @@
           {
             "name": "Signings",
             "setup": {
+              "connections": [
+                {
+                  "outgoing": true,
+                  "type": "at"
+                }
+              ],
               "field": {
                 "key": "signed_on",
                 "on": "connection",
@@ -78153,6 +78159,22 @@
             "title": "Oldest First",
             "description": "Which way it reads.",
             "default": false
+          },
+          "connections": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ViewConnectionKind"
+                },
+                "type": "array",
+                "maxItems": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connections",
+            "description": "The kinds of connection said under each event, in order; none if null."
           }
         },
         "additionalProperties": false,
@@ -78164,6 +78186,12 @@
         "description": "A timeline as it was saved.",
         "examples": [
           {
+            "connections": [
+              {
+                "outgoing": true,
+                "type": "at"
+              }
+            ],
             "field": {
               "key": "signed_on",
               "on": "connection",
@@ -80191,6 +80219,35 @@
           {
             "current_version": "1.2.3",
             "name": "menagerist"
+          }
+        ]
+      },
+      "ViewConnectionKind": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Type",
+            "description": "The slug of the connection type."
+          },
+          "outgoing": {
+            "type": "boolean",
+            "title": "Outgoing",
+            "description": "Whether it goes from the item to another.",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "ViewConnectionKind",
+        "description": "A kind of connection said under a timeline's events.",
+        "examples": [
+          {
+            "outgoing": true,
+            "type": "at"
           }
         ]
       },

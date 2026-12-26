@@ -246,9 +246,27 @@ export interface TimelineChoices {
 	/** The one date field shown, as `item/released/`. */
 	field: string | null;
 	oldestFirst: boolean;
+	/** The kinds of connection said under each event, in order. */
+	details: ConnectionKind[];
 }
 
-export const NO_CHOICES: TimelineChoices = { within: null, field: null, oldestFirst: false };
+export const NO_CHOICES: TimelineChoices = {
+	within: null,
+	field: null,
+	oldestFirst: false,
+	details: []
+};
+
+/** The kinds of connection an address holds, as `to:at,from:signed-by`; one that is not, left out. */
+export function readDetails(value: string | null | undefined): ConnectionKind[] {
+	const kinds = (value ?? '').split(',').flatMap((part) => {
+		const [way, type] = [part.slice(0, part.indexOf(':')), part.slice(part.indexOf(':') + 1)];
+		return (way === 'to' || way === 'from') && type && part.includes(':')
+			? [{ type, outgoing: way === 'to' }]
+			: [];
+	});
+	return kinds.filter((kind, n) => kinds.findIndex((k) => kindKey(k) === kindKey(kind)) === n);
+}
 
 /** The choices an address holds. */
 export function timelineChoices(params: URLSearchParams): TimelineChoices {
@@ -256,15 +274,17 @@ export function timelineChoices(params: URLSearchParams): TimelineChoices {
 	return {
 		within: readPeriod(params.get('period')),
 		field: field && fieldValue(field),
-		oldestFirst: params.get('order') === 'oldest'
+		oldestFirst: params.get('order') === 'oldest',
+		details: readDetails(params.get('details'))
 	};
 }
 
 /** The choices as an address holds them, an empty one taken out. */
-export const choiceParams = ({ within, field, oldestFirst }: TimelineChoices) => ({
+export const choiceParams = ({ within, field, oldestFirst, details }: TimelineChoices) => ({
 	period: within ?? '',
 	date: field ?? '',
-	order: oldestFirst ? 'oldest' : ''
+	order: oldestFirst ? 'oldest' : '',
+	details: details.map(kindKey).join(',')
 });
 
 const plural = (count: number, one: string, many: string) =>

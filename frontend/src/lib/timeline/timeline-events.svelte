@@ -107,7 +107,7 @@
 										{const more = $derived(moreLine(joined.items.length, joined.total))}
 										{#if n > 0}<span aria-hidden="true" class="mx-1">·</span>{/if}
 										<span>
-											{`${readFrom(joined.type, joined.outgoing, relationships)} `}
+											{readFrom(joined.type, joined.outgoing, relationships)}
 											{#each joined.items as named, m (named.id)}
 												{m > 0 ? ', ' : ''}{@render link(named)}
 											{/each}
