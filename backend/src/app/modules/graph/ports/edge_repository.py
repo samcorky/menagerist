@@ -60,10 +60,12 @@ class EdgeRepository(Protocol):
         scope: ContentFilter,
         limit: int,
         relationships: Collection[str] | None = None,
+        other_ends: Collection[uuid.UUID] | None = None,
     ) -> builtins.list[Edge]:
         """Live edges with both ends in `node_ids`, by id, at most `limit`.
 
-        `relationships` keeps edges of those types: `None` keeps all.
+        `relationships` keeps edges of those types: `None` keeps all. With
+        `other_ends`, one end is in `node_ids` and the other in those.
         """
         ...
 

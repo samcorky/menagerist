@@ -918,7 +918,8 @@ class ConnectionsMapResponse(BaseModel):
         description="The items, nearest to the start first."
     )
     connections: list[ConnectionsMapEdgeResponse] = Field(
-        description="Every connection between two of the items, at most 2,000."
+        description="The connections between two of the items, at most 2,000; only "
+        + "those of the types in `relationships`, if it was given."
     )
     truncated: bool = Field(
         description="True when items or connections were left out for the limits."

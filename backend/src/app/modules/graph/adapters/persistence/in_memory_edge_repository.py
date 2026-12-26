@@ -163,13 +163,17 @@ class InMemoryEdgeRepository:
         scope: ContentFilter,
         limit: int,
         relationships: Collection[str] | None = None,
+        other_ends: Collection[uuid.UUID] | None = None,
     ) -> builtins.list[Edge]:
         """Live edges with both ends in `node_ids`, by id, at most `limit`."""
+        others = node_ids if other_ends is None else other_ends
         found = [
             edge
             for edge in self._visible(scope)
-            if edge.source_id in node_ids
-            and edge.target_id in node_ids
+            if (
+                (edge.source_id in node_ids and edge.target_id in others)
+                or (edge.target_id in node_ids and edge.source_id in others)
+            )
             and (relationships is None or edge.type in relationships)
         ]
         return sorted(found, key=lambda edge: edge.id)[:limit]

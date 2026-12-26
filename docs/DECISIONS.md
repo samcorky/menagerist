@@ -3540,5 +3540,5 @@ The connections map (#752) needs every item around one, whatever the connection'
 - **`POST /nodes/connections`** answers with items and connections. With `start`, it goes up to three steps from it; without, it shows what a filter finds. Neither is refused: a whole library is not something this draws.
 - **A step at a time, not a recursive query.** Each step asks for the items one connection from the last ones, without those already found, and only as many as there is room for. So what is left out at the limit is always the furthest away, and one very connected item cannot make the database walk thousands of routes. The existing `reach` follows one connection type one way, to any depth, which is a different question.
 - **The filter decides what may be shown, and gone through.** An item it leaves out ends that branch, or the map would show two items with nothing between them. The start is always shown.
-- **At most 500 items and 2,000 connections,** with `truncated` when there were more.
+- **At most 500 items and 2,000 connections,** with `truncated` when there were more. The connections that lead from the start to each item are kept first, so that every item drawn is joined to something.
 - **Each item says how many connections it has in all,** counted live to live, so a dot can be sized by it and can say that there is more to see than is drawn.

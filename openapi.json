@@ -60309,7 +60309,7 @@
             },
             "type": "array",
             "title": "Connections",
-            "description": "Every connection between two of the items, at most 2,000."
+            "description": "The connections between two of the items, at most 2,000; only those of the types in `relationships`, if it was given."
           },
           "truncated": {
             "type": "boolean",

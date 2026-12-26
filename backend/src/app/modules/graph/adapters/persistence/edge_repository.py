@@ -201,17 +201,22 @@ class SqlAlchemyEdgeRepository:
         scope: ContentFilter,
         limit: int,
         relationships: Collection[str] | None = None,
+        other_ends: Collection[uuid.UUID] | None = None,
     ) -> builtins.list[Edge]:
         """Live edges with both ends in `node_ids`, by id, at most `limit`."""
         logger.debug("listing edges between nodes", nodes=len(node_ids))
-        ends = cast(list(node_ids), ARRAY(UUID))
+        source, target = EdgeModel.source_id, EdgeModel.target_id
+        near = cast(list(node_ids), ARRAY(UUID))
+        joined = and_(source == any_(near), target == any_(near))
+        if other_ends is not None:
+            far = cast(list(other_ends), ARRAY(UUID))
+            joined = or_(
+                and_(source == any_(near), target == any_(far)),
+                and_(target == any_(near), source == any_(far)),
+            )
         stmt = (
             select(EdgeModel)
-            .where(
-                _in_scope(scope),
-                EdgeModel.source_id == any_(ends),
-                EdgeModel.target_id == any_(ends),
-            )
+            .where(_in_scope(scope), joined)
             .order_by(EdgeModel.id)
             .limit(limit)
         )

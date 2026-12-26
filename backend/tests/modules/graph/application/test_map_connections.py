@@ -189,7 +189,35 @@ async def test_an_item_deleted_meanwhile_is_left_out(
         return [node for node in await read(**options) if node.id != b.id]
 
     monkeypatch.setattr(world.repos.nodes, "list", late)
-    assert _names(await world.map(start=a.id)) == {"a": 0}
+    found = await world.map(start=a.id, covers=True)
+    assert _names(found) == {"a": 0}
+    # Nor is there a connection to it, which would lead nowhere.
+    assert found.connections == []
+
+
+async def test_the_connections_that_lead_to_an_item_are_kept_first(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Even the newest, or it would be drawn with nothing joining it to the start."""
+    monkeypatch.setattr(map_connections, "MAX_CONNECTIONS", 3)
+    a, b, c, d = await world.items("a", "b", "c", "d")
+    for kind in ("one", "two", "three", "four"):
+        await world.join(b, c, kind)
+    leading = [await world.join(a, b), await world.join(c, a), await world.join(d, c)]
+    found = await world.map(start=a.id, steps=2)
+    assert {e.id for e in found.connections} == {e.id for e in leading}
+    assert found.truncated
+
+
+async def test_a_connection_type_that_has_gone_is_said(world: World) -> None:
+    """A remembered address would otherwise look like an item with no connections."""
+    a, b = await world.items("a", "b")
+    await world.join(a, b)
+    found = await world.map(start=a.id, relationships=frozenset({"gone\x00"}))
+    assert _names(found) == {"a": 0}
+    [warning] = found.warnings
+    assert warning.path == "relationships"
+    assert "no longer exists" in warning.message
 
 
 @pytest.mark.parametrize("options", [{"steps": 0}, {"steps": 4}, {"limit": 0}, {}])

@@ -141,3 +141,5 @@ async def test_only_connections_with_both_ends_there_are_between(
     assert await between() == [first.id, second.id]
     assert await between(limit=1) == [first.id]
     assert await between(relationships={"with"}) == [second.id]
+    third = await _join(repos, c, a)
+    assert (await between(other_ends=[c.id]))[-1:] == [third.id]

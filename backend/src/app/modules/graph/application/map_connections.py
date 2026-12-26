@@ -115,7 +115,7 @@ class MapConnections(
         resolved, warnings = await prepare_query(
             self._repos, query.query, self._today(), scope=scope
         )
-        relationships = await self._with_subtypes(query.relationships, scope)
+        relationships, unknown = await self._types(query.relationships, scope)
         if query.start is not None:
             steps, more = await self._around(
                 query.start, query, resolved, relationships, scope
@@ -126,17 +126,46 @@ class MapConnections(
             raise InvalidQueryError(
                 "Choose an item to start from, or a filter.", path="where"
             )
-        edges = await self._repos.edges.between(
-            steps, scope=scope, limit=MAX_CONNECTIONS + 1, relationships=relationships
-        )
-        logger.debug("connections mapped", items=len(steps), connections=len(edges))
+        items = await self._items(steps, scope)
+        edges, cut = await self._joining(items, scope, relationships)
+        logger.debug("connections mapped", items=len(items), connections=len(edges))
         return MapConnectionsResult(
-            items=await self._items(steps, scope),
-            connections=edges[:MAX_CONNECTIONS],
-            truncated=more or len(edges) > MAX_CONNECTIONS,
-            warnings=warnings,
-            covers=await self._covers(list(steps), actor),
+            items=items,
+            connections=edges,
+            truncated=more or cut,
+            warnings=[*warnings, *unknown],
+            covers=await self._covers([item.node.id for item in items], actor),
         )
+
+    async def _joining(
+        self,
+        items: list[MappedItem],
+        scope: ContentFilter,
+        relationships: frozenset[str] | None,
+    ) -> tuple[list[Edge], bool]:
+        """The connections among the items, and whether any were left out.
+
+        When there are too many, the ones that lead from the start to each item come
+        first, or an item would be drawn with nothing to say why it is there.
+        """
+        ids = [item.node.id for item in items]
+        edges = await self._repos.edges.between(
+            ids, scope=scope, limit=MAX_CONNECTIONS + 1, relationships=relationships
+        )
+        if len(edges) <= MAX_CONNECTIONS:
+            return edges, False
+        kept: dict[uuid.UUID, Edge] = {}
+        for step in range(1, MAX_STEPS + 1):
+            leading = await self._repos.edges.between(
+                [item.node.id for item in items if item.steps == step - 1],
+                other_ends=[item.node.id for item in items if item.steps == step],
+                scope=scope,
+                limit=MAX_CONNECTIONS,
+                relationships=relationships,
+            )
+            kept.update((edge.id, edge) for edge in leading)
+        kept.update((edge.id, edge) for edge in edges)
+        return list(kept.values())[:MAX_CONNECTIONS], True
 
     async def _around(
         self,
@@ -177,13 +206,23 @@ class MapConnections(
         )
         return {hit.node.id: None for hit in hits[:limit]}, len(hits) > limit
 
-    async def _with_subtypes(
+    async def _types(
         self, slugs: frozenset[str] | None, scope: ContentFilter
-    ) -> frozenset[str] | None:
+    ) -> tuple[frozenset[str] | None, list[QueryWarning]]:
+        """The types asked for that exist, with subtypes, and those that do not."""
         if not slugs:
-            return slugs
+            return slugs, []
         types = await load_edge_types(self._repos, scope)
-        return slugs | {str(t.slug) for t in types if t.parent in slugs}
+        known = frozenset(
+            str(t.slug) for t in types if str(t.slug) in slugs or t.parent in slugs
+        )
+        return known, [
+            QueryWarning(
+                path="relationships",
+                message=f"The connection type '{slug}' no longer exists.",
+            )
+            for slug in sorted(slugs - known)
+        ]
 
     async def _items(
         self, steps: Mapping[uuid.UUID, int | None], scope: ContentFilter
