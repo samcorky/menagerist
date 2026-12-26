@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import periodContract from '$shared/contracts/timeline-periods.json';
 import type { TimelineEventResponse } from '$lib/api/client';
+import { hasConnectedDates, setConnectedDates } from '$lib/timeline/connected';
 import {
 	barsFor,
 	countLine,
@@ -34,7 +35,8 @@ function own(date: string, label = 'Released', key = 'released'): TimelineEventR
 		position: 0,
 		item: POSTER,
 		other: null,
-		connection_id: null
+		connection_id: null,
+		through: null
 	};
 }
 function joined(type: string, date = '2019-10-12'): TimelineEventResponse {
@@ -44,7 +46,8 @@ function joined(type: string, date = '2019-10-12'): TimelineEventResponse {
 		position: 0,
 		item: POSTER,
 		other: RIDLEY,
-		connection_id: 'c'
+		connection_id: 'c',
+		through: null
 	};
 }
 const read = (event: TimelineEventResponse, about: string | null) => {
@@ -80,9 +83,48 @@ describe('an event in words', () => {
 		expect(eventWords(event, TYPES, 'ridley').detail).toBe('signed by');
 	});
 
+	it('reads the date of a connected item through its connection', () => {
+		const words = (type: string, outgoing: boolean) => {
+			const event = { ...own('2015', 'Date'), item: item('gig'), through: { type, outgoing } };
+			const { subject, what, object, detail } = eventWords(event, TYPES, 'ridley');
+			return [subject, what, object?.name, detail];
+		};
+		expect(words('signed-by', true)).toEqual([null, 'Signed by', 'gig', 'Date']);
+		expect(words('signed-by', false)).toEqual([null, 'Signed', 'gig', 'Date']);
+	});
+
 	it('tells each date of one item from the others', () => {
 		const events = [own('1979'), own('1979', 'Shown', 'shown'), joined('signed-by')];
 		expect(new Set(events.map(eventKey)).size).toBe(3);
+	});
+});
+
+describe('dates of connected items', () => {
+	const stored = new Map<string, string>();
+	beforeEach(() => {
+		stored.clear();
+		vi.stubGlobal('localStorage', {
+			getItem: (key: string) => stored.get(key) ?? null,
+			setItem: (key: string, value: string) => void stored.set(key, value)
+		});
+	});
+	afterEach(() => vi.unstubAllGlobals());
+
+	it('are chosen for each type of item, and one with none', () => {
+		expect(hasConnectedDates('person')).toBe(false);
+		setConnectedDates('person', true);
+		setConnectedDates(null, true);
+		expect([hasConnectedDates('person'), hasConnectedDates('film')]).toEqual([true, false]);
+		setConnectedDates('person', false);
+		expect([hasConnectedDates('person'), hasConnectedDates(null)]).toEqual([false, true]);
+	});
+
+	it('are left out where what is stored makes no sense', () => {
+		setConnectedDates(null, true);
+		for (const odd of ['{oops', '{}', 'null']) {
+			for (const key of stored.keys()) stored.set(key, odd);
+			expect(hasConnectedDates(null)).toBe(false);
+		}
 	});
 });
 

@@ -154,6 +154,42 @@ async def test_one_items_timeline_can_have_the_dates_of_what_it_joins(
     assert _values(await _events(repos, _of(about=own.id))) == ["1999", "2001"]
 
 
+async def test_a_connections_own_date_stands_for_the_item_it_joins(
+    repos: GraphRepos,
+) -> None:
+    """A signing has a date; a connection without one is placed by what it joins."""
+    ridley = await _item(repos, "Ridley", "person")
+    poster = await _item(repos, "Alien poster", released="1979")
+    gig = await _item(repos, "Q and A", released="2015-06-12")
+    await _signed(repos, poster, ridley, "2019-10-12")
+    await _signed(repos, gig, ridley)
+    of = _of(about=ridley.id, connected=True)
+
+    assert _values(await _events(repos, of)) == ["2015-06-12", "2019-10-12"]
+    # The first is through the connection that has no date, which says how it is read.
+    first, second = await _events(repos, of)
+    assert (first.through, first.source_id, first.target_id) == (
+        "signed-by",
+        gig.id,
+        ridley.id,
+    )
+    assert second.through is None
+    designed = await _signed(repos, ridley, poster, type="designed")
+    joined = (await _events(repos, of))[0]
+    assert (joined.value, joined.through) == ("1979", "designed")
+    assert joined.source_id == designed.source_id
+    # Joined twice without a date it is still there once.
+    await _signed(repos, poster, ridley, type="owned-by")
+    assert _values(await _events(repos, of)) == ["1979", "2015-06-12", "2019-10-12"]
+    assert (await _events(repos, of))[0].through == "designed"
+    # What says when it was signed is not a date, so the connection has none.
+    await _signed(repos, poster, ridley, "some day")
+    assert _values(await _events(repos, of)) == ["1979", "2015-06-12", "2019-10-12"]
+    # With no date looked for on connections, none of them has one.
+    items_only = _of(about=ridley.id, connected=True, fields=(RELEASED,))
+    assert _values(await _events(repos, items_only)) == ["1979", "2015-06-12"]
+
+
 async def test_dates_of_every_exactness_are_in_order(repos: GraphRepos) -> None:
     """A year on its own comes before its months, and the other way round reversed."""
     dates = ["1979-05-25", "1979", "1980", "1979-05", "1978-12-31"]

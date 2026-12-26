@@ -233,3 +233,40 @@ test('timeline: a page of Explore, kept by name', async ({ page, request }) => {
 	const kept = page.locator('[data-slot=item]', { hasText: `Signings ${word}` });
 	await expect(kept).toContainText('Timeline');
 });
+
+test('timeline: a person can have the dates of what they are connected to', async ({
+	page,
+	request
+}) => {
+	const word = `ink${Date.now()}`;
+	const { people, slug } = await signedPoster(request, word);
+	const ridley = people['Ridley Scott'];
+	// A connection with no date of its own, to an item with one.
+	const gig = await makeItem(request, `Alien screening ${word}`, slug);
+	await request.patch(`/api/v1/nodes/${gig.id}`, { data: { attributes: { printed: '2015-06' } } });
+	const joined = await request.post('/api/v1/edges', {
+		data: { source_id: ridley, target_id: gig.id, type: 'related-to' }
+	});
+	expect(joined.status(), await joined.text()).toBe(201);
+
+	await page.goto(`/items/${ridley}`);
+	const card = page.getByTestId('item-timeline');
+	const events = card.locator('ol').getByRole('listitem');
+	await expect(events).toHaveText([/Signed\s+Alien poster/]);
+	const choice = card.getByRole('checkbox', { name: 'Dates of connected items' });
+	// It stays under the finger while the dates are read, and says when they would not load.
+	await page.route('**/nodes/timeline', (route) => route.abort());
+	await choice.click();
+	await expect(card.getByRole('alert')).toContainText("Couldn't read these dates.");
+	await expect(choice).toBeFocused();
+	await page.unroute('**/nodes/timeline');
+	await card.getByRole('button', { name: 'Try again' }).click();
+	// The signature has a date, so when the poster was printed is not one of them.
+	await expect(events).toHaveText([/Alien screening .*June 2015/s, /Signed\s+Alien poster/]);
+	await shoot(page, 'connected', 'item-timeline');
+	await page.reload();
+	await expect(choice).toBeChecked();
+	await expect(events).toHaveCount(2);
+	await choice.click();
+	await expect(events).toHaveCount(1);
+});

@@ -19,7 +19,7 @@ from sqlalchemy import (
     tuple_,
     union_all,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID, distinct_on
 from sqlalchemy.orm import aliased
 
 from app.modules.graph.adapters.persistence.models import EdgeModel, NodeModel
@@ -57,6 +57,12 @@ if TYPE_CHECKING:
     )
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    # The ends of the connection a date is on, or of the one that joins its item to the
+    # timeline's, whose type is then given too.
+    type _Joined = tuple[
+        SQLColumnExpression[Any], SQLColumnExpression[Any], SQLColumnExpression[Any]
+    ]
+
     from app.modules.graph.ports.external_conditions import ExternalConditions
     from app.modules.graph.ports.timeline_repository import TimelineOf
     from app.shared_kernel.content_filter import ContentFilter
@@ -90,12 +96,17 @@ def _field_rows(fields: Sequence[DateField], name: str) -> TableValuedAlias:
     )
 
 
+def _labelled(joined: _Joined) -> Iterator[ColumnElement[Any]]:
+    names = ("source", "target", "through")
+    return (part.label(name) for part, name in zip(joined, names, strict=True))
+
+
 def _dated(
     holders: Select[Any],
     model: type[NodeModel | EdgeModel],
     fields: Sequence[DateField],
     on: DateOn,
-    ends: tuple[SQLColumnExpression[Any], SQLColumnExpression[Any]],
+    joined: _Joined,
 ) -> list[Select[*tuple[Any, ...]]]:
     """Read each date in `fields` from the rows of `holders`.
 
@@ -145,8 +156,7 @@ def _dated(
             field.c.sub_key.label("sub_key"),
             position.label("position"),
             text.label("value"),
-            ends[0].label("source"),
-            ends[1].label("target"),
+            *_labelled(joined),
             maintain_column_froms=True,
         )
 
@@ -158,7 +168,7 @@ def _dated(
 
 
 def _beyond_type(
-    holders: Select[Any], of: TimelineOf, nothing: ColumnElement[Any]
+    holders: Select[Any], of: TimelineOf, joined: _Joined
 ) -> Select[*tuple[Any, ...]]:
     """Read each date in the fields that one item has beyond its type's."""
     properties = NodeModel.extra_schema["properties"]
@@ -202,8 +212,7 @@ def _beyond_type(
             literal("", Text).label("sub_key"),
             literal(0, Integer).label("position"),
             text.label("value"),
-            nothing.label("source"),
-            nothing.label("target"),
+            *_labelled(joined),
             maintain_column_froms=True,
         )
     )
@@ -281,29 +290,60 @@ class SqlAlchemyTimelineRepository:
             matching = items.cte("matching").prefix_with("MATERIALIZED")
             items = select(NodeModel.id).join(matching, matching.c.id == NodeModel.id)
         connections = self._connections(of, scope, matching)
+        no_id, no_type = cast(null(), UUID(as_uuid=True)), cast(null(), Text)
+        joined: _Joined = (no_id, no_id, no_type)
+        on_connections = _dated(
+            connections,
+            EdgeModel,
+            of.fields,
+            DateOn.CONNECTION,
+            (EdgeModel.source_id, EdgeModel.target_id, no_type),
+        )
         if of.about is not None:
-            source, target = EdgeModel.source_id, EdgeModel.target_id
-            wanted = NodeModel.id == of.about
+            items = select(NodeModel.id).where(_live(NodeModel, scope))
             if of.connected:
-                joined = connections.with_only_columns(
-                    case((source == of.about, target), else_=source),
-                    maintain_column_froms=True,
+                if on_connections:
+                    own = union_all(*on_connections).cte("on_connections")
+                    on_connections = [select(own)]
+                    connections = connections.where(
+                        EdgeModel.id.not_in(select(own.c.holder))
+                    )
+                source, target = EdgeModel.source_id, EdgeModel.target_id
+                far = case((source == of.about, target), else_=source)
+                # One item may be joined twice; the first connection speaks for it.
+                through = (
+                    connections.where(source != target)
+                    .with_only_columns(
+                        far.label("item"),
+                        source.label("source"),
+                        target.label("target"),
+                        EdgeModel.type.label("type"),
+                        maintain_column_froms=True,
+                    )
+                    .ext(distinct_on(far))
+                    .order_by(far, EdgeModel.id)
+                    .cte("through")
                 )
-                wanted = or_(wanted, NodeModel.id.in_(joined))
-            items = select(NodeModel.id).where(_live(NodeModel, scope), wanted)
-        nothing = cast(null(), UUID(as_uuid=True))
+                # From the few there are to the items: the other way reads every item.
+                them = union_all(
+                    select(literal(of.about).label("item"), *_labelled(joined)),
+                    select(
+                        through.c.item,
+                        *_labelled(
+                            (through.c.source, through.c.target, through.c.type)
+                        ),
+                    ),
+                ).cte("them")
+                items = items.join(them, them.c.item == NodeModel.id)
+                joined = (them.c.source, them.c.target, them.c.through)
+            else:
+                items = items.where(NodeModel.id == of.about)
         reads = [
-            *_dated(items, NodeModel, of.fields, DateOn.ITEM, (nothing, nothing)),
-            *_dated(
-                connections,
-                EdgeModel,
-                of.fields,
-                DateOn.CONNECTION,
-                (EdgeModel.source_id, EdgeModel.target_id),
-            ),
+            *_dated(items, NodeModel, of.fields, DateOn.ITEM, joined),
+            *on_connections,
         ]
         if of.extra_keys is None or of.extra_keys:
-            reads.append(_beyond_type(items, of, nothing))
+            reads.append(_beyond_type(items, of, joined))
         return union_all(*reads).cte("dates") if reads else None
 
     async def _run(self, stmt: Executable, of: TimelineOf) -> Result[Any]:
@@ -369,6 +409,7 @@ class SqlAlchemyTimelineRepository:
                 position=r.position,
                 source_id=r.source,
                 target_id=r.target,
+                through=r.through,
             )
             for r in await self._run(stmt, of)
         ]

@@ -108,6 +108,23 @@ def test_a_poster_is_shown_gaining_its_signatures(shelf: Shelf) -> None:
     assert [e["date"] for e in newest] == ["2023-05-01", "2019-10", "1979"]
 
 
+def test_a_connected_items_date_says_how_it_is_joined(shelf: Shelf) -> None:
+    """From the person, a poster designed on no known date is placed by its printing."""
+    ellen = shelf.made("nodes", name="Ellen")
+    shelf.made("edge-types", slug="designed", label="Designed")
+    shelf.made("edges", source_id=ellen, target_id=shelf.poster, type="designed")
+
+    assert shelf.ask(about=ellen)["events"] == []
+    (event,) = shelf.ask(about=ellen, connected=True)["events"]
+    assert (event["date"], event["item"]["name"], event["other"]) == (
+        "1979",
+        "Alien",
+        None,
+    )
+    assert event["through"] == {"type": "designed", "outgoing": True}
+    assert event["connection_id"] is None
+
+
 def test_a_page_is_followed_by_its_cursor(shelf: Shelf) -> None:
     """Which another order refuses, as it does one that is made up."""
     page = shelf.ask(limit=2, start="1979", end="2019")

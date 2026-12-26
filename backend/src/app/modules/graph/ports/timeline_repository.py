@@ -24,7 +24,7 @@ class TimelineOf:
     Those in `fields`, on the items `resolved` matches and on the connections with such
     an item at either end. With `about` it is one item's: its own and those of its
     connections, where `resolved` says which connected items count. `connected` adds the
-    dates of those items themselves.
+    dates of the items themselves, where the connection has none of its own.
 
     An item can have date fields of its own beyond its type's (`Node.extra_schema`).
     `extra_keys` keeps to the ones called that; `None` counts them all.
