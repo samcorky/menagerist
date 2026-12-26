@@ -183,9 +183,11 @@
 	let reach = $derived(reachChoices(nodeId, edges, edgeTypes));
 	// Changes when a connection is added or removed, so the trail and contents fetch again.
 	let reachKey = $derived(edges.map((e) => e.id).join());
+	// Counts up once the server has removed one: it leaves `edges` before that.
+	let edgesRemoved = $state(0);
 	// A date may be on the item or on any of its connections.
 	const timelineKey = $derived(
-		[node?.updated_at, ...edges.map((e) => `${e.id}@${e.updated_at}`)].join()
+		[edgesRemoved, node?.updated_at, ...edges.map((e) => `${e.id}@${e.updated_at}`)].join()
 	);
 	let nodeSchema = $derived(effectiveSchema(nodeTypes.find((nt) => nt.slug === node?.type)));
 	// An item the connections say most about shows them before its fields (#1079).
@@ -1099,6 +1101,7 @@
 		await Promise.all(
 			created.map((edge) => deleteEdge({ path: { edge_id: edge.id } }).catch(() => undefined))
 		);
+		edgesRemoved += 1;
 	}
 
 	function edgeTypeSchemaOf(edge: EdgeResponse): AttributesSchema | null {
@@ -1124,6 +1127,7 @@
 			toast.error(title, { description: desc });
 			return;
 		}
+		edgesRemoved += 1;
 		toast('Connection removed', {
 			action: { label: 'Undo', onClick: () => void restoreRemovedEdge(edge) },
 			duration: 5000

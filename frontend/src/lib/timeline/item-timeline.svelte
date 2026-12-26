@@ -36,12 +36,15 @@
 	let read = '';
 	$effect(() => {
 		void refreshKey;
-		const params = { about: itemId, order: newestFirst ? ('desc' as const) : ('asc' as const) };
+		const params = { about: itemId, order };
 		// Another item's dates go at once; the same one's stay until they are read again.
 		void list.load(params, { keepRows: read === itemId });
 		read = itemId;
 	});
 
+	const order = $derived(newestFirst ? ('desc' as const) : ('asc' as const));
+	// Turned round but not read that way: what is shown is not in the order it says.
+	const turnFailed = $derived(list.nextFailed && list.rowsFor?.order !== order);
 	// A lone date of the item's own is on the page already, and is no timeline.
 	const worthIt = $derived(list.rows.length > 1 || list.rows.some((event) => event.connection_id));
 </script>
@@ -63,17 +66,24 @@
 			</Card.Action>
 		</Card.Header>
 		<Card.Content class="space-y-4">
-			<TimelineEvents events={list.rows} {relationships} {itemTypes} about={itemId} />
-			{#if list.hasMore || list.nextFailed}
-				<ListFoot
-					loading={list.loading}
-					hasMore={list.hasMore}
-					failed={list.nextFailed}
-					rows={list.rows.length}
-					noun="date"
-					onload={() => void list.loadMore()}
-					onretry={() => void list.retry()}
-				/>
+			{#if turnFailed}
+				<p class="text-sm text-destructive" role="alert">
+					Couldn't read these dates.
+					<Button variant="outline" size="sm" onclick={() => void list.retry()}>Try again</Button>
+				</p>
+			{:else}
+				<TimelineEvents events={list.rows} {relationships} {itemTypes} about={itemId} />
+				{#if list.hasMore || list.nextFailed}
+					<ListFoot
+						loading={list.loading}
+						hasMore={list.hasMore}
+						failed={list.nextFailed}
+						rows={list.rows.length}
+						noun="date"
+						onload={() => void list.loadMore()}
+						onretry={() => void list.retry()}
+					/>
+				{/if}
 			{/if}
 		</Card.Content>
 	</Card.Root>

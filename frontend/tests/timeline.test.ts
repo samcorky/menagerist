@@ -71,6 +71,13 @@ describe('an event in words', () => {
 		expect(eventWords(own('1979'), TYPES).detail).toBeNull();
 	});
 
+	it('does not say twice what a date is called', () => {
+		const event = joined('signed-by');
+		event.field.label = 'signed by';
+		expect(eventWords(event, TYPES).detail).toBeNull();
+		expect(eventWords(event, TYPES, 'ridley').detail).toBe('signed by');
+	});
+
 	it('tells each date of one item from the others', () => {
 		const events = [own('1979'), own('1979', 'Shown', 'shown'), joined('signed-by')];
 		expect(new Set(events.map(eventKey)).size).toBe(3);
@@ -121,6 +128,11 @@ describe('periods', () => {
 		expect(decade[6]).toEqual({ period: '1986', count: 1 });
 	});
 
+	it('leave out the empty decades when one date is far from the rest', () => {
+		const bars = barsFor([{ start: '0117', count: 1 }, ...months], null);
+		expect(bars.map((bar) => bar.period)).toEqual(['0110s', '1970s', '1980s', '2020s']);
+	});
+
 	it('are drawn by month within a year, and not at all within a month', () => {
 		const year = barsFor(months, '1979');
 		expect(year).toHaveLength(12);
@@ -138,6 +150,7 @@ describe('periods', () => {
 		expect(countLine(3, '1970s')).toBe('3 dates in the 1970s');
 		expect(countLine(3, '1979')).toBe('3 dates in 1979');
 		expect(undatedLine(1, false)).toBe('1 item has no date');
+		expect(undatedLine(2, false, 'Printed')).toBe('2 items have no “Printed” date');
 		expect(undatedLine(1000, true)).toBe('More than 1,000 items have no date');
 	});
 
@@ -179,6 +192,24 @@ describe('which dates', () => {
 			{ value: 'item/on/', label: 'Date (items)' },
 			{ value: 'connection/on/', label: 'Date (Signed by)' },
 			{ value: 'item/released/', label: 'Released' }
+		]);
+	});
+
+	it('are not named after one type when several share them', () => {
+		const choices = fieldChoices(
+			[
+				field('item', 'film', 'on', 'Date'),
+				field('connection', 'signed-by', 'on', 'Date'),
+				field('connection', 'bought-from', 'on', 'Date'),
+				field('item', 'film', 'out', 'Released'),
+				field('item', 'play', 'out', 'Premiered')
+			],
+			TYPES
+		);
+		expect(choices.map((choice) => choice.label)).toEqual([
+			'Date (connections)',
+			'Date (items)',
+			'Premiered / Released'
 		]);
 	});
 

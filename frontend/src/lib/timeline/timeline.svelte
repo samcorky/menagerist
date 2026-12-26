@@ -11,7 +11,7 @@
 </script>
 
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { ArrowDownUp } from '@lucide/svelte';
 	import {
@@ -57,6 +57,7 @@
 		choices,
 		onchoose,
 		narrowed,
+		nothing = 'None of your items or connections has a date yet.',
 		revision = 0
 	}: {
 		/** What the items must match. */
@@ -66,6 +67,8 @@
 		onchoose: (choices: TimelineChoices) => void;
 		/** Whether the person has narrowed what is shown, for the words when nothing has a date. */
 		narrowed: boolean;
+		/** What to say when nothing has a date and nothing was narrowed. */
+		nothing?: string;
 		/** Changes when the items may have, to read them again. */
 		revision?: number;
 	} = $props();
@@ -74,19 +77,34 @@
 	const field = $derived(readField(choices.field));
 	const order = $derived(choices.oldestFirst ? ('asc' as const) : ('desc' as const));
 
-	let relationships = $state.raw<EdgeTypeResponse[]>([]);
-	onMount(() => {
-		void fetchAllEdgeTypes().then((types) => (relationships = types ?? []));
-	});
-
 	// Whose dates, as one string so that they are read again only when that changes.
 	const whose = $derived(JSON.stringify({ query: { v: query.v, where: query.where }, field }));
 
 	let summary = $state.raw<TimelineSummaryResponse | null>(null);
 	let problem = $state<string | null>(null);
 	let attempt = $state(0);
+	// By its value, as what it is read from may be replaced with the same in it.
+	const changes = $derived(revision);
+
+	let relationships = $state.raw<EdgeTypeResponse[] | null>(null);
+	let relationshipsFailed = $state(false);
 	$effect(() => {
-		void revision;
+		void attempt;
+		if (untrack(() => relationships)) return;
+		let stale = false;
+		relationshipsFailed = false;
+		void fetchAllEdgeTypes().then((types) => {
+			if (stale) return;
+			relationships = types;
+			relationshipsFailed = types === null;
+		});
+		return () => {
+			stale = true;
+		};
+	});
+
+	$effect(() => {
+		void changes;
 		void attempt;
 		const body = JSON.parse(whose);
 		let stale = false;
@@ -120,15 +138,27 @@
 		return { data: data?.events, error, response, cursor: data?.next_cursor };
 	});
 	$effect(() => {
-		void revision;
+		void changes;
 		void attempt;
 		void list.load({ whose, within, order }, { keepRows: true });
 	});
 
+	// The rows stay while others are read; if those would not load, they are not what was chosen.
+	const outdated = $derived(
+		list.rowsFor !== null &&
+			(list.rowsFor.whose !== whose ||
+				list.rowsFor.within !== within ||
+				list.rowsFor.order !== order)
+	);
+	const listFailed = $derived(list.failed || (list.nextFailed && outdated));
+
 	const months = $derived(summary?.periods ?? []);
 	const bars = $derived(barsFor(months, within));
 	const count = $derived(countWithin(months, within));
-	const fields = $derived(fieldChoices(summary?.fields ?? [], relationships));
+	const fields = $derived(fieldChoices(summary?.fields ?? [], relationships ?? []));
+	const fieldName = $derived(
+		field ? (fields.find((choice) => choice.value === choices.field)?.label ?? null) : null
+	);
 	const choose = (changed: Partial<TimelineChoices>) => onchoose({ ...choices, ...changed });
 
 	// The items with no date, read when they are asked for.
@@ -144,9 +174,9 @@
 	});
 </script>
 
-{#if problem || list.failed}
+{#snippet failure(words: string)}
 	<Alert.Root variant="destructive">
-		<Alert.Title>{problem ?? "Couldn't read your dates."}</Alert.Title>
+		<Alert.Title>{words}</Alert.Title>
 		<Alert.Description>
 			<Button
 				variant="outline"
@@ -158,7 +188,11 @@
 			</Button>
 		</Alert.Description>
 	</Alert.Root>
-{:else if !summary}
+{/snippet}
+
+{#if problem || relationshipsFailed}
+	{@render failure(problem ?? "Couldn't read your dates.")}
+{:else if !summary || !relationships}
 	<p class="flex items-center gap-2 text-muted-foreground" role="status">
 		<Spinner class="size-4" aria-hidden="true" /> Finding dates…
 	</p>
@@ -221,9 +255,16 @@
 	{#if bars.length > 1}
 		<TimelineChart {bars} onchoose={(period) => choose({ within: period })} />
 	{/if}
-	{#if list.rows.length > 0}
+	{#if listFailed}
+		{@render failure("Couldn't read these dates.")}
+	{:else if list.rows.length > 0}
 		<div class={['transition-opacity', list.loading && !list.loadingMore && 'opacity-60']}>
-			<TimelineEvents events={list.rows} {relationships} {itemTypes} {within} />
+			<TimelineEvents
+				events={list.rows}
+				{relationships}
+				{itemTypes}
+				within={list.rowsFor?.within ?? null}
+			/>
 		</div>
 	{:else if !list.loading}
 		<p class="text-muted-foreground">
@@ -232,20 +273,22 @@
 			{:else if narrowed || field}
 				Nothing that matches has a date.
 			{:else}
-				None of your items or connections has a date yet.
+				{nothing}
 			{/if}
 		</p>
 	{/if}
-	<ListFoot
-		loading={list.loading}
-		hasMore={list.hasMore}
-		failed={list.nextFailed}
-		rows={list.rows.length}
-		noun="date"
-		total={count}
-		onload={() => void list.loadMore()}
-		onretry={() => void list.retry()}
-	/>
+	{#if !listFailed}
+		<ListFoot
+			loading={list.loading}
+			hasMore={list.hasMore}
+			failed={list.nextFailed}
+			rows={list.rows.length}
+			noun="date"
+			total={count}
+			onload={() => void list.loadMore()}
+			onretry={() => void list.retry()}
+		/>
+	{/if}
 	{#if summary.undated > 0}
 		<Button
 			variant="link"
@@ -253,22 +296,14 @@
 			aria-haspopup="dialog"
 			onclick={() => (undatedOpen = true)}
 		>
-			{undatedLine(summary.undated, summary.undated_capped)}
+			{undatedLine(summary.undated, summary.undated_capped, fieldName)}
 		</Button>
 	{/if}
 {/if}
 
 <ResponsiveDialog.Root bind:open={undatedOpen}>
-	<ResponsiveDialog.Content title="No date" size="md">
+	<ResponsiveDialog.Content title={fieldName ? `No “${fieldName}” date` : 'No date'} size="md">
 		<ResponsiveDialog.Body>
-			{#if undated.failed}
-				<p class="text-sm text-destructive" role="alert">
-					Couldn't read these items.
-					<Button variant="outline" size="sm" onclick={() => void undated.retry()}>
-						Try again
-					</Button>
-				</p>
-			{/if}
 			<ul class="divide-y">
 				{#each undated.rows as item (item.id)}
 					<li>
@@ -281,11 +316,19 @@
 					</li>
 				{/each}
 			</ul>
+			{#if undated.failed || undated.nextFailed}
+				<p class="text-sm text-destructive" role="alert">
+					{undated.failed ? "Couldn't read these items." : "Couldn't read any more."}
+					<Button variant="outline" size="sm" onclick={() => void undated.retry()}>
+						Try again
+					</Button>
+				</p>
+			{/if}
 			{#if undated.loading}
 				<p class="flex items-center gap-2 py-2 text-sm text-muted-foreground" role="status">
 					<Spinner class="size-4" aria-hidden="true" /> Loading…
 				</p>
-			{:else if undated.hasMore}
+			{:else if undated.hasMore && !undated.nextFailed}
 				<Button
 					variant="outline"
 					class="mt-2 pointer-coarse:h-11"

@@ -96,6 +96,17 @@ test('timeline: a poster is seen gaining its signatures', async ({ page, request
 	await card.getByRole('button', { name: 'Oldest first' }).click();
 	await expect(events.first()).toContainText('Sigourney Weaver');
 
+	// One removed leaves it, however long the server takes to remove it.
+	await page.route('**/api/v1/edges/*', async (route) => {
+		await new Promise((done) => setTimeout(done, 1000));
+		await route.continue();
+	});
+	await page
+		.getByRole('button', { name: new RegExp(`(Remove|Delete).*Sigourney Weaver ${word}`) })
+		.click();
+	await expect(events).toHaveCount(2);
+	await expect(card).not.toContainText('Sigourney Weaver');
+
 	// From the person's side it is what they signed.
 	await page.goto(`/items/${people['Ridley Scott']}`);
 	await expect(events).toHaveText([/Signed\s+Alien poster/]);
@@ -137,6 +148,15 @@ test('timeline: a view of the items and of a collection, that goes to a period',
 	await page.getByRole('combobox', { name: 'Which dates' }).selectOption('Printed');
 	await expect(line).toHaveText('1 date');
 	await page.getByRole('combobox', { name: 'Which dates' }).selectOption('Every date');
+	// Dates that would not load are not shown as those of another period.
+	await page.route('**/nodes/timeline', (route) => route.abort());
+	await chart.getByRole('button', { name: '2010s: 1 date' }).click();
+	await expect(page.getByText("Couldn't read these dates.")).toBeVisible();
+	await expect(events).toHaveCount(0);
+	await page.unroute('**/nodes/timeline');
+	await page.getByRole('button', { name: 'Try again' }).click();
+	await expect(events).toHaveCount(1);
+	await page.getByRole('navigation', { name: 'Period' }).getByText('All dates').click();
 	await page.getByRole('button', { name: 'Newest first' }).click();
 	await expect(events.first()).toContainText('Printed');
 	await page.getByRole('button', { name: '1 item has no date' }).click();

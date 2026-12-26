@@ -12,12 +12,15 @@
 	const every = $derived(Math.ceil(bars.length / 12));
 </script>
 
-<ul class="flex h-28 items-stretch gap-0.5" aria-label="Dates by period">
+<ul
+	class="flex h-28 items-stretch gap-0.5 overflow-x-auto overflow-y-hidden"
+	aria-label="Dates by period"
+>
 	{#each bars as bar, index (bar.period)}
-		<li class="flex min-w-0 flex-1 flex-col">
+		<li class="flex min-w-3 flex-1 flex-col">
 			<button
 				type="button"
-				class="group flex min-h-0 flex-1 flex-col justify-end rounded-sm focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none disabled:cursor-default"
+				class="group flex min-h-0 flex-1 flex-col justify-end rounded-sm focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset disabled:cursor-default"
 				disabled={bar.count === 0}
 				aria-label={`${periodName(bar.period)}: ${bar.count.toLocaleString('en-GB')} ${bar.count === 1 ? 'date' : 'dates'}`}
 				title={`${periodName(bar.period)}: ${bar.count.toLocaleString('en-GB')}`}

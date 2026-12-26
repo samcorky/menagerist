@@ -1594,6 +1594,7 @@
 				query={mapQuery}
 				{itemTypes}
 				narrowed={q !== '' || selectedType !== '' || adhocCount > 0}
+				nothing="Nothing in this collection has a date yet."
 				memory="collection:{collection.id}"
 				revision={collection.item_count}
 			/>

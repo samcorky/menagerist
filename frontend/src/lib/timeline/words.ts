@@ -45,13 +45,15 @@ export function eventWords(
 	}
 	const type = types.find((t) => t.slug === field.type);
 	const label = type?.label ?? field.type;
-	const detail = field.label;
+	const detailFor = (what: string) =>
+		field.label.toLowerCase() === what.toLowerCase() ? null : field.label;
 	if (other.id !== about) {
-		return { subject: item.id === about ? null : item, what: label, object: other, detail };
+		const subject = item.id === about ? null : item;
+		return { subject, what: label, object: other, detail: detailFor(label) };
 	}
 	// One that reads the same both ways has no other name.
 	const what = type ? (reverseName(type) ?? label) : `${label} (other way round)`;
-	return { subject: null, what, object: item, detail };
+	return { subject: null, what, object: item, detail: detailFor(what) };
 }
 
 /** Tells an event from every other: one connection or item can have several dates. */
@@ -97,8 +99,11 @@ export interface Bar {
 	count: number;
 }
 
-/** More years than this are shown as decades first, so that a bar is wide enough to press. */
-const MOST_YEARS = 25;
+/**
+ * More years than this are shown as decades first, and past this many decades those with no
+ * dates are left out, so that a bar is wide enough to press.
+ */
+const MOST_BARS = 25;
 
 const yearsBetween = (first: number, last: number): string[] =>
 	Array.from({ length: last - first + 1 }, (_, n) => String(first + n).padStart(4, '0'));
@@ -130,13 +135,15 @@ export function barsFor(months: readonly TimelinePeriodResponse[], within: strin
 	if (within || months.length === 0) return [];
 	const first = Number(months[0].start.slice(0, 4));
 	const last = Number(months[months.length - 1].start.slice(0, 4));
-	if (last - first < MOST_YEARS) {
+	if (last - first < MOST_BARS) {
 		return counted((start) => start.slice(0, 4))(yearsBetween(first, last));
 	}
 	const decades = yearsBetween(first, last)
 		.map(decadeOf)
 		.filter((decade, n, all) => decade !== all[n - 1]);
-	return counted(decadeOf)(decades);
+	const all = counted(decadeOf)(decades);
+	// One very old or mistyped year would leave the rest too thin to see.
+	return all.length > MOST_BARS ? all.filter((bar) => bar.count > 0) : all;
 }
 
 /** How many dates are in a period; all of them without one. */
@@ -183,19 +190,30 @@ export function fieldChoices(
 	fields: readonly TimelineDateFieldResponse[],
 	types: readonly RelationshipType[]
 ): FieldChoice[] {
-	const byValue = new Map<string, TimelineDateFieldResponse>();
+	const byValue = new Map<string, { on: string; labels: Set<string>; types: Set<string> }>();
 	for (const field of fields) {
-		if (!byValue.has(fieldValue(field))) byValue.set(fieldValue(field), field);
+		const value = fieldValue(field);
+		const held = byValue.get(value) ?? { on: field.on, labels: new Set(), types: new Set() };
+		held.labels.add(field.label);
+		held.types.add(field.type);
+		byValue.set(value, held);
 	}
-	const names = [...byValue.values()].map((field) => field.label);
-	return [...byValue]
-		.map(([value, field]) => {
-			const shared = names.filter((name) => name === field.label).length > 1;
-			const whose =
-				field.on === 'connection'
-					? (types.find((t) => t.slug === field.type)?.label ?? field.type)
-					: 'items';
-			return { value, label: shared ? `${field.label} (${whose})` : field.label };
+	const named = [...byValue].map(([value, held]) => ({
+		...held,
+		value,
+		name: [...held.labels].sort((a, b) => a.localeCompare(b)).join(' / ')
+	}));
+	return named
+		.map(({ value, name, on, types: whose }) => {
+			const shared = named.filter((other) => other.name === name).length > 1;
+			const [only] = whose;
+			const owner =
+				on === 'item'
+					? 'items'
+					: whose.size === 1
+						? (types.find((t) => t.slug === only)?.label ?? only)
+						: 'connections';
+			return { value, label: shared ? `${name} (${owner})` : name };
 		})
 		.sort((a, b) => a.label.localeCompare(b.label));
 }
@@ -218,7 +236,10 @@ export function countLine(count: number, within: string | null): string {
 	return within ? `${dates} in ${within.endsWith('s') ? 'the ' : ''}${periodName(within)}` : dates;
 }
 
-export function undatedLine(count: number, capped: boolean): string {
+export const noDate = (field: string | null): string => (field ? `no “${field}” date` : 'no date');
+
+/** `field` names the one date looked for, as an item without it may have others. */
+export function undatedLine(count: number, capped: boolean, field: string | null = null): string {
 	const items = plural(count, 'item has', 'items have');
-	return `${capped ? 'More than ' : ''}${items} no date`;
+	return `${capped ? 'More than ' : ''}${items} ${noDate(field)}`;
 }
