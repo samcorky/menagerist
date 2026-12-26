@@ -195,8 +195,8 @@
 				{:else}
 					<ul class="divide-y">
 						{#each results as item (item.id)}
-							{@const already = memberIds.has(item.id)}
-							{@const isChecked = selected.has(item.id)}
+							{const already = $derived(memberIds.has(item.id))}
+							{const isChecked = $derived(selected.has(item.id))}
 							<li>
 								<label
 									class="flex items-center gap-3 px-3 py-2.5 text-sm {already

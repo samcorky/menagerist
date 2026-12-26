@@ -31,7 +31,7 @@
 <!-- A subtype shows its parent's icon and colour until it sets its own; a type that no longer
 exists has none, so it shows the generic one. -->
 {#snippet leading(item: ComboboxItem)}
-	{@const look = appearanceOf(item.value, options)}
+	{const look = $derived(appearanceOf(item.value, options))}
 	<TypeIcon icon={look.icon} colour={look.colour} class="size-4 text-base" />
 {/snippet}
 

@@ -47,9 +47,9 @@
 			<!-- The line the events are on, with a dot for each. -->
 			<ol class="ml-1.5 space-y-3 border-l pl-5">
 				{#each group.events as event (eventKey(event))}
-					{@const words = eventWords(event, relationships, about)}
-					{@const pictured = words.object ?? words.subject ?? event.item}
-					{@const look = appearanceOf(pictured.type, itemTypes)}
+					{const words = $derived(eventWords(event, relationships, about))}
+					{const pictured = $derived(words.object ?? words.subject ?? event.item)}
+					{const look = $derived(appearanceOf(pictured.type, itemTypes))}
 					<li
 						class="relative flex items-start gap-3 before:absolute before:top-3.5 before:-left-[1.6rem] before:size-2.5 before:rounded-full before:border-2 before:border-background before:bg-foreground"
 					>

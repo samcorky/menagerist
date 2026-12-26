@@ -623,8 +623,8 @@
 									</NativeSelectOption>
 								</NativeSelect>
 								{#if choice.connect}
-									{@const connect = choice.connect}
-									{@const relationship = relationshipOf(connect.relationship_type)}
+									{const connect = $derived(choice.connect)}
+									{const relationship = $derived(relationshipOf(connect.relationship_type))}
 									<div class="grid gap-2 sm:col-span-3 sm:grid-cols-2 sm:pl-4">
 										<div class="space-y-1">
 											<label
@@ -731,7 +731,7 @@
 									</div>
 								{/if}
 								{#if choice.extra}
-									{@const extra = choice.extra}
+									{const extra = $derived(choice.extra)}
 									<div class="grid gap-2 sm:col-span-3 sm:grid-cols-[minmax(0,1fr)_14rem] sm:pl-4">
 										<div class="space-y-1">
 											<label class="text-xs text-muted-foreground" for={`csv-kept-name-${index}`}>
@@ -766,7 +766,7 @@
 										</div>
 										<p class="text-xs text-muted-foreground sm:col-span-2">
 											{#if joined(extra.key)}
-												{@const field = joined(extra.key)!}
+												{const field = $derived(joined(extra.key)!)}
 												Joins the {field.label} detail already on {field.count === 1
 													? '1 item'
 													: `${field.count.toLocaleString('en-GB')} items`}.

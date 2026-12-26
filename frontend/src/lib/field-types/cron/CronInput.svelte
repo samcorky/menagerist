@@ -117,7 +117,7 @@
 				</NativeSelect>
 
 				{#if sentence.kind === 'minutes'}
-					{@const s = sentence}
+					{const s = $derived(sentence)}
 					<NativeSelect
 						value={String(s.every)}
 						onchange={(e) => emit({ ...s, every: Number(e.currentTarget.value) as typeof s.every })}
@@ -130,7 +130,7 @@
 						{/each}
 					</NativeSelect>
 				{:else if sentence.kind === 'hourly'}
-					{@const s = sentence}
+					{const s = $derived(sentence)}
 					<NativeSelect
 						value={String(s.minute)}
 						onchange={(e) => emit({ ...s, minute: Number(e.currentTarget.value) })}
@@ -147,7 +147,7 @@
 				{:else if sentence.kind === 'daily' || sentence.kind === 'weekdays'}
 					{@render timeInput(sentence)}
 				{:else if sentence.kind === 'weekly'}
-					{@const s = sentence}
+					{const s = $derived(sentence)}
 					<NativeSelect
 						value={String(s.day)}
 						onchange={(e) => emit({ ...s, day: Number(e.currentTarget.value) })}
@@ -161,7 +161,7 @@
 					</NativeSelect>
 					{@render timeInput(s)}
 				{:else if sentence.kind === 'monthly'}
-					{@const s = sentence}
+					{const s = $derived(sentence)}
 					<NativeSelect
 						value={String(s.dayOfMonth)}
 						onchange={(e) => emit({ ...s, dayOfMonth: Number(e.currentTarget.value) })}
@@ -235,7 +235,9 @@
 		{:else if preview.state.status === 'error'}
 			<p class="text-xs text-muted-foreground">Could not work out the next run.</p>
 		{:else if preview.state.status === 'ready' || preview.state.status === 'loading'}
-			{@const runs = preview.state.status === 'ready' ? preview.state.runs : preview.state.previous}
+			{const runs = $derived(
+				preview.state.status === 'ready' ? preview.state.runs : preview.state.previous
+			)}
 			{#if runs}
 				<div class={preview.state.status === 'loading' ? 'text-muted-foreground' : ''}>
 					<p>

@@ -109,8 +109,8 @@
 					{#each rows as row, ri (ri)}
 						<tr class="border-b border-input transition-colors last:border-0 hover:bg-muted/30">
 							{#each columns as [sk, sp], ci (sk)}
-								{@const desc = descriptorForProp(sp)}
-								{@const Widget = desc?.InputWidget ?? ScalarInput}
+								{const desc = $derived(descriptorForProp(sp))}
+								{const Widget = $derived(desc?.InputWidget ?? ScalarInput)}
 								<td class="px-1 py-0.5 {compactColumnWidth(sp) ?? ''}">
 									<!-- svelte-ignore a11y_no_static_element_interactions -->
 									<div

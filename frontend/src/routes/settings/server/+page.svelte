@@ -302,13 +302,13 @@
 {/snippet}
 
 {#snippet controls(item: SettingResponse, inline = false)}
-	{@const widget = widgetFor(item)}
-	{@const editable = canWrite && !item.locked && widget !== null}
-	{@const isSaving = saving === item.key}
+	{const widget = $derived(widgetFor(item))}
+	{const editable = $derived(canWrite && !item.locked && widget !== null)}
+	{const isSaving = $derived(saving === item.key)}
 	<div class={inline ? 'flex flex-wrap items-center gap-2' : 'space-y-2'}>
 		{#if editable && widget}
-			{@const Input = widget.core.InputWidget}
-			<div class:opacity-60={isSaving}>
+			{const Input = $derived(widget.core.InputWidget)}
+			<div class={isSaving ? 'opacity-60' : undefined}>
 				<Input
 					value={drafts[item.key]}
 					onChange={(value) => setDraft(item.key, value)}
@@ -318,7 +318,7 @@
 			</div>
 		{:else if widget?.prop.type === 'boolean'}
 			<!-- Looks like the switch it becomes when it can be changed. -->
-			{@const on = item.value === true}
+			{const on = $derived(item.value === true)}
 			<button
 				type="button"
 				role="switch"
@@ -336,7 +336,7 @@
 				></span>
 			</button>
 		{:else if widget?.core.ViewWidget}
-			{@const View = widget.core.ViewWidget}
+			{const View = $derived(widget.core.ViewWidget)}
 			<View value={item.value} prop={widget.prop} />
 		{:else}
 			<p class="text-sm">{plainText(item.value, widget?.prop)}</p>
@@ -371,9 +371,9 @@
 {/snippet}
 
 {#snippet row(item: SettingResponse)}
-	{@const locked = lockedNote(item)}
-	{@const restart = restartNote(item)}
-	{@const stale = staleNote(item)}
+	{const locked = $derived(lockedNote(item))}
+	{const restart = $derived(restartNote(item))}
+	{const stale = $derived(staleNote(item))}
 	<li
 		class="grid grid-cols-1 gap-x-8 gap-y-2 px-4 py-3 transition-colors duration-700 motion-reduce:transition-none lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] {highlighted ===
 		item.key
@@ -455,13 +455,13 @@
 						{activeGroup.label}
 					</h2>
 					{#each activeGroup.parts as part (part.group)}
-						{@const several = activeGroup.parts.length > 1}
-						{@const panel = several ? sourcePanel(part.group, part.items) : null}
+						{const several = $derived(activeGroup.parts.length > 1)}
+						{const panel = $derived(several ? sourcePanel(part.group, part.items) : null)}
 						{#if panel}
-							{@const holdsLinked = part.items.some(
-								(item) => item.key === linkedKey && item !== panel.enabled
+							{const holdsLinked = $derived(
+								part.items.some((item) => item.key === linkedKey && item !== panel.enabled)
 							)}
-							{@const isOpen = panelOpen(opened[part.group], panel.on, holdsLinked)}
+							{const isOpen = $derived(panelOpen(opened[part.group], panel.on, holdsLinked))}
 							<Collapsible.Root
 								open={isOpen}
 								onOpenChange={(value) => (opened[part.group] = value)}

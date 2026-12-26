@@ -616,7 +616,7 @@
 		{:else}
 			<ul class="divide-y rounded-xl border bg-card">
 				{#each lists as preset (preset.id)}
-					{@const optionCount = listOptionCount(preset)}
+					{const optionCount = $derived(listOptionCount(preset))}
 					{@render presetRow(
 						preset,
 						'lists',
@@ -658,7 +658,7 @@
 		{:else}
 			<ul class="divide-y rounded-xl border bg-card">
 				{#each fieldSets as preset (preset.id)}
-					{@const propertyCount = fieldSetPropertyCount(preset)}
+					{const propertyCount = $derived(fieldSetPropertyCount(preset))}
 					{@render presetRow(
 						preset,
 						'fieldSets',
@@ -700,7 +700,7 @@
 		{:else}
 			<ul class="divide-y rounded-xl border bg-card">
 				{#each unitLists as preset (preset.id)}
-					{@const count = unitCount(preset)}
+					{const count = $derived(unitCount(preset))}
 					{@render presetRow(
 						preset,
 						'unitLists',

@@ -396,7 +396,7 @@
 		{#if stats.status === 'error'}
 			{@render retry('your totals')}
 		{:else}
-			{@const s = stats.data}
+			{const s = $derived(stats.data)}
 			<div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
 				{@render tile(
 					'stat-items',
@@ -492,7 +492,7 @@
 		</div>
 
 		{#each shownCollections as collection, index (collection.id)}
-			{@const block = chosenItems[collection.id]}
+			{const block = $derived(chosenItems[collection.id])}
 			<CollapsibleSection
 				id="home-collection-{collection.id}"
 				title={collection.name}
@@ -643,7 +643,7 @@
 				{:else}
 					<ul class="space-y-1.5 rounded-xl border bg-card p-3">
 						{#each usedTypes.slice(0, 6) as row (row.slug)}
-							{@const look = appearanceOf(row.slug, types)}
+							{const look = $derived(appearanceOf(row.slug, types))}
 							<li>
 								<a
 									href="{resolve('/items')}?type={encodeURIComponent(row.slug)}"

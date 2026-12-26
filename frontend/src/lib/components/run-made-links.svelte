@@ -28,7 +28,7 @@
 
 {#snippet when(link: MadeLink)}
 	{#if link.madeAt}
-		{@const stamp = formatDateTime(link.madeAt, { seconds: true })}
+		{const stamp = $derived(formatDateTime(link.madeAt, { seconds: true }))}
 		<time datetime={link.madeAt} title={stamp.utc}>{stamp.local}</time>
 	{:else}
 		<span aria-label="Not recorded">–</span>

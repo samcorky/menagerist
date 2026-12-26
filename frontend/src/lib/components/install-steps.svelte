@@ -26,7 +26,7 @@
 	{#each STEPS[platform] as step (step.text)}
 		<li>
 			{#if step.icon}
-				{@const StepIcon = step.icon}
+				{const StepIcon = $derived(step.icon)}
 				<StepIcon class="mr-1 inline size-5 align-text-bottom" aria-hidden="true" />
 			{/if}
 			{step.text}

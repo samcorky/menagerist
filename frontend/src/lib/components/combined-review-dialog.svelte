@@ -286,7 +286,7 @@
 					<p class="text-sm text-muted-foreground">Everything is already as your sources say.</p>
 				{/if}
 				{#if shown.length > 0}
-					<ul class="divide-y rounded-xl border" class:opacity-60={loading}>
+					<ul class={['divide-y rounded-xl border', loading && 'opacity-60']}>
 						{#each shown as row (row.target)}
 							<CombinedRow
 								{row}
@@ -312,7 +312,7 @@
 						</p>
 						<ul class="grid grid-cols-2 gap-3 sm:grid-cols-4">
 							{#each pictures as picture (pictureKey(picture))}
-								{@const key = pictureKey(picture)}
+								{const key = $derived(pictureKey(picture))}
 								<li
 									class="flex min-w-0 flex-col gap-1.5 rounded-2xl border bg-card p-2"
 									data-testid="review-picture"

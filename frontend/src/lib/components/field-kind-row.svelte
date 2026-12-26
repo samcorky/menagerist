@@ -130,6 +130,6 @@
 	<p class="text-xs text-muted-foreground" role="status">{warning}</p>
 {/if}
 {#if desc?.EditorExtras}
-	{@const Extras = desc.EditorExtras}
+	{const Extras = $derived(desc.EditorExtras)}
 	<Extras {field} onChange={onFieldChange} />
 {/if}

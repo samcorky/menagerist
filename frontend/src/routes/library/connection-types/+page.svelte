@@ -288,7 +288,7 @@
 </svelte:head>
 
 {#snippet usage(et: EdgeTypeResponse)}
-	{@const count = uses[et.slug]}
+	{const count = $derived(uses[et.slug])}
 	{#if count === 0}
 		<p class="text-xs text-muted-foreground">Not used yet</p>
 	{:else if count !== undefined}
@@ -332,7 +332,7 @@
 		{#if relTypes.length > 0}
 			<ul class="divide-y rounded-xl border bg-card">
 				{#each relTypes as et (et.id)}
-					{@const ends = limitEnds(asApplied([et])[0], itemTypeLabels)}
+					{const ends = $derived(limitEnds(asApplied([et])[0], itemTypeLabels))}
 					<li class="flex items-center gap-3 px-3 py-2">
 						<div class="min-w-0 flex-1">
 							<div class="flex items-center gap-2">

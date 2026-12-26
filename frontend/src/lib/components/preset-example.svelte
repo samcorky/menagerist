@@ -30,9 +30,9 @@
 	<div class="space-y-2 border-t pt-3">
 		<h3 class="text-sm font-medium">Read-only view</h3>
 		{#each previewKeys as key (key)}
-			{@const prop = schema.properties[key]}
-			{@const value = previewValues[key] ?? ''}
-			{@const ViewWidget = coreForProp(prop)?.ViewWidget}
+			{const prop = $derived(schema.properties[key])}
+			{const value = $derived(previewValues[key] ?? '')}
+			{const ViewWidget = $derived(coreForProp(prop)?.ViewWidget)}
 			<div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-2">
 				<span class="pt-0.5 text-sm text-muted-foreground sm:w-32 sm:shrink-0">
 					{prop.title || key}

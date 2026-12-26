@@ -164,8 +164,8 @@
 		<ResponsiveDialog.Body aria-live="polite">
 			<div class="space-y-4">
 				{#each sources as source (source.provider)}
-					{@const result = found[source.provider]}
-					{@const known = same[source.provider]}
+					{const result = $derived(found[source.provider])}
+					{const known = $derived(same[source.provider])}
 					<section aria-label={source.provider_label} class="space-y-1.5">
 						<h3 class="text-sm font-medium">{source.provider_label}</h3>
 						{#if linkedTo(source)}
@@ -183,7 +183,9 @@
 							{:else if result.failure}
 								<p class="text-sm text-destructive">{result.failure}</p>
 							{:else}
-								{@const others = result.records.filter((r) => r.external_id !== known?.external_id)}
+								{const others = $derived(
+									result.records.filter((r) => r.external_id !== known?.external_id)
+								)}
 								{#if others.length > 0}
 									{@render records(source, result.all ? others : others.slice(0, SHOWN))}
 									{#if !result.all && others.length > SHOWN}

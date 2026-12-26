@@ -320,15 +320,14 @@
 </script>
 
 {#snippet fieldEntry(key: string, prop: JsonSchemaProperty, overlay: boolean = false)}
-	{@const isRequired = requiredKeys.includes(key)}
-	{@const error = fieldErrors[key]}
-	{@const desc = coreForProp(prop)}
-	{@const Widget = desc?.InputWidget}
-	{@const parsed =
-		prop.type === 'string'
-			? parseConstraints(prop as { pattern?: unknown; allOf?: unknown })
-			: null}
-	{@const rule = parsed && !parsed.custom ? describeConstraints(parsed.constraints) : null}
+	{const isRequired = $derived(requiredKeys.includes(key))}
+	{const error = $derived(fieldErrors[key])}
+	{const desc = $derived(coreForProp(prop))}
+	{const Widget = $derived(desc?.InputWidget)}
+	{const parsed = $derived(
+		prop.type === 'string' ? parseConstraints(prop as { pattern?: unknown; allOf?: unknown }) : null
+	)}
+	{const rule = $derived(parsed && !parsed.custom ? describeConstraints(parsed.constraints) : null)}
 	<!-- A media set holds files, not a value: the item page draws it, so the form has no row. -->
 	{#if descriptorForProp(prop)?.valueless !== true}
 		<div
@@ -363,7 +362,9 @@
 							: ''}"
 					>
 						{#if desc?.kind === 'text' && nodeType}
-							{@const currentValue = typeof getValue(key) === 'string' ? String(getValue(key)) : ''}
+							{const currentValue = $derived(
+								typeof getValue(key) === 'string' ? String(getValue(key)) : ''
+							)}
 							<SuggestInput
 								value={currentValue}
 								suggestions={valueSuggestions[key] ?? []}
@@ -459,8 +460,8 @@
 	{#if !only && extraSchema && extraLayout.length > 0}
 		{#each extraLayout as layoutItem (isSectionItem(layoutItem) ? layoutItem.id : layoutItem.key)}
 			{#if !isSectionItem(layoutItem) && layoutItem.key in extraSchema.properties}
-				{@const key = layoutItem.key}
-				{@const prop = extraSchema.properties[key]}
+				{const key = $derived(layoutItem.key)}
+				{const prop = $derived(extraSchema.properties[key])}
 				<div class="flex flex-col gap-2 sm:flex-row sm:items-start">
 					<div class="min-w-0 flex-1">
 						{@render fieldEntry(key, prop, true)}

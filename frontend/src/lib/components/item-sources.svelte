@@ -415,8 +415,8 @@
 				<Card.Content>
 					<ul class="divide-y">
 						{#each sources as source (source.provider)}
-							{@const words = wordsFor(source)}
-							{@const found = offered.find((group) => group.provider === source.provider)}
+							{const words = $derived(wordsFor(source))}
+							{const found = $derived(offered.find((group) => group.provider === source.provider))}
 							<li class="flex flex-wrap items-center gap-3 py-2 first:pt-0 last:pb-0">
 								<div class="min-w-0 flex-1">
 									<p class="truncate text-sm font-medium">{source.provider_label}</p>

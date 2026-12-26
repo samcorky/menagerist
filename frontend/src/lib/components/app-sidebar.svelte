@@ -175,8 +175,8 @@
 	props: Record<string, unknown> = {},
 	footer = false
 )}
-	{@const Icon = item.icon}
-	{@const waiting = item.badge?.() ?? 0}
+	{const Icon = $derived(item.icon)}
+	{const waiting = $derived(item.badge?.() ?? 0)}
 	<!-- The icon sits in the same place in every mode, so changing mode never moves it; the label
 	     stays in the page (and for screen readers) and only fades while the rail clips it. -->
 	<a

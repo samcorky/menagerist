@@ -33,7 +33,7 @@
 
 <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
 	{#each parts as { part, label } (part)}
-		{@const current = chosen(part)}
+		{const current = $derived(chosen(part))}
 		<label class="flex items-center gap-2 text-sm text-muted-foreground">
 			{label}
 			<NativeSelect

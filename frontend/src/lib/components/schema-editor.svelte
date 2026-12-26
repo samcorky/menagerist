@@ -473,8 +473,8 @@
 		</div>
 		<div class="flex items-center justify-end gap-1 sm:justify-start">
 			{#if highlights && isHighlightableField(field)}
-				{@const pinned = field.highlight !== undefined}
-				{@const target = onConnections ? 'connection' : 'card'}
+				{const pinned = $derived(field.highlight !== undefined)}
+				{const target = $derived(onConnections ? 'connection' : 'card')}
 				<Button
 					type="button"
 					variant="ghost"
@@ -665,12 +665,12 @@
 				<Label>{onConnections ? 'Shown on connections' : 'Shown on cards'}</Label>
 				<ol class="space-y-0.5">
 					{#each highlightedFields as entry, position (entry.field.key)}
-						{@const label = entry.field.label || 'Untitled field'}
+						{const label = $derived(entry.field.label || 'Untitled field')}
 						<li class="flex items-center gap-1 text-sm">
 							<span class="w-4 text-xs text-muted-foreground">{position + 1}.</span>
 							<span class="min-w-0 flex-1 truncate">{label}</span>
 							{#if entry.field.kind === 'group'}
-								{@const columns = columnChoices(entry.field)}
+								{const columns = $derived(columnChoices(entry.field))}
 								<NativeSelect.Root
 									class="h-8 w-40"
 									aria-label="Column of {label} to show"
@@ -722,8 +722,8 @@
 			</summary>
 			<div class="mt-2 space-y-1">
 				{#each archived as field (field.key)}
-					{@const count = usage[field.key]}
-					{@const busy = busyKey === field.key}
+					{const count = $derived(usage[field.key])}
+					{const busy = $derived(busyKey === field.key)}
 					<div class="flex flex-wrap items-center gap-2">
 						<span class="flex-1 truncate text-sm text-muted-foreground">
 							{field.label || 'Untitled field'}

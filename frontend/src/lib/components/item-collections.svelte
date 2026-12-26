@@ -240,7 +240,7 @@
 			{:else if allCollections.length > 0}
 				<ul class="divide-y rounded-md border">
 					{#each allCollections as collection (collection.id)}
-						{@const added = memberIds.has(collection.id)}
+						{const added = $derived(memberIds.has(collection.id))}
 						<li>
 							<button
 								type="button"

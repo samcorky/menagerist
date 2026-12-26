@@ -381,7 +381,7 @@
 										withPictures
 									>
 										{#snippet action({ describedby, stretch })}
-											{@const other = connectable(record)}
+											{const other = $derived(connectable(record))}
 											<span class="flex flex-wrap items-center justify-end gap-1">
 												<RecordAction
 													action={recordAction(group, record)}

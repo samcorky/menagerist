@@ -200,11 +200,13 @@
 	{:else if !loading}
 		<div class="grid gap-4">
 			{#each packs as pack (pack.id)}
-				{@const installed = isInstalled(pack)}
-				{@const busy = busyId === pack.id}
-				{@const note = addOnNote(pack)}
-				{@const linksLine = linksNote(pack)}
-				{@const blocked = installed ? removeBlockedReason(pack) : addBlockedReason(pack, packs)}
+				{const installed = $derived(isInstalled(pack))}
+				{const busy = $derived(busyId === pack.id)}
+				{const note = $derived(addOnNote(pack))}
+				{const linksLine = $derived(linksNote(pack))}
+				{const blocked = $derived(
+					installed ? removeBlockedReason(pack) : addBlockedReason(pack, packs)
+				)}
 				<Card.Root>
 					<Card.Header>
 						<Card.Title>{pack.name}</Card.Title>

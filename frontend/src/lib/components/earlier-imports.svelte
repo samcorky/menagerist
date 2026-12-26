@@ -139,7 +139,7 @@
 		<Card.Content class="space-y-3">
 			<ul class="divide-y" aria-label="Earlier imports">
 				{#each imports as item (item.id)}
-					{@const when = item.undone_at ?? item.finished_at ?? item.created_at}
+					{const when = $derived(item.undone_at ?? item.finished_at ?? item.created_at)}
 					<li class="space-y-1 py-3 first:pt-0 last:pb-0">
 						<p class="text-sm font-medium break-words">{item.filename}</p>
 						{#if isUndoing(item)}
@@ -169,7 +169,7 @@
 								<h3 class="font-medium">Kept</h3>
 								<ul class="space-y-0.5">
 									{#each item.undo.kept as entry, index (index)}
-										{@const href = address(entry)}
+										{const href = $derived(address(entry))}
 										<li class="break-words">
 											{#if href}
 												<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved in `address` -->

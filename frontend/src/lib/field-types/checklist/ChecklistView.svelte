@@ -18,7 +18,7 @@
 	{/if}
 	<ul class="space-y-0.5 text-sm">
 		{#each items as item, i (i)}
-			{@const done = item.done === true}
+			{const done = $derived(item.done === true)}
 			<li class="flex items-center gap-2">
 				<input
 					type="checkbox"

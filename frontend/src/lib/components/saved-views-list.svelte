@@ -47,7 +47,7 @@
 		<Item.Group>
 			{#each list.rows as view (view.id)}
 				<!-- The link covers the row; the menu sits on top of it. -->
-				{@const Icon = VIEW_KIND_ICONS[view.setup.kind]}
+				{const Icon = $derived(VIEW_KIND_ICONS[view.setup.kind])}
 				<Item.Root variant="outline" class="relative">
 					<Item.Media variant="icon">
 						<Icon aria-hidden="true" />

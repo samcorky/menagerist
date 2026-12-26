@@ -66,7 +66,7 @@
 				<div class="flex items-start justify-between gap-4 border-t border-border/80 px-5 py-3">
 					<span class="text-sm text-muted-foreground">{row.label}</span>
 					{#if row.time}
-						{@const when = formatDateTime(row.value)}
+						{const when = $derived(formatDateTime(row.value))}
 						<span class="text-right text-sm" title={when.utc}>{when.local}</span>
 					{:else}
 						<span class={['max-w-[60%] text-right text-sm break-words', !row.plain && 'font-mono']}>

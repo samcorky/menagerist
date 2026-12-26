@@ -55,9 +55,10 @@
 					{#each rows as row, ri (ri)}
 						<tr class="border-b border-input/50 transition-colors last:border-0 hover:bg-muted/10">
 							{#each columns as [sk, sp] (sk)}
-								{@const kind = readPropMeta(sp).kind}
-								{@const ViewWidget =
-									kind && VIEW_WIDGET_KINDS.has(kind) ? getDescriptor(kind)?.ViewWidget : undefined}
+								{const kind = $derived(readPropMeta(sp).kind)}
+								{const ViewWidget = $derived(
+									kind && VIEW_WIDGET_KINDS.has(kind) ? getDescriptor(kind)?.ViewWidget : undefined
+								)}
 								<td class="px-2 py-1 {isCompactColumn(sp) ? 'w-px whitespace-nowrap' : ''}">
 									{#if ViewWidget}
 										<ViewWidget value={row[sk]} prop={sp} />

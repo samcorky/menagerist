@@ -29,7 +29,7 @@
 	{another ? 'Create another' : 'Create'} “{offer.name}”
 </li>
 {#each offer.choices as choice (choice.type ?? '')}
-	{@const look = typeLook(choice.type, types)}
+	{const look = $derived(typeLook(choice.type, types))}
 	<li>
 		<button
 			type="button"

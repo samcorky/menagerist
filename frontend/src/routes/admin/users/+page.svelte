@@ -483,7 +483,7 @@
 
 <!-- Table rows keep the labelled Disable button and fold the rest into icon buttons. -->
 {#snippet rowActions(user: UserResponse, isMe: boolean, locked: boolean, compact: boolean)}
-	{@const size = compact ? 'size-9' : 'pointer-coarse:h-11'}
+	{const size = $derived(compact ? 'size-9' : 'pointer-coarse:h-11')}
 	{#if canUpdate}
 		<Button
 			variant="outline"
@@ -726,8 +726,8 @@
 			skeletonClass="h-28"
 		>
 			{#snippet row(user)}
-				{@const isMe = user.id === auth.user?.id}
-				{@const locked = isLocked(user.locked_until)}
+				{const isMe = $derived(user.id === auth.user?.id)}
+				{const locked = $derived(isLocked(user.locked_until))}
 				<Table.Row>
 					<Table.Cell>
 						{@render nameEditor(user, true)}
@@ -777,8 +777,8 @@
 				</Table.Row>
 			{/snippet}
 			{#snippet card(user)}
-				{@const isMe = user.id === auth.user?.id}
-				{@const locked = isLocked(user.locked_until)}
+				{const isMe = $derived(user.id === auth.user?.id)}
+				{const locked = $derived(isLocked(user.locked_until))}
 				<Card.Root>
 					<Card.Content class="flex flex-col gap-3 p-4 sm:p-5">
 						<div class="flex flex-wrap items-start justify-between gap-2">

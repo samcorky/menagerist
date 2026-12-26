@@ -236,7 +236,7 @@
 							Goes to
 						</span>
 					</div>
-					<ul class="divide-y rounded-xl border" class:opacity-60={loading}>
+					<ul class={['divide-y rounded-xl border', loading && 'opacity-60']}>
 						{#each review.rows as row (row.source_field)}
 							<ReviewRow
 								{row}

@@ -769,7 +769,7 @@
 			{@render groupContent(displayImages, uploadingImages, displayFiles, uploadingFiles)}
 		{:else}
 			{#each groups as group (group.set?.key ?? 'default')}
-				{@const key = group.set?.key ?? null}
+				{const key = $derived(group.set?.key ?? null)}
 				<section
 					aria-label={group.set?.label ?? 'Photos'}
 					data-testid="media-set"

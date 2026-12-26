@@ -76,8 +76,9 @@
 			</NativeSelect.Root>
 		</div>
 		{#each SLIDERS as [key, label] (key)}
-			{@const set = (event: { currentTarget: HTMLInputElement }) =>
-				onchange({ ...display, [key]: Number(event.currentTarget.value) })}
+			{const set = $derived((event: { currentTarget: HTMLInputElement }) =>
+				onchange({ ...display, [key]: Number(event.currentTarget.value) })
+			)}
 			<div class="flex flex-col gap-1">
 				<Label for="{uid}-{key}" class="font-normal">{label}</Label>
 				<!-- With reduced motion the map changes once, when the slider is let go. -->
