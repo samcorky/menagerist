@@ -1135,6 +1135,11 @@ class TimelineRequest(_TimelineRequest):
         description="What else to say of an item with a date: the items it is "
         + "connected to in these ways, in this order, or in `every` way.",
     )
+    without_connections: list[TimelineConnectionKind] = Field(
+        default_factory=list,
+        description="With `every`, the ways left out: those a person unticked, so "
+        + "that a way they have not seen yet is still there.",
+    )
 
     start: str | None = Field(
         default=None,
@@ -1170,6 +1175,9 @@ class TimelineRequest(_TimelineRequest):
             if self.connections == "every"
             else tuple(
                 ConnectionKind(**kind.model_dump()) for kind in self.connections
+            ),
+            without_connections=tuple(
+                ConnectionKind(**kind.model_dump()) for kind in self.without_connections
             ),
         )
 

@@ -62,7 +62,7 @@ MAX_EVENTS: Final = 100
 UNDATED_CAP: Final = 1000
 # Under an event: the items named for each kind of connection, and the kinds chosen.
 MAX_NAMED: Final = 3
-MAX_KINDS: Final = 20
+MAX_KINDS: Final = 100
 _HIGHLIGHTS: Final = {DateOn.ITEM: "card", DateOn.CONNECTION: "connection"}
 _CURSOR_KEYS: Final = ("value", "place")
 
@@ -101,6 +101,8 @@ class ListTimelineQuery(WhoseDates):
     limit: int = 50
     # The kinds of connection to give for each item with a date, in this order.
     connections: Literal["every"] | tuple[ConnectionKind, ...] = ()
+    # With `every`, the kinds left out.
+    without_connections: tuple[ConnectionKind, ...] = ()
 
 
 @dataclass(kw_only=True)
@@ -448,15 +450,18 @@ class ListTimeline(_TimelineRead[ListTimelineQuery, TimelinePage]):
         if not items or not query.connections:
             return {}
         undirected = asked.undirected
-        kinds: list[ConnectionKind] | None = None
-        if query.connections != "every":
+
+        def known(chosen: Iterable[ConnectionKind]) -> list[ConnectionKind]:
             # One that reads the same both ways is only known as outgoing.
-            kinds = list(
+            return list(
                 dict.fromkeys(
                     replace(kind, outgoing=True) if kind.type in undirected else kind
-                    for kind in query.connections
+                    for kind in chosen
                 )
             )
+
+        kinds = None if query.connections == "every" else known(query.connections)
+        left_out = set(known(query.without_connections))
         found = await self._timeline.joined(
             items,
             scope=scope,
@@ -465,6 +470,7 @@ class ListTimeline(_TimelineRead[ListTimelineQuery, TimelinePage]):
             undirected=undirected,
             without=query.about,
         )
+        found = [one for one in found if one.kind not in left_out]
         found.sort(
             key=lambda one: (
                 asked.in_order(one.kind) if kinds is None else kinds.index(one.kind)
@@ -574,23 +580,29 @@ def _labelled(
 
 
 def _check_connections(query: ListTimelineQuery) -> None:
-    if query.connections == "every":
-        return
-    if len(query.connections) > MAX_KINDS:
-        raise InvalidQueryError(
-            f"Choose at most {MAX_KINDS} kinds of connection.", path="connections"
-        )
-    for n, kind in enumerate(query.connections):
-        if problem := value_problem(kind.type, "A connection type"):
-            raise InvalidQueryError(problem, path=f"connections[{n}]")
+    chosen = () if query.connections == "every" else query.connections
+    for path, kinds in (
+        ("connections", chosen),
+        ("without_connections", query.without_connections),
+    ):
+        if len(kinds) > MAX_KINDS:
+            raise InvalidQueryError(
+                f"Give at most {MAX_KINDS} kinds of connection.", path=path
+            )
+        for n, kind in enumerate(kinds):
+            if problem := value_problem(kind.type, "A connection type"):
+                raise InvalidQueryError(problem, path=f"{path}[{n}]")
 
 
 def _beside(event: DatedValue, values: dict[str, Any]) -> dict[str, Any]:
     """The values without the event's date; of the table it is in, only its row."""
     key, sub_key = event.field.key, event.field.sub_key
     rows = values.pop(key, None)
-    if sub_key and rows is not None:
-        row = rows[event.position - 1]
+    if not sub_key or not isinstance(rows, list):
+        return values
+    # Read apart from the date, so the row may have been taken out since.
+    row = rows[event.position - 1] if 0 < event.position <= len(rows) else None
+    if isinstance(row, dict):
         values[key] = [
             {column: held for column, held in row.items() if column != sub_key}
         ]

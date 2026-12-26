@@ -1,6 +1,7 @@
 """Whose dates a timeline has, and from which fields."""
 
 import uuid
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -513,9 +514,34 @@ async def test_connections_are_said_in_the_order_chosen(world: World) -> None:
     assert _said(page) == [
         [("signed-by", True, ["Ridley"], 1), ("beside", True, ["Beside it"], 1)]
     ]
-    too_many = tuple(ConnectionKind(type=f"t{n}") for n in range(21))
-    with pytest.raises(InvalidQueryError, match="at most 20"):
-        await world.list(connections=too_many)
+    too_many = tuple(ConnectionKind(type=f"t{n}") for n in range(101))
+    asks: list[dict[str, Any]] = [
+        {"connections": too_many},
+        {"without_connections": too_many},
+    ]
+    for asked in asks:
+        with pytest.raises(InvalidQueryError, match="at most 100"):
+            await world.list(**asked)
+
+
+async def test_every_connection_but_those_left_out(world: World) -> None:
+    """Whichever way one that reads the same both ways is left out."""
+    await _signature_world(world)
+    left_out = (
+        ConnectionKind(type="at"),
+        ConnectionKind(type="beside", outgoing=False),
+    )
+
+    page = await world.list(
+        connections="every", without_connections=left_out, span=Span(start="2000")
+    )
+    assert _said(page) == [
+        [
+            ("on", True, ["Poster"], 1),
+            ("signed-by", True, ["Ridley"], 1),
+            ("made-up", False, ["Comic Con"], 1),
+        ]
+    ]
 
 
 async def test_the_kinds_to_choose_from(world: World) -> None:
@@ -591,8 +617,33 @@ async def test_a_date_in_a_table_has_the_rest_of_its_row(world: World) -> None:
 
 async def test_a_connection_type_that_cannot_be_kept_is_refused(world: World) -> None:
     """Postgres would not take it."""
-    with pytest.raises(InvalidQueryError):
-        await world.list(connections=(ConnectionKind(type="a\0"),))
+    for asked in ("connections", "without_connections"):
+        bad: dict[str, Any] = {asked: (ConnectionKind(type="a\0"),)}
+        with pytest.raises(InvalidQueryError):
+            await world.list(**bad)
+
+
+async def test_a_row_taken_out_meanwhile_leaves_its_table_out(world: World) -> None:
+    """Its date was read, but the row is no longer there when the values are."""
+    schema = {**FILM, "x-menagerist": {"highlights": {"card": [_SHOWN_WHERE]}}}
+    await world.repos.node_types.add(
+        NodeType.create(
+            owner_id=ME.id, slug="reel", label="Reel", attributes_schema=schema
+        )
+    )
+    film = await world.item("Alien", "reel", shown=[{"on": "1980", "where": "Leeds"}])
+    real = world.repos.nodes.list
+
+    async def emptied(**options: Any) -> list[Node]:  # noqa: ANN401
+        nodes = await real(**options)
+        return [
+            replace(node, attributes={"shown": []}) if node.id == film.id else node
+            for node in nodes
+        ]
+
+    world.repos.nodes.list = emptied  # type: ignore[method-assign]
+    (details,) = (await world.list()).details
+    assert details.attributes == {}
 
 
 def test_the_values_a_type_highlights() -> None:
