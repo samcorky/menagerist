@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { leavingPage } from '$lib/leaving-page';
 	import { readViewMode, writeViewMode, type ViewMode } from '$lib/view-mode';
-	import { onlyCollection } from '$lib/explore';
 	import ViewToggle from '$lib/components/view-toggle.svelte';
 	import ItemsMap from '$lib/field-types/location/ItemsMap.svelte';
 	import { mapSource } from '$lib/field-types/location/map-source';
@@ -344,6 +343,13 @@
 	);
 	// "Save as new, linked": `in collection <this>` plus the filters, search text and type.
 	const linkedQuery = $derived(linkedNarrow(canonicalId, adhoc, basics));
+	// The connections map of what is shown here, or of all of it when that is too much for a link.
+	const connectionsMapParams = $derived(
+		withFilter(new URLSearchParams(), {
+			...(linkedQuery ?? linkedNarrow(canonicalId, emptyQuery()) ?? emptyQuery()),
+			sort: []
+		}).toString()
+	);
 	const linkedReason = $derived(linkedBlockReason(canonicalId, adhoc, basics));
 	// A manual collection narrows by search text and type only, and offers only the linked save.
 	const manualNarrowed = $derived(
@@ -1467,12 +1473,13 @@
 						Select
 					</Button>
 				{/if}
-				{#if collection && !unreadable}
+				{#if !unreadable}
 					<ViewToggle mode={mapMode ? 'map' : viewMode} maps={!!tiles} onchange={chooseView} />
+				{/if}
+				{#if collection && !unreadable}
 					<IconButton
-						label="See on the connections map"
-						labelOnTouch={false}
-						href={resolve(`/explore/connections?${onlyCollection(collection.id)}`)}
+						label="Connections map"
+						href={resolve(`/explore/connections?${connectionsMapParams}`)}
 					>
 						<Waypoints aria-hidden="true" />
 					</IconButton>

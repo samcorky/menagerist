@@ -209,6 +209,24 @@ async def test_the_connections_that_lead_to_an_item_are_kept_first(
     assert found.truncated
 
 
+async def test_every_item_keeps_a_connection_when_there_is_no_start(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Or one that is well connected, but lately, would look as if it were not."""
+    monkeypatch.setattr(map_connections, "MAX_CONNECTIONS", 3)
+    a, b, c, d, alone = await world.items("a", "b", "c", "d", "alone")
+    for kind in ("one", "two", "three", "four"):
+        await world.join(a, b, kind)
+    late = [await world.join(c, a), await world.join(b, d)]
+    found = await world.map()
+    ends = {i for e in found.connections for i in (e.source_id, e.target_id)}
+    assert ends == {a.id, b.id, c.id, d.id}
+    assert {e.id for e in late} <= {e.id for e in found.connections}
+    assert len(found.connections) == 3
+    assert found.truncated
+    assert alone.id in {item.node.id for item in found.items}
+
+
 async def test_a_connection_type_that_has_gone_is_said(world: World) -> None:
     """A remembered address would otherwise look like an item with no connections."""
     a, b = await world.items("a", "b")

@@ -149,7 +149,8 @@ class MapConnections(
         """The connections among the items, and whether any were left out.
 
         When there are too many, the ones that lead from the start to each item come
-        first, or an item would be drawn with nothing to say why it is there.
+        first, or an item would be drawn with nothing to say why it is there. Without a
+        start, one for each item does.
         """
         ids = [item.node.id for item in items]
         edges = await self._repos.edges.between(
@@ -167,8 +168,35 @@ class MapConnections(
                 relationships=relationships,
             )
             kept.update((edge.id, edge) for edge in leading)
+        if not kept:
+            kept = await self._one_each(ids, edges, scope, relationships)
         kept.update((edge.id, edge) for edge in edges)
         return list(kept.values())[:MAX_CONNECTIONS], True
+
+    async def _one_each(
+        self,
+        ids: list[uuid.UUID],
+        edges: list[Edge],
+        scope: ContentFilter,
+        relationships: frozenset[str] | None,
+    ) -> dict[uuid.UUID, Edge]:
+        """A connection for every item that has one among the others."""
+        kept: dict[uuid.UUID, Edge] = {}
+        bare = set(ids)
+        while edges and bare:
+            for edge in edges:
+                if edge.source_id in bare or edge.target_id in bare:
+                    kept[edge.id] = edge
+                    bare -= {edge.source_id, edge.target_id}
+            # Those whose connections were all too far down the list to be read.
+            edges = await self._repos.edges.between(
+                sorted(bare),
+                other_ends=ids,
+                scope=scope,
+                limit=MAX_CONNECTIONS,
+                relationships=relationships,
+            )
+        return kept
 
     async def _around(
         self,

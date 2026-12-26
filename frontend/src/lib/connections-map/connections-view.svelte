@@ -30,7 +30,7 @@
 	let { shown }: { shown: ExploreShown } = $props();
 
 	const params = $derived(page.url.searchParams);
-	const start = $derived(params.get('start'));
+	const start = $derived(params.get('start') || null);
 
 	// As one string, so the map is read again only when what is asked for changes.
 	const asked = $derived.by(() => {
@@ -245,7 +245,7 @@
 			class="absolute top-2 right-2 z-10 flex w-80 max-w-[calc(100%-1rem)] items-center justify-end gap-2"
 		>
 			<Combobox.Root
-				class={[SOLID, 'h-9 min-w-0 flex-1 border']}
+				class={[SOLID, 'h-9 min-w-0 flex-1 border-border pointer-coarse:h-11']}
 				aria-label="Find on the map"
 				items={findable}
 				bind:ref={finder}

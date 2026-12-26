@@ -33,7 +33,7 @@ export function leftOutLine(started: boolean, narrowed: boolean): string {
 	}
 	return narrowed
 		? 'There is more than fits. Narrow it with a filter, or start from one item.'
-		: 'There is more than fits, so these are your most connected items. Search, filter or start from one item to see the others.';
+		: 'There is more than fits, so your most connected items come first. Search, filter or start from one item to see the rest.';
 }
 
 /** How many items of each type there are, the most common first: the key to the colours. */
