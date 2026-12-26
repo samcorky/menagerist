@@ -3545,3 +3545,16 @@ The connections map (#752) needs every item around one, whatever the connection'
 - **Each item says how many connections it has in all,** counted live to live, so a dot can be sized by it and can say that there is more to see than is drawn.
 
 **Drawn by us on a canvas, laid out by `d3-force` (2026-12-26).** `force-graph` would have drawn it too, but brings 15 packages and would still need restyling for the theme; `sigma` and `cytoscape` are made for far bigger graphs. `d3-force` and `d3-zoom` (ISC) are small, and with the drawing the page is 27 kB compressed. With 500 items on a CPU slowed six times, no frame took more than 100 ms (183 ms with an icon drawn in every dot, which is off to begin with), so the layout stays on the page's own thread; it takes fewer steps for a crowd, so that it settles in reasonable time.
+
+## A saved view is not a collection (2026-12-26)
+
+A map or connections map can be kept by name (#1730). It looks much like a smart collection, which also has a name, a slug and a saved search, so making it one was considered.
+
+- **They answer different questions.** A collection says which items; a view says how to look at them. "Two steps out from Ridley Scott" and "everything, by where it is" are not sets of items a collection could hold, and one set can have several views.
+- **So it is a module of its own,** not another kind of collection. Everything that lists collections (pickers, Home, "In collection", adding items) would have had to leave views out. A view follows a collection through the filter's "In collection".
+- **What is the same is shared:** the slug rules and the limits on a stored search moved to the shared kernel, and the filter is checked by the same graph use case.
+- **One kind of thing for every page of Explore.** The timeline will be a third `kind` with its own settings, not a second way of saving.
+- **The setup is replaced whole.** A page always knows all of it, so there is nothing to merge, and a setting that was cleared stays cleared.
+- **It is read leniently.** A personal backup is a file anyone can edit, so a setup that makes no sense reads as an empty view with a warning, and settings this version does not know are left out. One bad row must not fail the list.
+- **Tokens** can read and write views, but not purge them, as with collections.
+- **Not kept:** where dots were dragged to, since the layout is worked out afresh each time, and a history of changes.

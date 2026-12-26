@@ -7,6 +7,7 @@ from app.entrypoints.api.shared.bridges.stored_queries import (
     CollectionStoredQueries,
     CombinedStoredQueries,
     UserSettingsStoredQueries,
+    ViewStoredQueries,
     build_command_graph_repos,
 )
 from app.modules.collections.adapters.persistence import (
@@ -28,6 +29,13 @@ from app.modules.settings.domain.setting import (
     SettingValue,
     StoredSetting,
 )
+from app.modules.views.adapters.persistence.in_memory_view_repository import (
+    InMemoryViewRepository,
+)
+from app.modules.views.adapters.persistence.view_repository import (
+    SqlAlchemyViewRepository,
+)
+from app.modules.views.domain.view import View, ViewKind
 from app.shared_kernel.content_filter import ContentFilter
 from app.shared_kernel.slug import Slug
 
@@ -162,6 +170,9 @@ async def test_a_rename_reaches_the_stored_rows(db_session: AsyncSession) -> Non
     await repos.edges.add(edge)
     smart = _smart(owner, f"Written {owner}", "wrote")
     await collections.add(smart)
+    views = SqlAlchemyViewRepository(db_session)
+    view = _view(owner, "Written", connection="wrote")
+    await views.add(view)
     await db_session.flush()
 
     assert await repos.edges.retype("wrote", "written-by", scope=scope) == 1
@@ -179,6 +190,43 @@ async def test_a_rename_reaches_the_stored_rows(db_session: AsyncSession) -> Non
     assert saved is not None
     assert (moved.type, subtype.parent) == ("written-by", "written-by")
     assert saved.definition == _search("written-by")
+    drawn = await views.get(view.id, scope=scope)
+    assert drawn is not None
+    assert drawn.setup["connection"] == "written-by"
+
+
+def _view(owner: uuid.UUID, name: str, **setup: Any) -> View:  # noqa: ANN401
+    return View.create(
+        name=name,
+        slug=Slug(name),
+        owner_id=owner,
+        kind=ViewKind.CONNECTIONS,
+        setup=setup,
+    )
+
+
+async def test_a_saved_view_follows_a_renamed_connection_type() -> None:
+    """In its filter and the type it keeps to; one that names neither is not saved."""
+    owner = uuid.uuid7()
+    views = InMemoryViewRepository()
+    filtered = _view(owner, "Filtered", filter=_search("wrote"), connection=None)
+    followed = _view(owner, "Followed", connection="wrote")
+    followed.soft_delete()
+    other = _view(owner, "Other", connection="directed", q="wrote")
+    theirs = _view(uuid.uuid7(), "Theirs", connection="wrote")
+    for view in (filtered, followed, other, theirs):
+        await views.add(view)
+    before = other.updated_at
+
+    await ViewStoredQueries(views).rewrite(_change, scope=ContentFilter.of(owner))
+
+    assert filtered.setup == {"filter": _search("written-by"), "connection": None}
+    assert followed.setup == {"connection": "written-by"}
+    assert (other.setup, other.updated_at) == (
+        {"connection": "directed", "q": "wrote"},
+        before,
+    )
+    assert theirs.setup == {"connection": "wrote"}
 
 
 def _home(

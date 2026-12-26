@@ -82,6 +82,10 @@ from app.entrypoints.api.shared.bridges.transfer_targets import (
     in_memory_graph_stores,
     in_memory_preset_stores,
 )
+from app.entrypoints.api.shared.bridges.view_filters import (
+    GraphFilterChecker,
+    get_filter_checker,
+)
 from app.entrypoints.api.shared.dependencies import get_current_actor
 from app.modules.collections.adapters.api.dependencies import (
     get_collections_repos,
@@ -248,6 +252,14 @@ from app.modules.transfer.domain.bundle import (
     BundleItemType,
     BundleRelationshipType,
 )
+from app.modules.views.adapters.api.dependencies import get_views_repos, get_views_uow
+from app.modules.views.adapters.persistence.in_memory_view_repository import (
+    InMemoryViewRepository,
+)
+from app.modules.views.adapters.persistence.unit_of_work import (
+    create_in_memory_views_uow,
+)
+from app.modules.views.ports.unit_of_work import ViewsRepos
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.content_filter import ContentFilter
 from app.shared_kernel.job_queue import InMemoryJobQueue
@@ -280,6 +292,7 @@ CANARIES = (
     "Ripley Beta",
     "Alpha Collection",
     "Alpha Smart",
+    "Alpha View",
     "poster-alpha.jpg",
     "Alpha script",
     "Alpha genres",
@@ -413,6 +426,9 @@ ALLOWED: dict[Route, str] = {
     ("GET", "/api/v1/nodes/deleted"): RECENTLY_DELETED,
     ("POST", "/api/v1/nodes/{node_id}/restore"): RECENTLY_DELETED,
     ("DELETE", "/api/v1/nodes/{node_id}/purge"): RECENTLY_DELETED,
+    ("GET", "/api/v1/views/deleted"): RECENTLY_DELETED,
+    ("POST", "/api/v1/views/{view_id}/restore"): RECENTLY_DELETED,
+    ("DELETE", "/api/v1/views/{view_id}/purge"): RECENTLY_DELETED,
     ("GET", "/api/v1/collections/deleted"): RECENTLY_DELETED,
     ("POST", "/api/v1/collections/{collection_id}/restore"): RECENTLY_DELETED,
     ("DELETE", "/api/v1/collections/{collection_id}/purge"): RECENTLY_DELETED,
@@ -576,6 +592,7 @@ ALLOWED: dict[Route, str] = {
     ),
     ("POST", "/api/v1/nodes"): CREATES_OWN,
     ("POST", "/api/v1/collections"): CREATES_OWN,
+    ("POST", "/api/v1/views"): CREATES_OWN,
     ("POST", "/api/v1/me/tokens"): CREATES_OWN,
     ("GET", "/api/v1/me/tokens/grants"): OWN_SESSION,
     ("POST", "/api/v1/media"): CREATES_OWN,
@@ -596,6 +613,7 @@ class Seed:
     film: str
     edge_type: str
     collection: str
+    view: str
     collection_slug: str
     smart: str
     smart_slug: str
@@ -629,6 +647,7 @@ PATH_PARAMS: dict[str, Callable[[Seed], str]] = {
     "node_type_id": lambda s: s.film,
     "edge_type_id": lambda s: s.edge_type,
     "collection_id": lambda s: s.collection,
+    "view_id": lambda s: s.view,
     "asset_id": lambda s: s.asset,
     "user_id": lambda s: s.user,
     "token_id": lambda s: s.token,
@@ -679,6 +698,7 @@ _CSV_IMPORT: dict[str, Any] = {
 }
 BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
     "UpdateNodeRequest": lambda s: {"json": {"name": "Stolen"}},
+    "UpdateViewRequest": lambda s: {"json": {"name": "Stolen"}},
     "UndoRequest": lambda s: {"json": {"fields": ["tags"]}},
     "CollectionUndoRequest": lambda s: {"json": {"fields": ["description"]}},
     "PresetUndoRequest": lambda s: {"json": {"fields": ["description"]}},
@@ -1169,6 +1189,10 @@ class World:
         o[get_graph_repos] = lambda: graph
         o[get_collections_uow] = lambda: create_in_memory_collections_uow(collections)
         o[get_collections_repos] = lambda: collections
+        views = ViewsRepos(views=InMemoryViewRepository())
+        o[get_views_uow] = lambda: create_in_memory_views_uow(views)
+        o[get_views_repos] = lambda: views
+        o[get_filter_checker] = lambda: GraphFilterChecker(graph)
         o[get_media_uow] = lambda: create_in_memory_media_uow(media)
         o[get_media_repos] = lambda: media
         o[get_media_storage] = lambda: storage
@@ -1424,6 +1448,15 @@ class World:
             film=film["id"],
             edge_type=edge_type["id"],
             collection=collection["id"],
+            view=_created(
+                a.post(
+                    "/api/v1/views",
+                    json={
+                        "name": "Alpha View",
+                        "setup": {"kind": "map", "q": "Xenomorph Alpha"},
+                    },
+                )
+            )["id"],
             collection_slug=collection["slug"],
             smart=smart["id"],
             smart_slug=smart["slug"],
@@ -1573,6 +1606,8 @@ class World:
             f"/api/v1/nodes/{seed.item}",
             "/api/v1/edges",
             f"/api/v1/edges/{seed.edge}",
+            "/api/v1/views",
+            f"/api/v1/views/{seed.view}",
             "/api/v1/collections",
             f"/api/v1/collections/{seed.collection}",
             f"/api/v1/collections/{seed.smart}",
@@ -1772,6 +1807,8 @@ QUERY_ALWAYS: dict[str, tuple[str, ...]] = {
     "/api/v1/media/{asset_id}/attachments": ("attribute_key",),
 }
 QUERY_OVERRIDES: dict[tuple[str, str], Any] = {
+    ("/api/v1/views", "q"): "alpha",
+    ("/api/v1/views", "kind"): "map",
     ("/api/v1/collections", "q"): "alpha",  # collections match on their name
     # A copy of the item's own type leaves nothing behind, so another is asked for.
     ("/api/v1/nodes/{node_id}/duplicate/plan", "type"): "short",

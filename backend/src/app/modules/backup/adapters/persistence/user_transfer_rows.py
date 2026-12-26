@@ -24,11 +24,20 @@ OWNED_TABLES = frozenset(
         "enrichment_rejected_matches",
         "enrichment_type_sources",
         "areas",
+        "saved_views",
     }
 )
 # Content tables whose soft-deleted rows an export leaves out and an import skips.
 SOFT_DELETABLE = frozenset(
-    {"presets", "node_types", "edge_types", "nodes", "edges", "collections"}
+    {
+        "presets",
+        "node_types",
+        "edge_types",
+        "nodes",
+        "edges",
+        "collections",
+        "saved_views",
+    }
 )
 USER_TABLES = (
     "presets",
@@ -48,6 +57,7 @@ USER_TABLES = (
     "enrichment_rejected_matches",
     "enrichment_type_sources",
     "areas",
+    "saved_views",
 )
 # Tables an archive made before they existed may lack; importing it adds no rows.
 OPTIONAL_TABLES = frozenset(
@@ -58,6 +68,7 @@ OPTIONAL_TABLES = frozenset(
         "enrichment_rejected_matches",
         "enrichment_type_sources",
         "areas",
+        "saved_views",
     }
 )
 MAX_ROW_BYTES = 16 * 1024 * 1024

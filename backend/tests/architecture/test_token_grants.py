@@ -30,6 +30,7 @@ from app.modules.media.application.attach_media import AttachMedia
 from app.modules.media.application.copy_item_media import CopyItemMedia
 from app.modules.media.application.stage_media import StageMedia
 from app.modules.media.application.upload_and_attach_media import UploadAndAttachMedia
+from app.modules.views.application.permissions import ViewPermission
 from app.shared_kernel.access import Content, Requires
 
 type UseCaseType = type[Any]
@@ -86,6 +87,7 @@ def test_grantable_set_is_member_content_minus_backups() -> None:
             GraphPermission.PURGE_NODE_TYPE_ATTRIBUTE,
             GraphPermission.PURGE_EDGE_TYPE_ATTRIBUTE,
             CollectionPermission.COLLECTION_PURGE,
+            ViewPermission.VIEW_PURGE,
             IdentityPermission.VIEW_PICTURES,
         }
         == TOKEN_GRANTABLE_PERMISSIONS - TOKEN_ONLY_ADMIN_PERMISSIONS
@@ -103,6 +105,7 @@ def test_purges_are_held_by_members_but_never_grantable() -> None:
     purges = {
         GraphPermission.ITEM_PURGE,
         CollectionPermission.COLLECTION_PURGE,
+        ViewPermission.VIEW_PURGE,
         GraphPermission.DELETE_NODE_TYPE,
         GraphPermission.DELETE_EDGE_TYPE,
         GraphPermission.PURGE_NODE_TYPE_ATTRIBUTE,

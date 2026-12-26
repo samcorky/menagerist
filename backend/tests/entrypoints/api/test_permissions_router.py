@@ -40,6 +40,9 @@ CONTENT = [
     "presets:preset:write",
     "transfer:bundle:import",
     "transfer:bundle:read",
+    "views:view:purge",
+    "views:view:read",
+    "views:view:write",
 ]
 ADMIN = [
     "backup:archive:create",

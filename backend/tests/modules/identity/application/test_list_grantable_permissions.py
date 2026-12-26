@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 EXPECTED = sorted(p.value for p in TOKEN_GRANTABLE_PERMISSIONS)
 
 
-async def test_a_member_sees_the_nineteen_grantable_content_permissions(
+async def test_a_member_sees_the_grantable_content_permissions(
     cases: Cases, make_user: MakeUser, actor_for: ActorFor
 ) -> None:
     """Backup export and import are not offered, nor the administrators' metrics."""
@@ -28,7 +28,7 @@ async def test_a_member_sees_the_nineteen_grantable_content_permissions(
     )
 
     assert listed == [p for p in EXPECTED if p != "system:metrics:read"]
-    assert len(listed) == 19
+    assert len(listed) == 21
     assert not any(p.startswith("backup:") for p in listed)
 
 
@@ -42,7 +42,7 @@ async def test_an_admin_also_sees_the_metrics_permission(
 
     assert listed == EXPECTED
     assert "system:metrics:read" in listed
-    assert len(listed) == 20
+    assert len(listed) == 22
 
 
 async def test_a_permission_the_role_lost_disappears(

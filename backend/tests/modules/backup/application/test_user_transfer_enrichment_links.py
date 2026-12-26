@@ -38,6 +38,7 @@ LATER_TABLES = {
     "data/enrichment_rejected_matches.ndjson",
     "data/enrichment_type_sources.ndjson",
     "data/areas.ndjson",
+    "data/saved_views.ndjson",
 }
 
 

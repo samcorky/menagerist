@@ -14,6 +14,7 @@ from app.modules.scheduling.application.permissions import SchedulingPermission
 from app.modules.settings.application.permissions import SettingsPermission
 from app.modules.system.application.permissions import SystemPermission
 from app.modules.transfer.application.permissions import TransferPermission
+from app.modules.views.application.permissions import ViewPermission
 from app.shared_kernel.permission import PermissionEnum
 
 
@@ -72,6 +73,7 @@ def test_the_real_catalogue_is_the_union_of_every_modules_enum() -> None:
         | frozenset(IdentityPermission)
         | frozenset(MediaPermission)
         | frozenset(PresetPermission)
+        | frozenset(ViewPermission)
         | frozenset(SchedulingPermission)
         | frozenset(SettingsPermission)
         | frozenset(SystemPermission)

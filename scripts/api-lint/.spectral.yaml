@@ -115,6 +115,7 @@ overrides:
       - "**#/components/schemas/SettingsPermission"
       - "**#/components/schemas/SystemPermission"
       - "**#/components/schemas/TransferPermission"
+      - "**#/components/schemas/ViewPermission"
     rules:
       ibm-enum-casing-convention: "off"
   # draft-inadarei-api-health-check names these properties in camelCase.

@@ -7,7 +7,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.modules.collections.application.add_items_to_collection import (
     MAX_ITEMS_PER_REQUEST,
 )
-from app.modules.collections.application.collection_slugs import MAX_SLUG_LENGTH
 from app.modules.collections.application.create_collection import (
     CreateCollectionCommand,
 )
@@ -25,6 +24,7 @@ from app.modules.collections.domain.collection_history import (
 )
 from app.modules.collections.domain.errors import InvalidDefinitionError
 from app.platform.request_model import RequestModel
+from app.shared_kernel.slug_rules import MAX_SLUG_LENGTH
 from app.shared_kernel.undo import SkipReason
 
 if TYPE_CHECKING:

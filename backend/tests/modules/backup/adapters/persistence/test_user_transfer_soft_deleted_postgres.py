@@ -35,6 +35,10 @@ _EDGE = """INSERT INTO edges
 _COLLECTION = """INSERT INTO collections
     (id, owner_id, name, slug, kind, visibility, created_at, updated_at, deleted_at)
     VALUES (:id, :owner, :name, :name, 'manual', 'private', now(), now(), :deleted)"""
+_VIEW = """INSERT INTO saved_views
+    (id, owner_id, name, slug, kind, setup, created_at, updated_at, deleted_at)
+    VALUES (:id, :owner, :name, :name, 'map', '{"q": "alien"}', now(), now(),
+    :deleted)"""
 _MEMBER = """INSERT INTO collection_members (collection_id, item_id, added_at)
     VALUES (:collection, :item, now())"""
 _DELETED = datetime(2026, 1, 1, tzinfo=UTC)
@@ -54,6 +58,7 @@ async def test_export_skips_soft_deleted_rows_and_import_skips_old_ones(
     owner, destination = uuid7(), uuid7()
     live, live2, gone, shelf, old_shelf = (uuid7() for _ in range(5))
     live_edge, to_gone_edge, gone_edge = uuid7(), uuid7(), uuid7()
+    view, old_view = uuid7(), uuid7()
     try:
         async with engine.begin() as connection:
             for identifier, name in ((owner, "owner"), (destination, "destination")):
@@ -107,6 +112,19 @@ async def test_export_skips_soft_deleted_rows_and_import_skips_old_ones(
                         "deleted": deleted,
                     },
                 )
+            for identifier, name, deleted in (
+                (view, "view", None),
+                (old_view, "old", _DELETED),
+            ):
+                await connection.execute(
+                    text(_VIEW),
+                    {
+                        "id": identifier,
+                        "owner": owner,
+                        "name": name,
+                        "deleted": deleted,
+                    },
+                )
             for collection, item in (
                 (shelf, live),
                 (shelf, gone),
@@ -129,6 +147,7 @@ async def test_export_skips_soft_deleted_rows_and_import_skips_old_ones(
         assert {r["id"] for r in exported("nodes")} == {str(live), str(live2)}
         assert {r["id"] for r in exported("edges")} == {str(live_edge)}
         assert {r["id"] for r in exported("collections")} == {str(shelf)}
+        assert {r["id"] for r in exported("saved_views")} == {str(view)}
         assert {
             (r["collection_id"], r["item_id"]) for r in exported("collection_members")
         } == {(str(shelf), str(live))}
@@ -170,6 +189,7 @@ async def test_export_skips_soft_deleted_rows_and_import_skips_old_ones(
             await connection.execute(text("DELETE FROM collection_members"))
             await connection.execute(text("DELETE FROM edges"))
             await connection.execute(text("DELETE FROM collections"))
+            await connection.execute(text("DELETE FROM saved_views"))
             await connection.execute(text("DELETE FROM nodes"))
         restorer = SqlAlchemyUserDatabaseRestorer(
             factory, BackupUserImportValidator(), rebuild_derived=rebuild_points
@@ -183,6 +203,10 @@ async def test_export_skips_soft_deleted_rows_and_import_skips_old_ones(
             assert await _ids(connection, "nodes") == {live, live2}
             assert await _ids(connection, "edges") == {live_edge}
             assert await _ids(connection, "collections") == {shelf}
+            brought = await connection.execute(
+                text("SELECT id, owner_id, setup FROM saved_views")
+            )
+            assert [tuple(r) for r in brought] == [(view, destination, {"q": "alien"})]
             members_left = await connection.execute(
                 text("SELECT collection_id, item_id FROM collection_members")
             )

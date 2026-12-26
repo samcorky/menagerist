@@ -23,9 +23,10 @@ def purge_deleted(
 ) -> Report:
     """Permanently delete content that has been in Recently deleted long enough.
 
-    Covers every person's items, connections and collections, with the
-    memberships, attachments and stored files that only they used. Live
-    content is never touched. Safe to run repeatedly, for example from cron.
+    Covers every person's items, connections, collections, types, saved fields
+    and saved views, with the memberships, attachments and stored files that
+    only they used. Live content is never touched. Safe to run repeatedly, for
+    example from cron.
 
     Args:
         older_than_days: Purge what was deleted more than this many days ago, at
@@ -71,6 +72,7 @@ def purge_deleted(
         item_types=result.item_types,
         relationship_types=result.relationship_types,
         presets=result.presets,
+        views=result.views,
     )
     return Report(
         value={
@@ -85,6 +87,7 @@ def purge_deleted(
             "item_types": result.item_types,
             "relationship_types": result.relationship_types,
             "presets": result.presets,
+            "views": result.views,
         },
         title="Deleted-content purge",
     )

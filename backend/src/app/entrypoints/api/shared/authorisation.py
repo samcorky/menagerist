@@ -12,6 +12,7 @@ from app.modules.media.application.permissions import MediaPermission
 from app.modules.presets.application.permissions import PresetPermission
 from app.modules.system.application.permissions import SystemPermission
 from app.modules.transfer.application.permissions import TransferPermission
+from app.modules.views.application.permissions import ViewPermission
 from app.shared_kernel.errors import ForbiddenError
 
 if TYPE_CHECKING:
@@ -35,6 +36,9 @@ CONTENT_PERMISSIONS: frozenset[Permission] = frozenset(
         CollectionPermission.COLLECTION_READ,
         CollectionPermission.COLLECTION_WRITE,
         CollectionPermission.COLLECTION_PURGE,
+        ViewPermission.VIEW_READ,
+        ViewPermission.VIEW_WRITE,
+        ViewPermission.VIEW_PURGE,
         PresetPermission.PRESET_READ,
         PresetPermission.PRESET_WRITE,
         ExamplePermission.PACK_READ,
@@ -75,6 +79,7 @@ TOKEN_GRANTABLE_PERMISSIONS: frozenset[Permission] = (
         GraphPermission.PURGE_NODE_TYPE_ATTRIBUTE,
         GraphPermission.PURGE_EDGE_TYPE_ATTRIBUTE,
         CollectionPermission.COLLECTION_PURGE,
+        ViewPermission.VIEW_PURGE,
         BackupPermission.EXPORT_OWN_DATA,
         BackupPermission.IMPORT_OWN_DATA,
     }
