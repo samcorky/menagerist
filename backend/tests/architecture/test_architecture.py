@@ -235,6 +235,20 @@ def test_graph_module_is_independent_of_collections() -> None:
     assert_passes(rule)
 
 
+def test_views_module_is_independent_of_the_modules_it_shows() -> None:
+    """`views` reaches the others only through its own ports, and they not at all."""
+    for other in ("graph", "presets", "collections"):
+        for source, target in (("views", other), (other, "views")):
+            rule = (
+                project_files(SRC_PATH)
+                .in_folder(f"*modules/{source}*")
+                .should_not()
+                .depend_on_files()
+                .in_folder(f"*modules/{target}*")
+            )
+            assert_passes(rule)
+
+
 def test_no_content_module_imports_identity() -> None:
     """Only the entrypoints (bridges, composition root, CLI) may use `identity`."""
     for other in (
@@ -244,6 +258,7 @@ def test_no_content_module_imports_identity() -> None:
         "catalogue",
         "transfer",
         "collections",
+        "views",
         "media",
         "system",
         "backup",

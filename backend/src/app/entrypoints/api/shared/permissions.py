@@ -14,6 +14,7 @@ from app.modules.scheduling.application.permissions import SchedulingPermission
 from app.modules.settings.application.permissions import SettingsPermission
 from app.modules.system.application.permissions import SystemPermission
 from app.modules.transfer.application.permissions import TransferPermission
+from app.modules.views.application.permissions import ViewPermission
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -34,6 +35,7 @@ Permission = (
     | SchedulingPermission
     | SettingsPermission
     | TransferPermission
+    | ViewPermission
 )
 
 ALL_PERMISSIONS: frozenset[Permission] = frozenset(
@@ -51,6 +53,7 @@ ALL_PERMISSIONS: frozenset[Permission] = frozenset(
         SchedulingPermission,
         SettingsPermission,
         TransferPermission,
+        ViewPermission,
     )
 )
 

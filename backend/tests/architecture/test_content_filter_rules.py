@@ -117,6 +117,14 @@ from app.modules.transfer.adapters.persistence.run_repository import (
     SqlAlchemyRunRepository,
 )
 from app.modules.transfer.ports.run_repository import RunRepository
+from app.modules.views.adapters.persistence.in_memory_view_repository import (
+    InMemoryViewRepository,
+)
+from app.modules.views.adapters.persistence.models import ViewModel
+from app.modules.views.adapters.persistence.view_repository import (
+    SqlAlchemyViewRepository,
+)
+from app.modules.views.ports.view_repository import ViewRepository
 from app.platform.database import Base
 from app.platform.orm_mixins import OwnedMixin
 from app.shared_kernel.access import Content, Requires
@@ -199,6 +207,13 @@ NO_SCOPE_NEEDED: dict[type, dict[str, str]] = {
         "delete": "removes an attachment fetched through its asset's scope",
     },
     RunRepository: {"add": _ADD, "save": _SAVE, "claim_orphaned": _CLAIM},
+    ViewRepository: {
+        "add": _ADD,
+        "save": _SAVE,
+        "purge": _PURGE,
+        "list_deleted_before": _RETENTION,
+        "count_deleted_before": _RETENTION,
+    },
     PresetRepository: {
         "add": _ADD,
         "save": _SAVE,
@@ -238,6 +253,7 @@ PORTS: list[tuple[type, tuple[type, ...]]] = [
         (InMemoryRunRepository, SqlAlchemyRunRepository),
     ),
     (PresetRepository, (InMemoryPresetRepository, SqlAlchemyPresetRepository)),
+    (ViewRepository, (InMemoryViewRepository, SqlAlchemyViewRepository)),
 ]
 IMPLEMENTATIONS = [(port, impl) for port, impls in PORTS for impl in impls]
 
@@ -332,11 +348,12 @@ UNSCOPED_USE_CASES = {
     "PurgeExpiredCollections": "system retention purge",
     "PurgeExpiredTypes": "system retention purge of types, which hold no item content",
     "PurgeExpiredPresets": "system retention purge of presets",
+    "PurgeExpiredViews": "system retention purge of saved views",
     "PurgeItemMemberships": "system purge",
     "PurgeAttachment": "system purge",
 }
 SAFE_STANCES = (Content, Requires)
-CONTENT_MODULES = ("graph", "collections", "media", "examples", "presets")
+CONTENT_MODULES = ("graph", "collections", "media", "examples", "presets", "views")
 
 
 def _use_cases() -> dict[str, type]:
@@ -390,9 +407,9 @@ OWNED_MODELS = (
     RunModel,
     PresetModel,
 )
-# `CollectionModel.owner_id` is NOT NULL (every collection has an owner from the
-# start), so it declares its own column instead of the nullable mixin.
-OWNER_COLUMN_WITHOUT_MIXIN = (CollectionModel,)
+# Their `owner_id` is NOT NULL (every collection and saved view has an owner from
+# the start), so they declare their own column instead of the nullable mixin.
+OWNER_COLUMN_WITHOUT_MIXIN = (CollectionModel, ViewModel)
 # Derived from an item or a connection and only ever used to pick among those the query
 # has already scoped; its repository writes their own owner.
 OWNER_COPIED_FROM_ITEM = (NodePointModel, EdgePointModel)

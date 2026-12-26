@@ -77,6 +77,15 @@ from app.modules.presets.adapters.persistence.unit_of_work import (
 from app.modules.presets.application.purge_expired_presets import PurgeExpiredPresets
 from app.modules.presets.domain.preset import Preset
 from app.modules.presets.ports.unit_of_work import PresetRepos
+from app.modules.views.adapters.persistence.in_memory_view_repository import (
+    InMemoryViewRepository,
+)
+from app.modules.views.adapters.persistence.unit_of_work import (
+    create_in_memory_views_uow,
+)
+from app.modules.views.application.purge_expired_views import PurgeExpiredViews
+from app.modules.views.domain.view import View, ViewKind
+from app.modules.views.ports.unit_of_work import ViewsRepos
 from app.shared_kernel.actor import SYSTEM_ACTOR
 from app.shared_kernel.content_filter import ContentFilter
 from app.shared_kernel.slug import Slug
@@ -104,6 +113,7 @@ class _World:
         self.members = InMemoryMembershipRepository(self.collections)
         self.media = make_in_memory_repos()
         self.presets = PresetRepos(presets=InMemoryPresetRepository())
+        self.views = ViewsRepos(views=InMemoryViewRepository())
         self.storage = InMemoryMediaStorage()
         self.enrichment = EnrichmentRepos(
             links=InMemoryEnrichmentLinkRepository(),
@@ -149,6 +159,7 @@ class _World:
                 guard,
                 GraphPresetUsage(self.graph, scope=EVERYONE),
             ),
+            PurgeExpiredViews(create_in_memory_views_uow(self.views), guard),
         )
 
     async def item(
@@ -373,3 +384,17 @@ async def test_enrichment_sources_go_with_the_purged_type_and_only_then() -> Non
     assert await sources.list_for_type(old.id, scope=EVERYONE) == []
     assert await sources.list_for_type(recent.id, scope=EVERYONE) != []
     assert await sources.list_for_type(live.id, scope=EVERYONE) != []
+
+
+async def test_an_old_deleted_view_is_purged() -> None:
+    """With the rest, and counted on its own."""
+    w = _World()
+    view = View.create(
+        name="Old", slug=Slug("old"), owner_id=ALICE, kind=ViewKind.MAP, setup={}
+    )
+    view.deleted_at = CUTOFF - timedelta(days=1)
+    await w.views.views.add(view)
+
+    assert (await w.run(dry_run=True)).views == 1
+    assert (await w.run()).views == 1
+    assert await w.views.views.get_deleted(view.id, scope=EVERYONE) is None

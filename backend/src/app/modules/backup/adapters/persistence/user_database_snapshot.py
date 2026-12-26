@@ -69,6 +69,7 @@ class SqlAlchemyUserDatabaseSnapshot(SqlAlchemyDatabaseSnapshot):
             "enrichment_rejected_matches",
             "enrichment_type_sources",
             "areas",
+            "saved_views",
         ):
             predicates[name] = tables[name].c.owner_id == owner_id
         # Soft-deleted content is left out.
@@ -79,6 +80,7 @@ class SqlAlchemyUserDatabaseSnapshot(SqlAlchemyDatabaseSnapshot):
             "nodes",
             "edges",
             "collections",
+            "saved_views",
         ):
             predicates[name] = and_(
                 predicates[name], tables[name].c.deleted_at.is_(None)

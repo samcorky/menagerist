@@ -36,6 +36,9 @@ CONTENT_VALUES = frozenset(
         "collections:collection:read",
         "collections:collection:write",
         "collections:collection:purge",
+        "views:view:purge",
+        "views:view:read",
+        "views:view:write",
         "presets:preset:read",
         "presets:preset:write",
         "examples:pack:read",
@@ -61,7 +64,7 @@ def test_the_default_member_grant_is_the_content_set() -> None:
     assert frozenset(CONTENT_PERMISSIONS) == CONTENT_VALUES
     assert not CONTENT_PERMISSIONS & ADMIN_ONLY_ACTIONS
     assert ALL_PERMISSIONS - MEMBER_PERMISSIONS == ADMIN_ONLY_ACTIONS
-    assert len(ALL_PERMISSIONS) == 47
+    assert len(ALL_PERMISSIONS) == 50
 
 
 def test_the_admin_only_set_matches_the_catalogue() -> None:

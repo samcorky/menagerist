@@ -25,6 +25,12 @@ export const AREAS: TokenArea[] = [
 		read: ['collections:collection:read'],
 		write: ['collections:collection:write']
 	},
+	{
+		id: 'views',
+		label: 'Saved views',
+		read: ['views:view:read'],
+		write: ['views:view:write']
+	},
 	{ id: 'media', label: 'Media', read: ['media:item:read'], write: ['media:item:write'] },
 	{
 		id: 'presets',

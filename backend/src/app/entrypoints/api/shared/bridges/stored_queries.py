@@ -1,4 +1,4 @@
-"""The graph module's view of the searches collections keep."""
+"""The graph module's view of the searches collections and saved views keep."""
 
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
@@ -10,6 +10,9 @@ from app.modules.collections.domain.collection import CollectionKind
 from app.modules.graph.adapters.persistence.unit_of_work import build_graph_repos
 from app.modules.settings.adapters.persistence.setting_value_repository import (
     SqlAlchemySettingValueRepository,
+)
+from app.modules.views.adapters.persistence.view_repository import (
+    SqlAlchemyViewRepository,
 )
 
 if TYPE_CHECKING:
@@ -23,6 +26,7 @@ if TYPE_CHECKING:
     from app.modules.settings.ports.setting_value_repository import (
         SettingValueRepository,
     )
+    from app.modules.views.ports.view_repository import ViewRepository
     from app.shared_kernel.content_filter import ContentFilter
 
 
@@ -83,6 +87,39 @@ class UserSettingsStoredQueries:
                 await self._values.save(replace(row, value=value))
 
 
+class ViewStoredQueries:
+    """Rewrites the filters of saved views, and the connection type they follow."""
+
+    def __init__(self, views: ViewRepository) -> None:
+        self._views = views
+
+    async def rewrite(
+        self,
+        change: Callable[[Any], Any],
+        *,
+        scope: ContentFilter,
+        connection_change: Callable[[Any], Any] | None = None,
+    ) -> None:
+        """Save each view `change` alters, deleted ones included."""
+        for view in await self._views.list_every(scope=scope):
+            changed: dict[str, Any] = {}
+            if view.filter is not None:
+                changed["filter"] = change(view.filter)
+            if view.setup.get("connection") is not None:
+                # A slug on its own is not a search, so it is asked about as one.
+                followed = {
+                    "kind": "connection",
+                    "relationship": view.setup["connection"],
+                }
+                changed["connection"] = change(followed)["relationship"]
+            setup = {**view.setup, **changed}
+            if setup == view.setup:
+                continue
+            with view.changing():
+                view.setup = setup
+            await self._views.save(view)
+
+
 class CombinedStoredQueries:
     """Several keepers of stored searches, rewritten one after another."""
 
@@ -111,5 +148,6 @@ def build_command_graph_repos(session: AsyncSession) -> GraphRepos:
         stored_queries=CombinedStoredQueries(
             CollectionStoredQueries(collections),
             UserSettingsStoredQueries(SqlAlchemySettingValueRepository(session)),
+            ViewStoredQueries(SqlAlchemyViewRepository(session)),
         ),
     )

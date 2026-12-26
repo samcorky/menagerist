@@ -203,6 +203,14 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "media.UndoMediaChange": "media:item:write",
     "media.UpdateMedia": "media:item:write",
     "media.UploadAndAttachMedia": "media:item:write",
+    "views.CreateView": "views:view:write",
+    "views.DeleteView": "views:view:write",
+    "views.GetView": "views:view:read",
+    "views.ListDeletedViews": "views:view:read",
+    "views.ListViews": "views:view:read",
+    "views.PurgeDeletedView": "views:view:purge",
+    "views.RestoreView": "views:view:write",
+    "views.UpdateView": "views:view:write",
     "presets.CreatePreset": "presets:preset:write",
     "presets.DeletePreset": "presets:preset:write",
     "presets.ExportPresets": "presets:preset:read",
@@ -302,6 +310,9 @@ EXPECTED_CATALOGUE: frozenset[str] = frozenset(
         "system:release:check",
         "transfer:bundle:import",
         "transfer:bundle:read",
+        "views:view:purge",
+        "views:view:read",
+        "views:view:write",
     }
 )
 
@@ -342,6 +353,6 @@ def test_every_non_admin_permission_is_a_member_permission(name: str) -> None:
 
 
 def test_catalogue_is_pinned() -> None:
-    """The permission catalogue (19 admin-only, 27 member) changes deliberately."""
+    """The permission catalogue (19 admin-only, 31 member) changes deliberately."""
     assert {p.value for p in ALL_PERMISSIONS} == EXPECTED_CATALOGUE
-    assert len(EXPECTED_CATALOGUE) == 47
+    assert len(EXPECTED_CATALOGUE) == 50

@@ -12,6 +12,7 @@ from app.modules.examples.application.permissions import ExamplePermission
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.media.application.permissions import MediaPermission
 from app.modules.presets.application.permissions import PresetPermission
+from app.modules.views.application.permissions import ViewPermission
 from app.shared_kernel.access import Requires
 from app.shared_kernel.cqrs import UseCase
 from app.shared_kernel.permission import PermissionEnum
@@ -70,6 +71,7 @@ def test_write_permissions_imply_their_read_counterpart() -> None:
         (MediaPermission.ITEM_WRITE, MediaPermission.ITEM_READ),
         (CollectionPermission.COLLECTION_WRITE, CollectionPermission.COLLECTION_READ),
         (PresetPermission.PRESET_WRITE, PresetPermission.PRESET_READ),
+        (ViewPermission.VIEW_WRITE, ViewPermission.VIEW_READ),
         (ExamplePermission.PACK_INSTALL, ExamplePermission.PACK_READ),
         (CataloguePermission.ENTRY_INSTALL, CataloguePermission.ENTRY_READ),
     ]

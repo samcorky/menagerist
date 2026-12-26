@@ -22,6 +22,8 @@ const GRANTABLE = [
 	'graph:type:write',
 	'collections:collection:read',
 	'collections:collection:write',
+	'views:view:read',
+	'views:view:write',
 	'media:item:read',
 	'media:item:write',
 	'presets:preset:read',
@@ -43,6 +45,7 @@ describe('AREAS', () => {
 			'Items',
 			'Item types',
 			'Collections',
+			'Saved views',
 			'Media',
 			'Presets',
 			'Example packs',
@@ -77,6 +80,7 @@ describe('presets', () => {
 			'graph:item:read',
 			'graph:type:read',
 			'collections:collection:read',
+			'views:view:read',
 			'media:item:read',
 			'presets:preset:read',
 			'examples:pack:read',
@@ -171,7 +175,7 @@ describe('describeGrants', () => {
 	it('never shows a raw permission', () => {
 		expect(describeGrants(GRANTABLE)).not.toContain(':');
 		expect(describeGrants(GRANTABLE)).toBe(
-			'Read and write items, item types, collections, media, presets, example packs, catalogue and files'
+			'Read and write items, item types, collections, saved views, media, presets, example packs, catalogue and files'
 		);
 	});
 

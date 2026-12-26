@@ -81,6 +81,7 @@ _KINDS = (
     ("items", "item", "items"),
     ("connections", "connection", "connections"),
     ("collections", "collection", "collections"),
+    ("views", "view", "views"),
     ("item_types", "item type", "item types"),
     ("relationship_types", "connection type", "connection types"),
     ("presets", "preset", "presets"),

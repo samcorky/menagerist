@@ -20,6 +20,10 @@ from app.modules.presets.application.purge_expired_presets import (
     PurgeExpiredPresets,
     PurgeExpiredPresetsCommand,
 )
+from app.modules.views.application.purge_expired_views import (
+    PurgeExpiredViews,
+    PurgeExpiredViewsCommand,
+)
 
 if TYPE_CHECKING:
     import uuid
@@ -49,10 +53,11 @@ class PurgeDeletedContentResult:
     item_types: int = 0
     relationship_types: int = 0
     presets: int = 0
+    views: int = 0
 
 
 class PurgeDeletedContent:
-    """Run the items-and-connections, collections, types and presets purges.
+    """Run the items, collections, types, presets and views purges.
 
     The order matters: types wait for the items that carry them, and presets for
     the types that link to them. Each part is a `System` use case that checks the
@@ -65,11 +70,13 @@ class PurgeDeletedContent:
         collections: PurgeExpiredCollections,
         types: PurgeExpiredTypes,
         presets: PurgeExpiredPresets,
+        views: PurgeExpiredViews,
     ) -> None:
         self._nodes = nodes
         self._collections = collections
         self._types = types
         self._presets = presets
+        self._views = views
 
     async def handle(
         self, command: PurgeDeletedContentCommand, actor: Actor
@@ -99,6 +106,12 @@ class PurgeDeletedContent:
             ),
             actor,
         )
+        views = await self._views.handle(
+            PurgeExpiredViewsCommand(
+                older_than=command.older_than, dry_run=command.dry_run
+            ),
+            actor,
+        )
         return PurgeDeletedContentResult(
             items=nodes.items,
             connections=nodes.connections,
@@ -106,6 +119,7 @@ class PurgeDeletedContent:
             item_types=types.item_types,
             relationship_types=types.relationship_types,
             presets=presets.presets,
+            views=views.views,
         )
 
 
@@ -140,6 +154,7 @@ def build_purge_deleted_content_on(
     )
     from app.modules.graph.adapters.persistence.unit_of_work import create_graph_uow
     from app.modules.presets.adapters.persistence.unit_of_work import create_preset_uow
+    from app.modules.views.adapters.persistence.unit_of_work import create_views_uow
 
     guard = get_access_guard()
     return PurgeDeletedContent(
@@ -157,6 +172,7 @@ def build_purge_deleted_content_on(
             guard,
             _GraphPresetUsage(create_graph_uow(factory)),
         ),
+        PurgeExpiredViews(create_views_uow(factory), guard),
     )
 
 

@@ -7,7 +7,7 @@ if TYPE_CHECKING:
 
 
 class StoredQueries(Protocol):
-    """The searches another module keeps: smart collections and their totals."""
+    """The searches other modules keep: smart collections, totals and saved views."""
 
     async def rewrite(
         self,
@@ -20,6 +20,6 @@ class StoredQueries(Protocol):
 
         A search over connections is changed by `connection_change` instead, and
         left alone without one, because its conditions mean different things.
-        Deleted collections included. One that is left alone is not written.
+        Deleted ones included. One that is left alone is not written.
         """
         ...

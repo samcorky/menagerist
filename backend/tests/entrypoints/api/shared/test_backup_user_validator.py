@@ -50,6 +50,10 @@ from app.modules.backup.domain.errors import CorruptBackupError
         ("media_assets", {"status": "attached", "filename": " "}),
         ("media_assets", {"status": 4, "filename": "file"}),
         ("nodes", {"extra_schema": {"type": "invalid"}}),
+        ("saved_views", {"name": "A", "slug": "a", "kind": "globe", "setup": {}}),
+        ("saved_views", {"name": "A", "slug": "a", "kind": "map", "setup": []}),
+        ("saved_views", {"name": " ", "slug": "a", "kind": "map", "setup": {}}),
+        ("saved_views", {"name": "A", "slug": "!", "kind": "map", "setup": {}}),
     ],
 )
 async def test_rejects_invalid_user_rows(table: str, row: dict[str, object]) -> None:
@@ -103,3 +107,11 @@ async def test_rejects_invalid_schema_metadata() -> None:
                 },
             },
         )
+
+
+async def test_accepts_a_saved_view_with_settings_it_does_not_know() -> None:
+    """A later version's view is brought in, and read leniently."""
+    await BackupUserImportValidator().validate(
+        "saved_views",
+        {"name": "A", "slug": "a", "kind": "map", "setup": {"tilt": 3}},
+    )

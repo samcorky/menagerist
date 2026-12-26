@@ -3,11 +3,10 @@ from typing import Any
 import pytest
 
 from app.modules.collections.application.definition_limits import (
-    MAX_DEFINITION_BYTES,
-    MAX_DEFINITION_DEPTH,
     ensure_definition_within_limits,
 )
 from app.modules.collections.domain.errors import InvalidDefinitionError
+from app.shared_kernel.stored_query_limits import MAX_BYTES, MAX_DEPTH
 
 
 def _nested(levels: int) -> dict[str, Any]:
@@ -35,15 +34,15 @@ def test_a_maximal_valid_query_is_within_the_limits() -> None:
 
 def test_depth_at_the_limit_passes_and_one_more_fails() -> None:
     """The depth limit is inclusive."""
-    ensure_definition_within_limits(_nested(MAX_DEFINITION_DEPTH))
+    ensure_definition_within_limits(_nested(MAX_DEPTH))
     with pytest.raises(InvalidDefinitionError, match="nest up to"):
-        ensure_definition_within_limits(_nested(MAX_DEFINITION_DEPTH + 1))
+        ensure_definition_within_limits(_nested(MAX_DEPTH + 1))
 
 
 def test_lists_count_towards_depth() -> None:
     """Lists nest like objects."""
     deep: object = 1
-    for _ in range(MAX_DEFINITION_DEPTH):
+    for _ in range(MAX_DEPTH):
         deep = [deep]
     with pytest.raises(InvalidDefinitionError, match="nest up to"):
         ensure_definition_within_limits({"v": deep})
@@ -87,9 +86,9 @@ def test_a_non_finite_number_is_refused(number: float) -> None:
 
 def test_size_is_measured_in_utf8_bytes() -> None:
     """The limit is on the encoded size, so wide characters count in full."""
-    fits = {"v": "x" * (MAX_DEFINITION_BYTES - len('{"v": ""}'))}
+    fits = {"v": "x" * (MAX_BYTES - len('{"v": ""}'))}
     ensure_definition_within_limits(fits)
     with pytest.raises(InvalidDefinitionError, match="KiB"):
-        ensure_definition_within_limits({"v": "x" * MAX_DEFINITION_BYTES})
+        ensure_definition_within_limits({"v": "x" * MAX_BYTES})
     with pytest.raises(InvalidDefinitionError, match="KiB"):
-        ensure_definition_within_limits({"v": "é" * (MAX_DEFINITION_BYTES // 2)})
+        ensure_definition_within_limits({"v": "é" * (MAX_BYTES // 2)})

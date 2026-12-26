@@ -47952,6 +47952,2120 @@
         "x-required-permission": "collections:collection:purge"
       }
     },
+    "/api/v1/views": {
+      "post": {
+        "tags": [
+          "v1",
+          "Views"
+        ],
+        "summary": "Create View",
+        "description": "Save a view. The slug is derived from the name unless given.\n\n`setup.kind` says which page of Explore it opens and what else it holds. A filter\nthat is not a search query is a 400.\n\n**Requires permission:** `views:view:write`",
+        "operationId": "create_view",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateViewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewResponse"
+                },
+                "example": {
+                  "created_at": "2026-12-26T10:14:44.465954Z",
+                  "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
+                  "name": "Ridley Scott films",
+                  "setup": {
+                    "as_list": false,
+                    "connection": "directed-by",
+                    "display": {
+                      "alone": true,
+                      "arrows": false,
+                      "by_size": true,
+                      "colour": true,
+                      "icons": false,
+                      "names": "zoomed",
+                      "size": 1,
+                      "spacing": 1
+                    },
+                    "filter": {
+                      "v": 1,
+                      "where": {
+                        "children": [
+                          {
+                            "kind": "text",
+                            "q": "scott"
+                          }
+                        ],
+                        "op": "and"
+                      }
+                    },
+                    "kind": "connections",
+                    "start": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+                    "steps": 2
+                  },
+                  "slug": "ridley-scott-films",
+                  "updated_at": "2026-12-26T10:14:44.465954Z",
+                  "warnings": []
+                }
+              }
+            },
+            "links": {
+              "GetView": {
+                "operationId": "get_view",
+                "parameters": {
+                  "view_id": "$response.body#/id"
+                },
+                "description": "Get view with the id from this response."
+              },
+              "UpdateView": {
+                "operationId": "update_view",
+                "parameters": {
+                  "view_id": "$response.body#/id"
+                },
+                "description": "Update view with the id from this response."
+              },
+              "DeleteView": {
+                "operationId": "delete_view",
+                "parameters": {
+                  "view_id": "$response.body#/id"
+                },
+                "description": "Delete view with the id from this response."
+              }
+            }
+          },
+          "400": {
+            "description": "Returned when a saved view's name, slug or setup is not acceptable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "InvalidViewError",
+                  "status": 400,
+                  "detail": "A view name must be 1 to 120 characters.",
+                  "instance": "https://menagerist.example/api/v1/views"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/views"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/views"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/views"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/views"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/views"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/views"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ConflictError",
+                  "status": 409,
+                  "detail": "A view with slug 'ridley-scott' already exists",
+                  "instance": "https://menagerist.example/api/v1/views"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/views"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/views"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "views:view:write"
+      },
+      "get": {
+        "tags": [
+          "v1",
+          "Views"
+        ],
+        "summary": "List Views",
+        "description": "List your saved views. `q` keeps those whose name contains it.\n\n**Requires permission:** `views:view:read`",
+        "operationId": "list_views",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 512
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Where the previous page ended. Leave it out for the first page; the `Link` header of each page carries the next one. Pass it back unchanged, with the same `sort` and `order`.",
+              "title": "After"
+            },
+            "description": "Where the previous page ended. Leave it out for the first page; the `Link` header of each page carries the next one. Pass it back unchanged, with the same `sort` and `order`."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Most rows to return on this page.",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Most rows to return on this page."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/ViewSort"
+              },
+              "maxItems": 3,
+              "description": "What to order the rows by. Repeat it for a second and third key, which break ties in the first. Leave it out to order by id, which is creation order. Ties keep a fixed order. Write the parameter once for each key, in the address: `?sort=name&sort=created_at&order=asc&order=desc` orders by name, then newest created first. The list picker in this page sends keys in the list's own order, not the order you chose, so build a request of several keys by hand.",
+              "title": "Sort"
+            },
+            "description": "What to order the rows by. Repeat it for a second and third key, which break ties in the first. Leave it out to order by id, which is creation order. Ties keep a fixed order. Write the parameter once for each key, in the address: `?sort=name&sort=created_at&order=asc&order=desc` orders by name, then newest created first. The list picker in this page sends keys in the list's own order, not the order you chose, so build a request of several keys by hand."
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/SortOrder"
+              },
+              "maxItems": 3,
+              "description": "`asc` (the default) or `desc`. Repeat it to give each `sort` its own direction, in the same order; a key with none is `asc`. With no `sort` it applies to id, so `desc` alone lists the newest first. Directions pair with keys by position, so a picker that cannot keep the order of values cannot pair them.",
+              "title": "Order"
+            },
+            "description": "`asc` (the default) or `desc`. Repeat it to give each `sort` its own direction, in the same order; a key with none is `asc`. With no `sort` it applies to id, so `desc` alone lists the newest first. Directions pair with keys by position, so a picker that cannot keep the order of values cannot pair them."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep the rows whose text contains this, ignoring case and accents.",
+              "title": "Q"
+            },
+            "description": "Keep the rows whose text contains this, ignoring case and accents."
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ViewKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep one kind only.",
+              "title": "Kind"
+            },
+            "description": "Keep one kind only."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ViewResponse"
+                  },
+                  "title": "Response List Views",
+                  "description": "Each entry is a `ViewResponse`."
+                },
+                "example": [
+                  {
+                    "created_at": "2026-12-26T10:14:44.465954Z",
+                    "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
+                    "name": "Ridley Scott films",
+                    "setup": {
+                      "as_list": false,
+                      "connection": "directed-by",
+                      "display": {
+                        "alone": true,
+                        "arrows": false,
+                        "by_size": true,
+                        "colour": true,
+                        "icons": false,
+                        "names": "zoomed",
+                        "size": 1,
+                        "spacing": 1
+                      },
+                      "filter": {
+                        "v": 1,
+                        "where": {
+                          "children": [
+                            {
+                              "kind": "text",
+                              "q": "scott"
+                            }
+                          ],
+                          "op": "and"
+                        }
+                      },
+                      "kind": "connections",
+                      "start": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+                      "steps": 2
+                    },
+                    "slug": "ridley-scott-films",
+                    "updated_at": "2026-12-26T10:14:44.465954Z",
+                    "warnings": []
+                  }
+                ]
+              }
+            },
+            "headers": {
+              "Link": {
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Total-Count": {
+                "description": "Views in total. Always exact.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "links": {
+              "GetView": {
+                "operationId": "get_view",
+                "parameters": {
+                  "view_id": "$response.body#/0/id"
+                },
+                "description": "Get view with the id from this response."
+              },
+              "UpdateView": {
+                "operationId": "update_view",
+                "parameters": {
+                  "view_id": "$response.body#/0/id"
+                },
+                "description": "Update view with the id from this response."
+              },
+              "DeleteView": {
+                "operationId": "delete_view",
+                "parameters": {
+                  "view_id": "$response.body#/0/id"
+                },
+                "description": "Delete view with the id from this response."
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/views"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/views"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/views"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/views"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/views"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/views"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/views"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "views:view:read"
+      }
+    },
+    "/api/v1/views/deleted": {
+      "get": {
+        "tags": [
+          "v1",
+          "Views"
+        ],
+        "summary": "List Deleted Views",
+        "description": "List your deleted views, newest deleted first unless told.\n\n**Requires permission:** `views:view:read`",
+        "operationId": "list_deleted_views",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 512
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Where the previous page ended. Leave it out for the first page; the `Link` header of each page carries the next one. Pass it back unchanged, with the same `sort` and `order`.",
+              "title": "After"
+            },
+            "description": "Where the previous page ended. Leave it out for the first page; the `Link` header of each page carries the next one. Pass it back unchanged, with the same `sort` and `order`."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Most rows to return on this page.",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Most rows to return on this page."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/DeletedViewSort"
+              },
+              "maxItems": 3,
+              "description": "What to order the rows by. Repeat it for a second and third key, which break ties in the first. Leave it out to order by id, which is creation order. Ties keep a fixed order. Write the parameter once for each key, in the address: `?sort=name&sort=created_at&order=asc&order=desc` orders by name, then newest created first. The list picker in this page sends keys in the list's own order, not the order you chose, so build a request of several keys by hand.",
+              "title": "Sort"
+            },
+            "description": "What to order the rows by. Repeat it for a second and third key, which break ties in the first. Leave it out to order by id, which is creation order. Ties keep a fixed order. Write the parameter once for each key, in the address: `?sort=name&sort=created_at&order=asc&order=desc` orders by name, then newest created first. The list picker in this page sends keys in the list's own order, not the order you chose, so build a request of several keys by hand."
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/SortOrder"
+              },
+              "maxItems": 3,
+              "description": "`desc` (the default) lists the newest first; `asc` the oldest. Repeat it to give each `sort` its own direction, in the same order; a key with none is `desc`.",
+              "title": "Order"
+            },
+            "description": "`desc` (the default) lists the newest first; `asc` the oldest. Repeat it to give each `sort` its own direction, in the same order; a key with none is `desc`."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep the rows whose text contains this, ignoring case and accents.",
+              "title": "Q"
+            },
+            "description": "Keep the rows whose text contains this, ignoring case and accents."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeletedViewResponse"
+                  },
+                  "title": "Response List Deleted Views",
+                  "description": "Each entry is a `DeletedViewResponse`."
+                },
+                "example": [
+                  {
+                    "deleted_at": "2026-12-26T11:30:12.104233Z",
+                    "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
+                    "kind": "connections",
+                    "name": "Ridley Scott films"
+                  }
+                ]
+              }
+            },
+            "headers": {
+              "Link": {
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Total-Count": {
+                "description": "Deleted views in total. Always exact.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "links": {
+              "RestoreView": {
+                "operationId": "restore_view",
+                "parameters": {
+                  "view_id": "$response.body#/0/id"
+                },
+                "description": "Restore the most recently deleted one in this list."
+              },
+              "PurgeView": {
+                "operationId": "purge_view",
+                "parameters": {
+                  "view_id": "$response.body#/0/id"
+                },
+                "description": "Permanently delete the most recently deleted one."
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/views/deleted"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/views/deleted"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/views/deleted"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/views/deleted"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/views/deleted"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/views/deleted"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/views/deleted"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "views:view:read"
+      }
+    },
+    "/api/v1/views/{view_id}": {
+      "get": {
+        "tags": [
+          "v1",
+          "Views"
+        ],
+        "summary": "Get View",
+        "description": "Fetch a single view by id or slug, with what no longer applies in it.\n\n**Requires permission:** `views:view:read`",
+        "operationId": "get_view",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "view_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The view's id (a UUID) or its slug. A slug is looked up among your own views.",
+              "examples": [
+                "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
+                "ridley-scott"
+              ],
+              "title": "View Id"
+            },
+            "description": "The view's id (a UUID) or its slug. A slug is looked up among your own views."
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An ETag from an earlier response; 304 if it still matches.",
+              "title": "If-None-Match"
+            },
+            "description": "An ETag from an earlier response; 304 if it still matches."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewResponse"
+                },
+                "example": {
+                  "created_at": "2026-12-26T10:14:44.465954Z",
+                  "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
+                  "name": "Ridley Scott films",
+                  "setup": {
+                    "as_list": false,
+                    "connection": "directed-by",
+                    "display": {
+                      "alone": true,
+                      "arrows": false,
+                      "by_size": true,
+                      "colour": true,
+                      "icons": false,
+                      "names": "zoomed",
+                      "size": 1,
+                      "spacing": 1
+                    },
+                    "filter": {
+                      "v": 1,
+                      "where": {
+                        "children": [
+                          {
+                            "kind": "text",
+                            "q": "scott"
+                          }
+                        ],
+                        "op": "and"
+                      }
+                    },
+                    "kind": "connections",
+                    "start": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+                    "steps": 2
+                  },
+                  "slug": "ridley-scott-films",
+                  "updated_at": "2026-12-26T10:14:44.465954Z",
+                  "warnings": []
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Opaque version token for conditional requests.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Last-Modified": {
+                "description": "RFC 1123 last-modification date.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "links": {
+              "UpdateView": {
+                "operationId": "update_view",
+                "parameters": {
+                  "view_id": "$response.body#/id"
+                },
+                "description": "Update view with the id from this response."
+              },
+              "DeleteView": {
+                "operationId": "delete_view",
+                "parameters": {
+                  "view_id": "$response.body#/id"
+                },
+                "description": "Delete view with the id from this response."
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the condition matched, so there is no body."
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/views/view_id"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/views/view_id"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/views/view_id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/views/view_id"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/views/view_id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a requested saved view does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ViewNotFoundError",
+                  "status": 404,
+                  "detail": "View 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40 not found",
+                  "instance": "https://menagerist.example/api/v1/views/view_id"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/views/view_id"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/views/view_id"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "views:view:read"
+      },
+      "patch": {
+        "tags": [
+          "v1",
+          "Views"
+        ],
+        "summary": "Update View",
+        "description": "Change a view's name, slug or setup.\n\nGive `slug` to set the link or `regenerate_slug` to rebuild it from the name, not\nboth. The old slug stops working; the id always does. A `setup` replaces the last\none whole, and cannot be for another kind.\n\n**Requires permission:** `views:view:write`",
+        "operationId": "update_view",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "view_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The view's id (a UUID) or its slug. A slug is looked up among your own views.",
+              "examples": [
+                "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
+                "ridley-scott"
+              ],
+              "title": "View Id"
+            },
+            "description": "The view's id (a UUID) or its slug. A slug is looked up among your own views."
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The ETag you last read; 412 if the resource has changed.",
+              "title": "If-Match"
+            },
+            "description": "The ETag you last read; 412 if the resource has changed."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/merge-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateViewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewResponse"
+                },
+                "example": {
+                  "created_at": "2026-12-26T10:14:44.465954Z",
+                  "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
+                  "name": "Ridley Scott films",
+                  "setup": {
+                    "as_list": false,
+                    "connection": "directed-by",
+                    "display": {
+                      "alone": true,
+                      "arrows": false,
+                      "by_size": true,
+                      "colour": true,
+                      "icons": false,
+                      "names": "zoomed",
+                      "size": 1,
+                      "spacing": 1
+                    },
+                    "filter": {
+                      "v": 1,
+                      "where": {
+                        "children": [
+                          {
+                            "kind": "text",
+                            "q": "scott"
+                          }
+                        ],
+                        "op": "and"
+                      }
+                    },
+                    "kind": "connections",
+                    "start": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+                    "steps": 2
+                  },
+                  "slug": "ridley-scott-films",
+                  "updated_at": "2026-12-26T10:14:44.465954Z",
+                  "warnings": []
+                }
+              }
+            },
+            "links": {
+              "GetView": {
+                "operationId": "get_view",
+                "parameters": {
+                  "view_id": "$response.body#/id"
+                },
+                "description": "Get view with the id from this response."
+              },
+              "DeleteView": {
+                "operationId": "delete_view",
+                "parameters": {
+                  "view_id": "$response.body#/id"
+                },
+                "description": "Delete view with the id from this response."
+              }
+            }
+          },
+          "400": {
+            "description": "Returned when a saved view's name, slug or setup is not acceptable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "InvalidViewError",
+                  "status": 400,
+                  "detail": "A view name must be 1 to 120 characters.",
+                  "instance": "https://menagerist.example/api/v1/views/view_id"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/views/view_id"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/views/view_id"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/views/view_id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/views/view_id"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/views/view_id"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/views/view_id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a requested saved view does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ViewNotFoundError",
+                  "status": 404,
+                  "detail": "View 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40 not found",
+                  "instance": "https://menagerist.example/api/v1/views/view_id"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ConflictError",
+                  "status": 409,
+                  "detail": "A view with slug 'ridley-scott' already exists",
+                  "instance": "https://menagerist.example/api/v1/views/view_id"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition failed: `If-Match` or `If-Unmodified-Since` no longer matches.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "PreconditionFailedError",
+                  "status": 412,
+                  "detail": "The resource has changed since you read it. Fetch it again for its current ETag.",
+                  "instance": "https://menagerist.example/api/v1/views/view_id"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Current ETag of the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/views/view_id"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/views/view_id"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "views:view:write"
+      },
+      "delete": {
+        "tags": [
+          "v1",
+          "Views"
+        ],
+        "summary": "Delete View",
+        "description": "Soft-delete a view. The items it shows are untouched.\n\n**Requires permission:** `views:view:write`",
+        "operationId": "delete_view",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "view_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The view's id (a UUID) or its slug. A slug is looked up among your own views.",
+              "examples": [
+                "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
+                "ridley-scott"
+              ],
+              "title": "View Id"
+            },
+            "description": "The view's id (a UUID) or its slug. A slug is looked up among your own views."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/views/view_id"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/views/view_id"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/views/view_id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/views/view_id"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/views/view_id"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/views/view_id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a requested saved view does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ViewNotFoundError",
+                  "status": 404,
+                  "detail": "View 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40 not found",
+                  "instance": "https://menagerist.example/api/v1/views/view_id"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/views/view_id"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/views/view_id"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "views:view:write"
+      }
+    },
+    "/api/v1/views/{view_id}/restore": {
+      "post": {
+        "tags": [
+          "v1",
+          "Views"
+        ],
+        "summary": "Restore View",
+        "description": "Bring a deleted view back as it was.\n\nIf a view you have since made uses its slug, this is a 409: rename or delete that\none first. Takes the view's id only; a deleted view's slug does not resolve.\n\n**Requires permission:** `views:view:write`",
+        "operationId": "restore_view",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "view_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The deleted view's id.",
+              "title": "View Id"
+            },
+            "description": "The deleted view's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewResponse"
+                },
+                "example": {
+                  "created_at": "2026-12-26T10:14:44.465954Z",
+                  "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
+                  "name": "Ridley Scott films",
+                  "setup": {
+                    "as_list": false,
+                    "connection": "directed-by",
+                    "display": {
+                      "alone": true,
+                      "arrows": false,
+                      "by_size": true,
+                      "colour": true,
+                      "icons": false,
+                      "names": "zoomed",
+                      "size": 1,
+                      "spacing": 1
+                    },
+                    "filter": {
+                      "v": 1,
+                      "where": {
+                        "children": [
+                          {
+                            "kind": "text",
+                            "q": "scott"
+                          }
+                        ],
+                        "op": "and"
+                      }
+                    },
+                    "kind": "connections",
+                    "start": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+                    "steps": 2
+                  },
+                  "slug": "ridley-scott-films",
+                  "updated_at": "2026-12-26T10:14:44.465954Z",
+                  "warnings": []
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/views/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/views/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/views/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/views/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/views/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/views/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a requested saved view does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ViewNotFoundError",
+                  "status": 404,
+                  "detail": "View 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40 not found",
+                  "instance": "https://menagerist.example/api/v1/views/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ConflictError",
+                  "status": 409,
+                  "detail": "A view with slug 'ridley-scott' already exists. Rename or delete it, then try again.",
+                  "instance": "https://menagerist.example/api/v1/views/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/views/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/views/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "views:view:write"
+      }
+    },
+    "/api/v1/views/{view_id}/purge": {
+      "delete": {
+        "tags": [
+          "v1",
+          "Views"
+        ],
+        "summary": "Purge View",
+        "description": "Permanently delete a view that is in your deleted views.\n\nThis cannot be undone. A view that is not deleted is a 404. Needs a signed-in\nsession: a personal access token cannot purge.\n\n**Requires permission:** `views:view:purge`",
+        "operationId": "purge_view",
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "view_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The deleted view's id.",
+              "title": "View Id"
+            },
+            "description": "The deleted view's id."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/views/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/purge"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/views/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/purge"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/views/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/purge"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/views/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/purge"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/views/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/purge"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a requested saved view does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ViewNotFoundError",
+                  "status": 404,
+                  "detail": "View 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40 not found",
+                  "instance": "https://menagerist.example/api/v1/views/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/purge"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/views/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/purge"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/views/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/purge"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "views:view:purge"
+      }
+    },
     "/api/v1/auth/logout": {
       "post": {
         "tags": [
@@ -60358,6 +62472,136 @@
           }
         ]
       },
+      "ConnectionsViewSetup": {
+        "properties": {
+          "q": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q",
+            "description": "The words searched for."
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type",
+            "description": "The slug of the one item type shown."
+          },
+          "filter": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filter",
+            "description": "A search query, as for `POST /nodes/search`: `v` and `where`."
+          },
+          "kind": {
+            "type": "string",
+            "const": "connections",
+            "title": "Kind"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start",
+            "description": "The item it goes out from, if any."
+          },
+          "steps": {
+            "type": "integer",
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Steps",
+            "description": "How many connections away from `start`.",
+            "default": 1
+          },
+          "connection": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection",
+            "description": "The slug of the one connection type followed."
+          },
+          "as_list": {
+            "type": "boolean",
+            "title": "As List",
+            "description": "Read as a list, not drawn.",
+            "default": false
+          },
+          "display": {
+            "$ref": "#/components/schemas/ViewConnectionsDisplay",
+            "description": "How it is drawn."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "ConnectionsViewSetup",
+        "description": "A connections map as it was saved.",
+        "examples": [
+          {
+            "as_list": false,
+            "connection": "directed-by",
+            "display": {
+              "alone": true,
+              "arrows": false,
+              "by_size": true,
+              "colour": true,
+              "icons": false,
+              "names": "zoomed",
+              "size": 1,
+              "spacing": 1
+            },
+            "filter": {
+              "v": 1,
+              "where": {
+                "children": [
+                  {
+                    "kind": "text",
+                    "q": "scott"
+                  }
+                ],
+                "op": "and"
+              }
+            },
+            "kind": "connections",
+            "start": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+            "steps": 2
+          }
+        ]
+      },
       "CoverRequest": {
         "properties": {
           "target_type": {
@@ -61242,6 +63486,106 @@
           }
         ]
       },
+      "CreateViewRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Name",
+            "description": "The view's name."
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug",
+            "description": "Derived from the name when omitted."
+          },
+          "setup": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MapViewSetup"
+              },
+              {
+                "$ref": "#/components/schemas/ConnectionsViewSetup"
+              }
+            ],
+            "title": "Setup",
+            "description": "What it shows and how.",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "connections": "#/components/schemas/ConnectionsViewSetup",
+                "map": "#/components/schemas/MapViewSetup"
+              }
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "setup"
+        ],
+        "title": "CreateViewRequest",
+        "description": "Request body for saving a view.",
+        "examples": [
+          {
+            "name": "Ridley Scott films",
+            "setup": {
+              "as_list": false,
+              "connection": "directed-by",
+              "display": {
+                "alone": true,
+                "arrows": false,
+                "by_size": true,
+                "colour": true,
+                "icons": false,
+                "names": "zoomed",
+                "size": 1,
+                "spacing": 1
+              },
+              "filter": {
+                "v": 1,
+                "where": {
+                  "children": [
+                    {
+                      "kind": "text",
+                      "q": "scott"
+                    }
+                  ],
+                  "op": "and"
+                }
+              },
+              "kind": "connections",
+              "start": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+              "steps": 2
+            }
+          },
+          {
+            "name": "Filmed near London",
+            "setup": {
+              "field": {
+                "key": "filmed_at",
+                "sub_key": ""
+              },
+              "kind": "map",
+              "position": {
+                "latitude": 51.5072,
+                "longitude": -0.1276,
+                "zoom": 9
+              },
+              "type": "film"
+            }
+          }
+        ]
+      },
       "CreatedApiTokenResponse": {
         "properties": {
           "id": {
@@ -61582,6 +63926,56 @@
         ],
         "title": "DeletedNodeSort",
         "description": "What the deleted items can be sorted by: fields of the response."
+      },
+      "DeletedViewResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "The view's id."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Its name."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ViewKind"
+          },
+          "deleted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Deleted At",
+            "description": "When it was deleted."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "deleted_at"
+        ],
+        "title": "DeletedViewResponse",
+        "description": "A deleted view as listed in Recently deleted.",
+        "examples": [
+          {
+            "deleted_at": "2026-12-26T11:30:12.104233Z",
+            "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
+            "kind": "connections",
+            "name": "Ridley Scott films"
+          }
+        ]
+      },
+      "DeletedViewSort": {
+        "type": "string",
+        "enum": [
+          "deleted_at",
+          "name"
+        ],
+        "title": "DeletedViewSort",
+        "description": "What the deleted views can be sorted by: fields of the response."
       },
       "DeviceNameResponse": {
         "properties": {
@@ -63194,6 +65588,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/TransferPermission"
+                },
+                {
+                  "$ref": "#/components/schemas/ViewPermission"
                 }
               ]
             },
@@ -66103,6 +68500,98 @@
             "attribution": "\u00a9 OpenStreetMap contributors",
             "max_zoom": 19,
             "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          }
+        ]
+      },
+      "MapViewSetup": {
+        "properties": {
+          "q": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q",
+            "description": "The words searched for."
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type",
+            "description": "The slug of the one item type shown."
+          },
+          "filter": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filter",
+            "description": "A search query, as for `POST /nodes/search`: `v` and `where`."
+          },
+          "kind": {
+            "type": "string",
+            "const": "map",
+            "title": "Kind"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ViewMapField"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Show one location field; every one if null."
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ViewMapPosition"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it was; null shows every place found."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "MapViewSetup",
+        "description": "A map as it was saved.",
+        "examples": [
+          {
+            "field": {
+              "key": "filmed_at",
+              "sub_key": ""
+            },
+            "kind": "map",
+            "position": {
+              "latitude": 51.5072,
+              "longitude": -0.1276,
+              "zoom": 9
+            },
+            "type": "film"
           }
         ]
       },
@@ -69062,6 +71551,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/TransferPermission"
+                },
+                {
+                  "$ref": "#/components/schemas/ViewPermission"
                 }
               ]
             },
@@ -75012,6 +77504,112 @@
           }
         ]
       },
+      "UpdateViewRequest": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "The view's name."
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug",
+            "description": "A new slug, normalised. Must be unused among your views and must not look like an id. The old slug stops working."
+          },
+          "regenerate_slug": {
+            "type": "boolean",
+            "title": "Regenerate Slug",
+            "description": "Rebuild the slug from the name. Cannot be combined with `slug`.",
+            "default": false
+          },
+          "setup": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/MapViewSetup"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ConnectionsViewSetup"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "kind",
+                  "mapping": {
+                    "connections": "#/components/schemas/ConnectionsViewSetup",
+                    "map": "#/components/schemas/MapViewSetup"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup",
+            "description": "Replaces the whole setup. Its `kind` must be the view's own."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "UpdateViewRequest",
+        "description": "Request body for changing a view. Omitted fields are left as they are.",
+        "examples": [
+          {
+            "name": "Films by Ridley Scott",
+            "regenerate_slug": true
+          },
+          {
+            "slug": "ridley-scott"
+          },
+          {
+            "setup": {
+              "as_list": false,
+              "connection": "directed-by",
+              "display": {
+                "alone": true,
+                "arrows": false,
+                "by_size": true,
+                "colour": true,
+                "icons": false,
+                "names": "zoomed",
+                "size": 1,
+                "spacing": 1
+              },
+              "filter": {
+                "v": 1,
+                "where": {
+                  "children": [
+                    {
+                      "kind": "text",
+                      "q": "scott"
+                    }
+                  ],
+                  "op": "and"
+                }
+              },
+              "kind": "connections",
+              "start": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+              "steps": 2
+            }
+          }
+        ]
+      },
       "UploadAndAttachMediaBody": {
         "properties": {
           "file": {
@@ -75459,6 +78057,320 @@
           }
         ]
       },
+      "ViewConnectionsDisplay": {
+        "properties": {
+          "colour": {
+            "type": "boolean",
+            "title": "Colour",
+            "description": "Dots in their type's colour.",
+            "default": true
+          },
+          "icons": {
+            "type": "boolean",
+            "title": "Icons",
+            "description": "The type's icon in its dot.",
+            "default": false
+          },
+          "arrows": {
+            "type": "boolean",
+            "title": "Arrows",
+            "description": "Which way connections read.",
+            "default": false
+          },
+          "names": {
+            "type": "string",
+            "enum": [
+              "zoomed",
+              "always",
+              "picked"
+            ],
+            "title": "Names",
+            "description": "When dots are named.",
+            "default": "zoomed"
+          },
+          "alone": {
+            "type": "boolean",
+            "title": "Alone",
+            "description": "Items joined to nothing else that is shown.",
+            "default": true
+          },
+          "by_size": {
+            "type": "boolean",
+            "title": "By Size",
+            "description": "Dots bigger with more connections.",
+            "default": true
+          },
+          "size": {
+            "type": "number",
+            "maximum": 2.0,
+            "minimum": 0.5,
+            "title": "Size",
+            "description": "How big dots are.",
+            "default": 1
+          },
+          "spacing": {
+            "type": "number",
+            "maximum": 2.0,
+            "minimum": 0.5,
+            "title": "Spacing",
+            "description": "How far apart.",
+            "default": 1
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ViewConnectionsDisplay",
+        "description": "How a connections map is drawn.",
+        "examples": [
+          {
+            "alone": true,
+            "arrows": false,
+            "by_size": true,
+            "colour": true,
+            "icons": false,
+            "names": "zoomed",
+            "size": 1,
+            "spacing": 1
+          }
+        ]
+      },
+      "ViewKind": {
+        "type": "string",
+        "enum": [
+          "map",
+          "connections"
+        ],
+        "title": "ViewKind",
+        "description": "Which page of Explore a saved view opens."
+      },
+      "ViewMapField": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Key",
+            "description": "The field's key."
+          },
+          "sub_key": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Sub Key",
+            "description": "The key inside a group, if any.",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "ViewMapField",
+        "description": "The one location field a map shows.",
+        "examples": [
+          {
+            "key": "filmed_at",
+            "sub_key": ""
+          }
+        ]
+      },
+      "ViewMapPosition": {
+        "properties": {
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude",
+            "description": "Of the middle."
+          },
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude",
+            "description": "Of the middle."
+          },
+          "zoom": {
+            "type": "number",
+            "maximum": 24.0,
+            "minimum": 0.0,
+            "title": "Zoom",
+            "description": "0 is the whole world."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "longitude",
+          "latitude",
+          "zoom"
+        ],
+        "title": "ViewMapPosition",
+        "description": "Where a map is and how close.",
+        "examples": [
+          {
+            "latitude": 51.5072,
+            "longitude": -0.1276,
+            "zoom": 9
+          }
+        ]
+      },
+      "ViewPermission": {
+        "type": "string",
+        "enum": [
+          "views:view:read",
+          "views:view:write",
+          "views:view:purge"
+        ],
+        "title": "ViewPermission",
+        "description": "Permissions for a person's saved views."
+      },
+      "ViewResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "The view's id."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Its name."
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug",
+            "description": "Its short name for links, unique among yours."
+          },
+          "setup": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MapViewSetup"
+              },
+              {
+                "$ref": "#/components/schemas/ConnectionsViewSetup"
+              }
+            ],
+            "title": "Setup",
+            "description": "What it shows and how.",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "connections": "#/components/schemas/ConnectionsViewSetup",
+                "map": "#/components/schemas/MapViewSetup"
+              }
+            }
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/ViewWarningResponse"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "What no longer applies. A list does not check the filters, so only a single view names their conditions."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When it was saved."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "When it last changed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "setup",
+          "warnings",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ViewResponse",
+        "description": "A saved view as returned by the API.",
+        "examples": [
+          {
+            "created_at": "2026-12-26T10:14:44.465954Z",
+            "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
+            "name": "Ridley Scott films",
+            "setup": {
+              "as_list": false,
+              "connection": "directed-by",
+              "display": {
+                "alone": true,
+                "arrows": false,
+                "by_size": true,
+                "colour": true,
+                "icons": false,
+                "names": "zoomed",
+                "size": 1,
+                "spacing": 1
+              },
+              "filter": {
+                "v": 1,
+                "where": {
+                  "children": [
+                    {
+                      "kind": "text",
+                      "q": "scott"
+                    }
+                  ],
+                  "op": "and"
+                }
+              },
+              "kind": "connections",
+              "start": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+              "steps": 2
+            },
+            "slug": "ridley-scott-films",
+            "updated_at": "2026-12-26T10:14:44.465954Z",
+            "warnings": []
+          }
+        ]
+      },
+      "ViewSort": {
+        "type": "string",
+        "enum": [
+          "name",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ViewSort",
+        "description": "What views can be sorted by: fields of the response."
+      },
+      "ViewWarningResponse": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "JSON path of the condition in the filter, if one."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Why it no longer applies."
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "message"
+        ],
+        "title": "ViewWarningResponse",
+        "description": "A part of a view that no longer applies.",
+        "examples": [
+          {
+            "message": "The field 'rating' of 'film' no longer exists.",
+            "path": "where.children[1]"
+          }
+        ]
+      },
       "WebAppManifestResponse": {
         "properties": {
           "id": {
@@ -75848,6 +78760,10 @@
     {
       "name": "Collections",
       "description": "Collections of items, by hand or by a saved search."
+    },
+    {
+      "name": "Views",
+      "description": "Maps and connections maps set up in Explore and kept by name."
     },
     {
       "name": "Backups",

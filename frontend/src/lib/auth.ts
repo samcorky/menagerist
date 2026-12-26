@@ -13,7 +13,8 @@ import type {
 	SchedulingPermission,
 	SettingsPermission,
 	SystemPermission,
-	TransferPermission
+	TransferPermission,
+	ViewPermission
 } from '$lib/api/generated/types.gen';
 
 /** Every permission the backend can report. */
@@ -30,7 +31,8 @@ export type Permission =
 	| SchedulingPermission
 	| SettingsPermission
 	| SystemPermission
-	| TransferPermission;
+	| TransferPermission
+	| ViewPermission;
 
 export const LOGIN_PATH = '/login';
 export const SETUP_PATH = '/setup';

@@ -2,6 +2,8 @@
 
 from typing import TYPE_CHECKING, Any, cast
 
+from app.shared_kernel.slug_rules import given_slug
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
@@ -16,6 +18,7 @@ from app.modules.graph.domain.node_type import NodeType
 from app.modules.media.domain.media_asset import MediaStatus
 from app.modules.presets.application.preset_definitions import check_definition
 from app.modules.presets.domain.preset import Preset
+from app.modules.views.domain.view import View, ViewKind
 from app.shared_kernel.actor import SYSTEM_ACTOR
 from app.shared_kernel.errors import ValidationError
 
@@ -104,7 +107,7 @@ def _validate_type(table: str, row: Mapping[str, object]) -> None:
 
 
 class BackupUserImportValidator:
-    """Check preset, type and media values before importing untrusted rows."""
+    """Check preset, type, media and view values before importing untrusted rows."""
 
     async def validate(self, table: str, row: Mapping[str, object]) -> None:
         """Reject invalid domain values without invoking persistence use cases."""
@@ -126,6 +129,16 @@ class BackupUserImportValidator:
                 MediaStatus(_text(row, "status"))
                 if not _text(row, "filename").strip():
                     raise ValueError("filename must be provided")
+            elif table == "saved_views":
+                # What is in the setup is read leniently, so one from a later
+                # version still opens.
+                View.create(
+                    owner_id=SYSTEM_ACTOR.id,
+                    name=_text(row, "name"),
+                    slug=given_slug(_text(row, "slug"), noun="view"),
+                    kind=ViewKind(_text(row, "kind")),
+                    setup=_object(row, "setup"),
+                )
             elif table == "nodes":
                 _schema(row, "extra_schema")
         except (

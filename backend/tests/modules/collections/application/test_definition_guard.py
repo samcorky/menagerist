@@ -5,7 +5,6 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from app.modules.collections.application.collection_slugs import MAX_SLUG_LENGTH
 from app.modules.collections.application.create_collection import (
     CreateCollection,
     CreateCollectionCommand,
@@ -23,6 +22,7 @@ from app.modules.collections.domain.errors import (
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.slug import Slug
+from app.shared_kernel.slug_rules import MAX_SLUG_LENGTH
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
