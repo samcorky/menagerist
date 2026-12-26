@@ -18,7 +18,9 @@
 	import { appearanceOf } from '$lib/type-inheritance';
 	import ConnectionsCanvas from './connections-canvas.svelte';
 	import ConnectionsList from './connections-list.svelte';
-	import { buildGraph, type Dot, type Graph, type Line } from './graph';
+	import { buildGraph, joinedOnly, type Dot, type Graph, type Line } from './graph';
+	import { readDisplay, writeDisplay, type Display } from './display';
+	import DisplayPanel from './display-panel.svelte';
 	import ItemCard from './item-card.svelte';
 	import { leftOutLine, lineName, readingsOf, readSteps, shownLine, typeCounts } from './words';
 
@@ -41,7 +43,17 @@
 		});
 	});
 
-	let result = $state.raw<ConnectionsMapResponse | null>(null);
+	let display = $state.raw(readDisplay());
+	function setDisplay(next: Display) {
+		display = next;
+		writeDisplay(next);
+	}
+
+	// What was found, and what of it is shown.
+	let found = $state.raw<ConnectionsMapResponse | null>(null);
+	const alone = $derived(display.alone);
+	const result = $derived(found && !alone ? joinedOnly(found, start) : found);
+	const hidden = $derived((found?.items.length ?? 0) - (result?.items.length ?? 0));
 	let loading = $state(false);
 	let problem = $state<string | null>(null);
 
@@ -49,7 +61,7 @@
 		const body = asked;
 		problem = null;
 		if (body === null) {
-			result = null;
+			found = null;
 			loading = false;
 			return;
 		}
@@ -60,8 +72,8 @@
 			loading = false;
 			if (typeof answer === 'string') {
 				problem = answer;
-				result = null;
-			} else result = answer;
+				found = null;
+			} else found = answer;
 		});
 		return () => {
 			stale = true;
@@ -96,6 +108,8 @@
 	const colourOf = $derived(
 		(dot: Dot) => appearanceOf(dot.item.type, shown.types).colour ?? 'gray'
 	);
+
+	const iconOf = $derived((dot: Dot) => appearanceOf(dot.item.type, shown.types).icon ?? '');
 
 	const relationships = $derived(shown.connections.relationships ?? []);
 	const nameOf = $derived((line: Line, from: string) => lineName(line, from, relationships));
@@ -140,10 +154,12 @@
 	// Built on the last one, so that dots stay where they are when more is shown.
 	let graph = $state.raw<Graph | null>(null);
 	$effect(() => {
-		const found = result;
+		const map = result;
+		// With everything hidden there is still a map, or its options could not bring it back.
+		const any = map !== null && map.items.length + hidden > 0;
 		untrack(() => {
-			graph = found?.items.length ? buildGraph(found, graph) : null;
-			if (!found?.items.some((item) => item.id === picked)) picked = null;
+			graph = any ? buildGraph(map, graph) : null;
+			if (!map?.items.some((item) => item.id === picked)) picked = null;
 		});
 	});
 </script>
@@ -186,19 +202,10 @@
 
 {#if graph && result}
 	<div class="flex items-center gap-2">
-		{#if !asList}
-			<Combobox.Root
-				class="h-9 max-w-80 min-w-0 flex-1"
-				aria-label="Find on the map"
-				items={findable}
-				bind:ref={finder}
-				bind:value={() => '', () => {}}
-				placeholder="Find on the map"
-				searchPlaceholder="Search what is shown…"
-				emptyText="Not on the map"
-				onValueChange={find}
-			/>
-		{/if}
+		<p class="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+			{shownLine(result, hidden)}
+			{#if loading}<Spinner class="size-4" aria-hidden="true" />{/if}
+		</p>
 		<div class="ml-auto flex shrink-0 gap-1.5" role="group" aria-label="Show as">
 			<Button
 				variant={asList ? 'ghost' : 'secondary'}
@@ -227,14 +234,33 @@
 	<ConnectionsCanvas
 		bind:this={canvas}
 		{graph}
+		{display}
 		{colourOf}
+		{iconOf}
 		{directional}
 		{nameOf}
 		selected={pickedItem?.id ?? null}
 		onselect={(id) => (picked = id)}
-		label={`A picture of ${shownLine(result)}. The list has the same in words.`}
-		class={asList ? 'hidden' : 'h-[calc(100dvh-34rem)] min-h-96 sm:h-[calc(100dvh-23rem)]'}
+		label={`A picture of ${shownLine(result, hidden)}. The list has the same in words.`}
+		class={asList ? 'hidden' : 'h-[60dvh] min-h-96 sm:h-[calc(100dvh-19rem)] xl:min-h-112'}
 	>
+		<!-- Beside the card, or above it where there is no room beside. -->
+		<div
+			class="absolute top-2 right-2 flex w-80 max-w-[calc(100%-1rem)] items-center justify-end gap-2"
+		>
+			<Combobox.Root
+				class="h-9 min-w-0 flex-1"
+				aria-label="Find on the map"
+				items={findable}
+				bind:ref={finder}
+				bind:value={() => '', () => {}}
+				placeholder="Find on the map"
+				searchPlaceholder="Search what is shown…"
+				emptyText="Not on the map"
+				onValueChange={find}
+			/>
+			<DisplayPanel {display} onchange={setDisplay} />
+		</div>
 		{#if pickedItem}
 			<ItemCard
 				item={pickedItem}
@@ -246,22 +272,16 @@
 			/>
 		{/if}
 	</ConnectionsCanvas>
-	<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-sm">
-		<p class="flex items-center gap-2 text-muted-foreground" role="status">
-			{shownLine(result)}
-			{#if loading}<Spinner class="size-4" aria-hidden="true" />{/if}
-		</p>
-		<ul class="flex flex-wrap gap-x-4 gap-y-1" aria-label="Item types on the map">
-			{#each typeCounts(result.items) as { type, count } (type)}
-				{@const look = appearanceOf(type, shown.types)}
-				<li class="flex items-center gap-1.5">
-					<TypeIcon icon={look.icon} colour={look.colour} />
-					{type ? shown.names.short(type) : 'No item type'}
-					<span class="text-muted-foreground">{count.toLocaleString('en-GB')}</span>
-				</li>
-			{/each}
-		</ul>
-	</div>
+	<ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label="Item types on the map">
+		{#each typeCounts(result.items) as { type, count } (type)}
+			{@const look = appearanceOf(type, shown.types)}
+			<li class="flex items-center gap-1.5">
+				<TypeIcon icon={look.icon} colour={display.colour ? look.colour : null} />
+				{type ? shown.names.short(type) : 'No item type'}
+				<span class="text-muted-foreground">{count.toLocaleString('en-GB')}</span>
+			</li>
+		{/each}
+	</ul>
 	{#if result.truncated}
 		<p class="text-sm text-muted-foreground">{leftOutLine(start !== null)}</p>
 	{/if}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ConnectionsMapResponse } from '$lib/api/client';
-import { overlaps, touches } from '$lib/connections-map/draw';
+import { DISPLAY, parseDisplay } from '$lib/connections-map/display';
+import { overlaps } from '$lib/connections-map/draw';
 import {
 	arrowsOf,
 	boxOf,
@@ -8,16 +9,22 @@ import {
 	byImportance,
 	dotAt,
 	fitView,
+	FADED,
 	isSettled,
+	joinedOnly,
 	layoutOf,
 	MIN_ZOOM,
+	nameStrength,
 	radiusFor,
 	settlingSteps,
+	shadeFor,
 	shortName,
 	startingHeat,
 	stepFor,
+	touches,
 	viewOf
 } from '$lib/connections-map/graph';
+import { outlineOf } from '$lib/connections-map/icon-path';
 import {
 	connectionsHere,
 	connectionsLine,
@@ -222,11 +229,81 @@ describe('an item picked out', () => {
 	});
 });
 
+describe('how it is drawn', () => {
+	it('remembers choices, and ignores what makes no sense', () => {
+		const chosen = { ...DISPLAY, icons: true, names: 'always', size: 1.5 };
+		expect(parseDisplay(JSON.stringify(chosen))).toEqual(chosen);
+		for (const stored of [null, 'not json', 'null', '3', '{"size":90,"names":"x","icons":1}']) {
+			expect(parseDisplay(stored)).toEqual(DISPLAY);
+		}
+	});
+
+	it('leaves out items joined to nothing here, but never the start', () => {
+		const map = mapOf('abcd', [['b', 'c']]);
+		expect(joinedOnly(map, 'a').items.map((i) => i.id)).toEqual(['a', 'b', 'c']);
+		expect(joinedOnly(map, null).items.map((i) => i.id)).toEqual(['b', 'c']);
+		expect(shownLine(joinedOnly(map, null), 2)).toBe(
+			'2 items · 1 connection · 2 on their own hidden'
+		);
+	});
+
+	it('fades what has nothing to do with the item in focus, over several frames', () => {
+		const graph = buildGraph(
+			mapOf('abc', [
+				['a', 'b'],
+				['b', 'c']
+			])
+		);
+		expect(shadeFor(graph, 'a', 16)).toBe(true);
+		const [a, b, c] = graph.dots;
+		expect([a.shade, b.shade]).toEqual([1, 1]);
+		expect(c.shade).toBeLessThan(1);
+		expect(c.shade).toBeGreaterThan(FADED);
+		expect(shadeFor(graph, 'a', Infinity)).toBe(false);
+		expect([c.shade, ...graph.lines.map((l) => l.shade)]).toEqual([FADED, 1, FADED]);
+		shadeFor(graph, null, Infinity);
+		expect(c.shade).toBe(1);
+	});
+
+	it('names dots only from close enough', () => {
+		expect([0.3, 0.5, 0.9, 2].map(nameStrength)).toEqual([0, 0, 1, 1]);
+		expect(nameStrength(0.7)).toBeCloseTo(0.5);
+	});
+
+	it('spreads further with more spacing', () => {
+		const width = (spacing: number) => {
+			const graph = buildGraph(mapOf('ab', [['a', 'b']]));
+			stepFor(layoutOf(graph, 1, { ...DISPLAY, spacing }), Infinity);
+			const box = boxOf(graph.dots)!;
+			return Math.hypot(box.right - box.left, box.bottom - box.top);
+		};
+		expect(width(2)).toBeGreaterThan(1.3 * width(1));
+	});
+
+	it('writes the parts of an icon as paths', () => {
+		const outline = (tag: string, read: Record<string, string>) =>
+			outlineOf(tag, (name) => read[name] ?? null);
+		expect(outline('path', { d: 'M7 3v18' })).toBe('M7 3v18');
+		expect(outline('line', { x1: '1', y1: '2', x2: '3', y2: '4' })).toBe('M1 2L3 4');
+		expect(outline('polygon', { points: '1 2 3 4' })).toBe('M1 2 3 4z');
+		expect(outline('polyline', { points: '1 2 3 4' })).toBe('M1 2 3 4');
+		expect(outline('circle', { cx: '5', cy: '5', r: '2' })).toBe(
+			'M3 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z'
+		);
+		expect(outline('ellipse', { cx: '5', cy: '5', rx: '2', ry: '1' })).toContain('a2 1 0');
+		expect(outline('rect', { x: '3', y: '3', width: '18', height: '10', rx: '2' })).toBe(
+			'M5 3h14a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2z'
+		);
+		expect(outline('title', {})).toBe('');
+	});
+});
+
 describe('words and sizes', () => {
 	it('sizes a dot by its connections, up to a limit', () => {
-		expect(radiusFor(0)).toBe(6);
-		expect(radiusFor(4)).toBe(10);
-		expect(radiusFor(5000)).toBe(22);
+		expect([0, 4, 5000].map((n) => radiusFor(n))).toEqual([4, 7, 16]);
+		const same = { bySize: false, size: 1, icons: false };
+		expect([0, 4, 5000].map((n) => radiusFor(n, same))).toEqual([6, 6, 6]);
+		expect(radiusFor(4, { bySize: true, size: 2, icons: true })).toBe(22);
 	});
 
 	it('shortens a long name without cutting a letter in half', () => {

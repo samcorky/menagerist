@@ -7,6 +7,8 @@
 	import type { Simulation } from 'd3-force';
 	import IconButton from '$lib/components/icon-button.svelte';
 	import { colourClasses, TYPE_COLOUR_KEYS } from '$lib/type-appearance';
+	import TypeIcon from '$lib/components/type-icon.svelte';
+	import type { Display } from './display';
 	import { drawMap, type Paint } from './draw';
 	import {
 		boxOf,
@@ -16,6 +18,7 @@
 		layoutOf,
 		MAX_ZOOM,
 		MIN_ZOOM,
+		shadeFor,
 		startingHeat,
 		stepFor,
 		viewOf,
@@ -24,12 +27,15 @@
 		type Line,
 		type View
 	} from './graph';
+	import { iconPath } from './icon-path';
 
 	// Draws the connections map and lets it be panned, zoomed and pulled about. It is a picture: what
 	// it shows is said in words by the page around it.
 	let {
 		graph,
+		display,
 		colourOf,
+		iconOf,
 		directional,
 		label,
 		selected = null,
@@ -39,8 +45,11 @@
 		children
 	}: {
 		graph: Graph;
+		display: Display;
 		/** The type colour (a key of the palette) an item is drawn in. */
 		colourOf: (dot: Dot) => string;
+		/** The name of an item's icon, or an empty string for the usual one. */
+		iconOf: (dot: Dot) => string;
 		/** Whether a connection type means something different the other way round. */
 		directional: (type: string) => boolean;
 		/** What the picture shows, for someone who cannot see it. */
@@ -51,7 +60,7 @@
 		nameOf: (line: Line, from: string) => string;
 		onselect: (id: string | null) => void;
 		class?: string;
-		/** Laid over the picture, such as a card for the item picked. */
+		/** Laid over the picture, such as its options and a card for the item picked. */
 		children?: Snippet;
 	} = $props();
 
@@ -87,6 +96,22 @@
 	let zooming: ZoomBehavior<HTMLCanvasElement, unknown> | null = null;
 	let surface: Selection<HTMLCanvasElement, unknown, null, undefined> | null = null;
 	const reduced = new MediaQuery('(prefers-reduced-motion: reduce)');
+	// Each icon in use is drawn once by the page, hidden, and its lines are read from there.
+	const icons = $derived(display.icons ? [...new Set(graph.dots.map(iconOf))] : []);
+	let iconBox = $state<HTMLDivElement>();
+	let iconPaths: Record<string, Path2D> = {};
+	let drawnAt = 0;
+
+	function readIcons() {
+		if (!iconBox) return;
+		iconPaths = Object.fromEntries(
+			[...iconBox.querySelectorAll<HTMLElement>('[data-icon]')].flatMap((element) => {
+				const svg = element.querySelector('svg');
+				return svg ? [[element.dataset.icon ?? '', iconPath(svg)]] : [];
+			})
+		);
+		redraw();
+	}
 
 	function readPaint(): Paint | null {
 		if (!swatches || !host) return null;
@@ -113,23 +138,27 @@
 			stepFor(layout, FRAME_MS);
 			keepUp();
 		}
+		let fading = false;
 		const context = canvas?.getContext('2d');
 		if (context && paint) {
-			const fills = paint.dots;
 			// The item may have gone from the map while the mouse was still over it.
 			const id = focused !== null && graph.neighbours.has(focused) ? focused : null;
+			// After a rest the first frame counts as one, not as all the time since.
+			const now = performance.now();
+			const passed = reduced.current ? Infinity : Math.min(32, now - drawnAt);
+			drawnAt = now;
+			fading = shadeFor(graph, id, passed);
 			drawMap(
 				context,
 				size,
 				graph,
 				view,
 				paint,
-				(dot) => fills[colourOf(dot)] ?? fills.gray,
-				directional,
+				{ display, colourOf, directional, iconOf: (dot) => iconPaths[iconOf(dot)] },
 				id === null ? null : { id, nameOf: (line) => nameOf(line, id) }
 			);
 		}
-		if (moving) redraw();
+		if (moving || fading) redraw();
 	}
 
 	/** Move the map without it counting as the person's doing. */
@@ -301,20 +330,35 @@
 		};
 	});
 
+	/** Lay the map out from where everything is now. */
+	function layOut(fresh: number) {
+		const next = layoutOf(graph, startingHeat(fresh, layout?.alpha() ?? 0), display);
+		layout?.stop();
+		layout = next;
+		if (reduced.current) stepFor(next, SETTLE_MS);
+		keepUp();
+		redraw();
+	}
+
+	// Only these move anything; the rest is a matter of drawing it again.
+	const shape = $derived([display.size, display.spacing, display.bySize, display.icons].join(' '));
+	let shaped = '';
 	$effect(() => {
-		const drawn = graph;
+		if (shape === shaped) return;
+		const first = shaped === '';
+		shaped = shape;
+		if (!first) untrack(() => layOut(0));
+	});
+
+	$effect(() => {
+		void graph;
 		untrack(() => {
-			const next = layoutOf(drawn, startingHeat(drawn.fresh, layout?.alpha() ?? 0));
-			layout?.stop();
-			layout = next;
 			dragged = null;
 			grabbing = false;
 			hovered = null;
 			following = true;
 			centred = null;
-			if (reduced.current) stepFor(next, SETTLE_MS);
-			fit();
-			redraw();
+			layOut(graph.fresh);
 		});
 	});
 
@@ -323,7 +367,18 @@
 		void directional;
 		void focused;
 		void nameOf;
+		void display;
 		redraw();
+	});
+
+	// Again when one arrives later, as an icon outside the usual set does.
+	$effect(() => {
+		void icons;
+		if (!iconBox) return;
+		readIcons();
+		const watch = new MutationObserver(readIcons);
+		watch.observe(iconBox, { childList: true, subtree: true });
+		return () => watch.disconnect();
 	});
 </script>
 
@@ -359,6 +414,9 @@
 		</IconButton>
 	</div>
 	{@render children?.()}
+	<div bind:this={iconBox} class="hidden" aria-hidden="true">
+		{#each icons as icon (icon)}<TypeIcon {icon} />{/each}
+	</div>
 	<!-- Read for their colours, so the picture uses the page's own and follows its theme. -->
 	<div bind:this={swatches} class="hidden" aria-hidden="true">
 		<span data-paint="line" class="text-muted-foreground/50"></span>

@@ -242,6 +242,83 @@ test('explore: an item on the connections map is found, read and started from', 
 	await expect(page).toHaveURL(new RegExp(`start=${other}.*view=list|view=list.*start=${other}`));
 });
 
+test('explore: how the connections map is drawn is chosen, and remembered', async ({
+	page,
+	request
+}) => {
+	const word = `drawn${Date.now()}`;
+	const film = await makeItemType(request, uniqueName('Film'));
+	const person = await makeItemType(request, uniqueName('Person'));
+	for (const [type, icon, colour] of [
+		[film, 'film', 'blue'],
+		[person, 'user', 'orange']
+	] as const) {
+		const styled = await request.patch(`/api/v1/node-types/${type.id}`, { data: { icon, colour } });
+		expect(styled.ok(), await styled.text()).toBeTruthy();
+	}
+	const people: string[] = [];
+	for (const name of ['Scott', 'Weaver', 'Ford']) {
+		people.push((await makeItem(request, `${name} ${word}`, person.slug)).id);
+	}
+	for (const [name, ...by] of [
+		['Alien', 0, 1],
+		['Blade Runner', 0, 2],
+		['Gladiator', 0],
+		['Legend', 0]
+	] as const) {
+		const id = (await makeItem(request, `${name} ${word}`, film.slug)).id;
+		for (const index of by) await join(request, id, people[index], 'directed-by');
+	}
+	await makeItem(request, `Alone ${word}`, film.slug);
+
+	await page.goto(`/explore/connections?q=${word}`);
+	const line = page.getByRole('status').filter({ hasText: 'connection' });
+	await expect(line).toHaveText('8 items · 6 connections');
+	const picture = () =>
+		page
+			.getByTestId('connections-canvas')
+			.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+	await page.waitForTimeout(2500);
+	await shoot(page, 'plain');
+
+	// Each choice draws it differently, and nothing else does once it is still.
+	await page.getByRole('button', { name: 'Display' }).click();
+	const panel = page.getByRole('dialog', { name: 'Display' });
+	await page.waitForTimeout(1500);
+	let last = await picture();
+	await page.waitForTimeout(500);
+	expect(await picture()).toBe(last);
+	for (const name of ['Colour by item type', 'Arrows', 'Icons', 'Bigger with more connections']) {
+		await panel.getByRole('checkbox', { name }).click();
+		await page.waitForTimeout(1500);
+		const next = await picture();
+		expect(next, name).not.toBe(last);
+		last = next;
+	}
+	await panel.getByRole('combobox', { name: 'Names' }).selectOption('picked');
+	await expect.poll(picture).not.toBe(last);
+	await panel.getByRole('slider', { name: 'Spacing' }).fill('2');
+	await panel.getByRole('checkbox', { name: 'Items with no connections here' }).click();
+	await expect(line).toHaveText('7 items · 6 connections · 1 on their own hidden');
+
+	await page.reload();
+	await expect(line).toHaveText('7 items · 6 connections · 1 on their own hidden');
+	await page.getByRole('button', { name: 'Display' }).click();
+	await expect(panel.getByRole('checkbox', { name: 'Icons' })).toBeChecked();
+	await expect(panel.getByRole('checkbox', { name: 'Arrows' })).not.toBeChecked();
+	await expect(panel.getByRole('slider', { name: 'Spacing' })).toHaveValue('2');
+	await panel.getByRole('button', { name: 'Reset' }).click();
+	await expect(line).toHaveText('8 items · 6 connections');
+	await expect(panel.getByRole('checkbox', { name: 'Icons' })).not.toBeChecked();
+	await panel.getByRole('checkbox', { name: 'Icons' }).click();
+	if (process.env.SHOTS_DIR) {
+		await page.waitForTimeout(1500);
+		await page.screenshot({ path: `${process.env.SHOTS_DIR}/panel-desktop.png` });
+	}
+	await page.keyboard.press('Escape');
+	await shoot(page, 'icons');
+});
+
 test('explore: an item that has gone says so on the connections map', async ({ page }) => {
 	await page.goto('/explore/connections?start=01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10');
 	await expect(page.getByRole('alert')).toContainText('That item no longer exists');
@@ -271,11 +348,29 @@ test('explore: a full connections map does not hold the page up', async ({ page,
 	await page.route('**/api/v1/nodes/connections', (route) =>
 		route.fulfill({ json: { items, connections, truncated: true, warnings: [] } })
 	);
+	// The most there is to draw, with a count of the icons: only they are drawn from a path.
+	await page.addInitScript(() => {
+		localStorage.setItem(
+			'menagerist:connections-map-display',
+			JSON.stringify({ icons: true, size: 2, names: 'always' })
+		);
+		const counted = window as unknown as { icons: number };
+		counted.icons = 0;
+		const stroke = CanvasRenderingContext2D.prototype.stroke;
+		CanvasRenderingContext2D.prototype.stroke = function (...given: [] | [Path2D]) {
+			if (given[0]) counted.icons += 1;
+			return stroke.apply(this, given as [Path2D]);
+		};
+	});
 	const start = (await makeItem(request, word)).id;
 	const cdp = await page.context().newCDPSession(page);
 	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
 	await page.goto(`/explore/connections?start=${start}`);
 	await expect(page.getByRole('status').filter({ hasText: '500 items' })).toBeVisible();
+	// Near enough for every dot to have its icon, which from afar they do without.
+	for (let n = 0; n < 4; n++) await page.getByRole('button', { name: 'Zoom in' }).click();
+	const icons = () => page.evaluate(() => (window as unknown as { icons: number }).icons);
+	const before = await icons();
 	const frames = await page.evaluate(
 		() =>
 			new Promise<number[]>((done) => {
@@ -291,6 +386,8 @@ test('explore: a full connections map does not hold the page up', async ({ page,
 			})
 	);
 	const sorted = [...frames].sort((a, b) => a - b);
+	const drawn = (await icons()) - before;
+	expect(drawn).toBeGreaterThan(10 * total);
 	// Generous, as a CI runner is slow too: laid out in one go, a frame would take many seconds.
 	expect(sorted[30]).toBeLessThan(400);
 	expect(sorted[59]).toBeLessThan(1500);
