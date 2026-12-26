@@ -1,5 +1,12 @@
 import { test, expect } from './fixtures';
-import { createItem, createItemType, searchPopup, uniqueName, chooseItemType } from './helpers';
+import {
+	createItem,
+	createItemType,
+	searchPopup,
+	uniqueName,
+	chooseItemType,
+	waitForLayersClosed
+} from './helpers';
 
 test('g c / g s / g e navigate between the main sections', async ({ page }) => {
 	await page.goto('/');
@@ -154,6 +161,7 @@ test('arrow keys move between text cells in a table field, without breaking mid-
 	await form.getByLabel('Sub-field label').last().fill('Role');
 	await form.getByRole('button', { name: 'Add item type' }).click();
 	await expect(page.getByText('Item type created')).toBeVisible();
+	await waitForLayersClosed(page);
 
 	await page.goto('/items/new');
 	await page.getByLabel('Name').fill(uniqueName('Shortcut table item'));

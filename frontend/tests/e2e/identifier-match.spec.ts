@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { chooseItemType, ownedData, uniqueName } from './helpers';
+import { chooseItemType, ownedData, uniqueName, waitForLayersClosed } from './helpers';
 
 /**
  * A field that takes barcodes is offered as the one that identifies the item, and once a type has
@@ -38,6 +38,7 @@ test('a barcode field is offered as the identifier, and a repeated code warns', 
 	await expect(form.getByText('Identifies', { exact: true })).toBeVisible();
 	await form.getByRole('button', { name: 'Add item type' }).click();
 	await expect(page.getByText('Item type created')).toBeVisible();
+	await waitForLayersClosed(page);
 
 	// The first item holds the code.
 	await page.goto('/items/new');
