@@ -90,7 +90,7 @@ class ViewConnectionsDisplay(RequestModel):
     icons: bool = Field(default=False, description="The type's icon in its dot.")
     arrows: bool = Field(default=False, description="Which way connections read.")
     names: Literal["zoomed", "always", "picked"] = Field(
-        default="zoomed", description="When dots are named."
+        description="When dots are named."
     )
     alone: bool = Field(
         default=True, description="Items joined to nothing else that is shown."
@@ -124,7 +124,7 @@ class MapViewSetup(_WhatIsShown):
 
     model_config = ConfigDict(json_schema_extra={"examples": [_MAP_EXAMPLE]})
 
-    kind: Literal["map"]
+    kind: Literal["map"] = Field(description="Which page of Explore it opens.")
     field: ViewMapField | None = Field(
         default=None, description="Show one location field; every one if null."
     )
@@ -138,7 +138,7 @@ class ConnectionsViewSetup(_WhatIsShown):
 
     model_config = ConfigDict(json_schema_extra={"examples": [_CONNECTIONS_EXAMPLE]})
 
-    kind: Literal["connections"]
+    kind: Literal["connections"] = Field(description="Which page of Explore it opens.")
     start: uuid.UUID | None = Field(
         default=None, description="The item it goes out from, if any."
     )
@@ -152,7 +152,8 @@ class ConnectionsViewSetup(_WhatIsShown):
     )
     as_list: bool = Field(default=False, description="Read as a list, not drawn.")
     display: ViewConnectionsDisplay = Field(
-        default_factory=ViewConnectionsDisplay, description="How it is drawn."
+        default_factory=lambda: ViewConnectionsDisplay(names="zoomed"),
+        description="How it is drawn.",
     )
 
 

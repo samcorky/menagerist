@@ -79,7 +79,11 @@ def test_a_map_comes_back_as_it_was_sent(api: Api) -> None:
 def test_a_connections_map_has_every_choice_filled_in(api: Api) -> None:
     """What was left out has its usual value, so a reader need not know them."""
     start = str(uuid.uuid7())
-    setup = {"kind": "connections", "start": start, "display": {"icons": True}}
+    setup = {
+        "kind": "connections",
+        "start": start,
+        "display": {"icons": True, "names": "always"},
+    }
 
     body = api.client.post(BASE, json={"name": "Around", "setup": setup}).json()
 
@@ -96,7 +100,7 @@ def test_a_connections_map_has_every_choice_filled_in(api: Api) -> None:
             "colour": True,
             "icons": True,
             "arrows": False,
-            "names": "zoomed",
+            "names": "always",
             "alone": True,
             "by_size": True,
             "size": 1.0,
@@ -114,7 +118,7 @@ def test_a_connections_map_has_every_choice_filled_in(api: Api) -> None:
         {"kind": "map", "position": {"longitude": 181, "latitude": 0, "zoom": 1}},
         {"kind": "connections", "steps": 4},
         {"kind": "connections", "start": "not-an-id"},
-        {"kind": "connections", "display": {"size": 3}},
+        {"kind": "connections", "display": {"names": "always", "size": 3}},
         {"kind": "connections", "display": {"names": "never"}},
     ],
 )

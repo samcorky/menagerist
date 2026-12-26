@@ -62516,7 +62516,8 @@
           "kind": {
             "type": "string",
             "const": "connections",
-            "title": "Kind"
+            "title": "Kind",
+            "description": "Which page of Explore it opens."
           },
           "start": {
             "anyOf": [
@@ -68548,7 +68549,8 @@
           "kind": {
             "type": "string",
             "const": "map",
-            "title": "Kind"
+            "title": "Kind",
+            "description": "Which page of Explore it opens."
           },
           "field": {
             "anyOf": [
@@ -78086,8 +78088,7 @@
               "picked"
             ],
             "title": "Names",
-            "description": "When dots are named.",
-            "default": "zoomed"
+            "description": "When dots are named."
           },
           "alone": {
             "type": "boolean",
@@ -78120,6 +78121,9 @@
         },
         "additionalProperties": false,
         "type": "object",
+        "required": [
+          "names"
+        ],
         "title": "ViewConnectionsDisplay",
         "description": "How a connections map is drawn.",
         "examples": [
