@@ -139,6 +139,8 @@ test('timeline: a view of the items and of a collection, that goes to a period',
 	await expect(line).toHaveText('1 date in October 2019');
 	await events.getByRole('link', { name: `Ridley Scott ${word}` }).click();
 	await expect(page).toHaveURL(new RegExp(`/items/${people['Ridley Scott']}`));
+	// Going back while the item page is still loading is ignored, so wait for it.
+	await expect(page.getByTestId('item-timeline')).toBeVisible();
 	await page.goBack();
 	await expect(line).toHaveText('1 date in October 2019');
 	await page.getByRole('navigation', { name: 'Period' }).getByText('All dates').click();
