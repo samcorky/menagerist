@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ConnectionsMapResponse } from '$lib/api/client';
 import { overlaps } from '$lib/connections-map/draw';
 import {
+	arrowsOf,
 	boxOf,
 	buildGraph,
 	byImportance,
@@ -13,6 +14,7 @@ import {
 	radiusFor,
 	settlingSteps,
 	shortName,
+	startingHeat,
 	stepFor
 } from '$lib/connections-map/graph';
 import {
@@ -53,33 +55,35 @@ describe('buildGraph', () => {
 			['b', 'a', 'with'],
 			['a', 'c', 'near']
 		]);
-		const { lines, neighbours } = buildGraph(map, oneWay);
+		const { lines, neighbours } = buildGraph(map);
 		expect(lines).toHaveLength(2);
 		expect(lines[0].connections.map((c) => [c.type, c.forward])).toEqual([
 			['by', true],
 			['with', false]
 		]);
-		expect([lines[0].arrowTo, lines[0].arrowFrom]).toEqual([true, true]);
-		expect([lines[1].arrowTo, lines[1].arrowFrom]).toEqual([false, false]);
+		expect(arrowsOf(lines[0], oneWay)).toEqual({ to: true, from: true });
+		expect(arrowsOf(lines[1], oneWay)).toEqual({ to: false, from: false });
+		expect(arrowsOf(lines[0], (type) => type === 'by')).toEqual({ to: true, from: false });
 		expect([...neighbours.get('a')!]).toEqual(['b', 'c']);
 		expect([...neighbours.get('c')!]).toEqual(['a']);
 	});
 
 	it('leaves out a connection to an item it does not have', () => {
-		expect(buildGraph(mapOf('a', [['a', 'z']]), oneWay).lines).toEqual([]);
+		expect(buildGraph(mapOf('a', [['a', 'z']])).lines).toEqual([]);
 	});
 
 	it('keeps a dot where it was when more is shown', () => {
-		const before = buildGraph(mapOf('ab', [['a', 'b']]), oneWay);
+		const before = buildGraph(mapOf('ab', [['a', 'b']]));
 		before.dots[1].x = 300;
 		before.dots[1].y = -40;
-		const after = buildGraph(mapOf('acb', [['a', 'b']]), oneWay, before);
+		const after = buildGraph(mapOf('acb', [['a', 'b']]), before);
 		const b = after.dots.find((dot) => dot.id === 'b')!;
 		expect([b.x, b.y]).toEqual([300, -40]);
+		expect([before.fresh, after.fresh, buildGraph(mapOf('', [])).fresh]).toEqual([1, 1 / 3, 0]);
 	});
 
 	it('starts no two dots in one place', () => {
-		const { dots } = buildGraph(mapOf('abcdefgh', []), oneWay);
+		const { dots } = buildGraph(mapOf('abcdefgh', []));
 		expect(new Set(dots.map((d) => `${d.x.toFixed(2)},${d.y.toFixed(2)}`)).size).toBe(8);
 	});
 });
@@ -91,8 +95,7 @@ describe('the layout', () => {
 				mapOf('abcd', [
 					['a', 'b'],
 					['c', 'd']
-				]),
-				oneWay
+				])
 			);
 			const layout = layoutOf(graph);
 			stepFor(layout, 10_000);
@@ -105,12 +108,18 @@ describe('the layout', () => {
 		expect(run()).toEqual([a, b, c, run()[3]]);
 	});
 
+	it('starts gently only when most of it has its place already', () => {
+		expect(startingHeat(1, 0)).toBe(1);
+		expect(startingHeat(0, 0)).toBeCloseTo(0.2);
+		expect(startingHeat(0, 0.9)).toBe(0.9);
+	});
+
 	it('takes fewer steps for a crowd', () => {
 		expect([0, 100, 500].map(settlingSteps)).toEqual([300, 250, 100]);
 	});
 
 	it('stops when its time is up', () => {
-		const layout = layoutOf(buildGraph(mapOf('ab', [['a', 'b']]), oneWay));
+		const layout = layoutOf(buildGraph(mapOf('ab', [['a', 'b']])));
 		let clock = 0;
 		stepFor(layout, 5, () => (clock += 3));
 		expect(isSettled(layout)).toBe(false);
@@ -118,7 +127,7 @@ describe('the layout', () => {
 });
 
 describe('the view', () => {
-	const { dots } = buildGraph(mapOf('ab', []), oneWay);
+	const { dots } = buildGraph(mapOf('ab', []));
 	Object.assign(dots[0], { x: 0, y: 0, radius: 10 });
 	Object.assign(dots[1], { x: 100, y: 0, radius: 10 });
 
@@ -145,8 +154,7 @@ describe('the view', () => {
 			mapOf('abc', [
 				['c', 'b'],
 				['c', 'b', 'with']
-			]),
-			oneWay
+			])
 		);
 		graph.dots[2].item.connections = 9;
 		expect(byImportance(graph.dots).map((d) => d.id)).toEqual(['a', 'c', 'b']);

@@ -91,6 +91,12 @@
 		setParams
 	});
 
+	/** The view with what is shared, or the one already open with everything it has. */
+	function hrefOf(to: typeof path) {
+		const search = to === path ? params.toString() : shared;
+		return resolve(search ? `${to}?${search}` : to);
+	}
+
 	function go(next: URLSearchParams, replace = true) {
 		const search = next.toString();
 		void goto(resolve(search ? `${path}?${search}` : path), {
@@ -110,10 +116,23 @@
 		go(next, replace);
 	}
 
+	// Going back changes the words in the address, so the box follows; what it wrote itself does not
+	// come back to it, or it would take away a letter typed meanwhile.
+	let written = untrack(() => q);
+	$effect(() => {
+		const words = q;
+		if (words === written) return;
+		written = words;
+		searchInput = words;
+	});
+
 	$effect(() => {
 		const words = searchInput.trim();
 		if (words === untrack(() => q)) return;
-		const timer = setTimeout(() => setParams({ q: words }), 300);
+		const timer = setTimeout(() => {
+			written = words;
+			setParams({ q: words });
+		}, 300);
 		return () => clearTimeout(timer);
 	});
 
@@ -193,7 +212,7 @@
 				<Button
 					variant={view.path === path ? 'secondary' : 'ghost'}
 					class="pointer-coarse:h-11"
-					href={resolve(shared ? `${view.path}?${shared}` : view.path)}
+					href={hrefOf(view.path)}
 					aria-current={view.path === path ? 'page' : undefined}
 				>
 					<view.icon aria-hidden="true" />

@@ -1,4 +1,5 @@
 import {
+	arrowsOf,
 	byImportance,
 	shortName,
 	type Box,
@@ -29,7 +30,8 @@ export function drawMap(
 	graph: Graph,
 	view: View,
 	paint: Paint,
-	colourOf: (dot: Dot) => string
+	colourOf: (dot: Dot) => string,
+	directional: (type: string) => boolean
 ): void {
 	const { width, height, ratio } = size;
 	context.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -37,13 +39,19 @@ export function drawMap(
 	context.save();
 	context.translate(view.x, view.y);
 	context.scale(view.k, view.k);
-	for (const line of graph.lines) drawLine(context, line, view, paint);
+	for (const line of graph.lines) drawLine(context, line, view, paint, directional);
 	for (const dot of graph.dots) drawDot(context, dot, view, paint, colourOf(dot));
 	context.restore();
 	drawNames(context, size, graph, view, paint);
 }
 
-function drawLine(context: CanvasRenderingContext2D, line: Line, view: View, paint: Paint) {
+function drawLine(
+	context: CanvasRenderingContext2D,
+	line: Line,
+	view: View,
+	paint: Paint,
+	directional: (type: string) => boolean
+) {
 	const { source, target } = line;
 	const length = Math.hypot(target.x - source.x, target.y - source.y);
 	if (length === 0) return;
@@ -56,8 +64,9 @@ function drawLine(context: CanvasRenderingContext2D, line: Line, view: View, pai
 	context.moveTo(source.x + across * source.radius, source.y + down * source.radius);
 	context.lineTo(target.x - across * target.radius, target.y - down * target.radius);
 	context.stroke();
-	if (line.arrowTo) drawArrow(context, target, across, down);
-	if (line.arrowFrom) drawArrow(context, source, -across, -down);
+	const arrows = arrowsOf(line, directional);
+	if (arrows.to) drawArrow(context, target, across, down);
+	if (arrows.from) drawArrow(context, source, -across, -down);
 }
 
 function drawArrow(context: CanvasRenderingContext2D, at: Dot, across: number, down: number) {

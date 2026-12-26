@@ -33,9 +33,6 @@ export interface Line extends SimulationLinkDatum<Dot> {
 	source: Dot;
 	target: Dot;
 	connections: LineConnection[];
-	/** An arrow at the target's end, and at the source's. */
-	arrowTo: boolean;
-	arrowFrom: boolean;
 }
 
 export interface Graph {
@@ -43,6 +40,8 @@ export interface Graph {
 	lines: Line[];
 	/** The dots each dot is joined to. */
 	neighbours: Map<string, Set<string>>;
+	/** How much of it was not there before: 1 for a new map, 0 when only lines changed. */
+	fresh: number;
 }
 
 export interface Box {
@@ -70,7 +69,6 @@ export function radiusFor(connections: number): number {
  */
 export function buildGraph(
 	map: Pick<ConnectionsMapResponse, 'items' | 'connections'>,
-	directional: (type: string) => boolean,
 	before: Graph | null = null
 ): Graph {
 	const placed = new Map((before?.dots ?? []).map((dot) => [dot.id, dot]));
@@ -97,19 +95,41 @@ export function buildGraph(
 		const key = [from.id, to.id].sort().join(' ');
 		let line = lines.get(key);
 		if (!line) {
-			line = { key, source: from, target: to, connections: [], arrowTo: false, arrowFrom: false };
+			line = { key, source: from, target: to, connections: [] };
 			lines.set(key, line);
 			neighbours.get(from.id)!.add(to.id);
 			neighbours.get(to.id)!.add(from.id);
 		}
-		const forward = line.source === from;
-		line.connections.push({ id: connection.id, type: connection.type, forward });
-		if (directional(connection.type)) {
-			if (forward) line.arrowTo = true;
-			else line.arrowFrom = true;
-		}
+		line.connections.push({
+			id: connection.id,
+			type: connection.type,
+			forward: line.source === from
+		});
 	}
-	return { dots, lines: [...lines.values()], neighbours };
+	const added = dots.filter((dot) => !placed.has(dot.id)).length;
+	return {
+		dots,
+		lines: [...lines.values()],
+		neighbours,
+		fresh: dots.length === 0 ? 0 : added / dots.length
+	};
+}
+
+/** Which ends of a line have an arrow: those a connection with a direction runs to. */
+export function arrowsOf(
+	line: Pick<Line, 'connections'>,
+	directional: (type: string) => boolean
+): { to: boolean; from: boolean } {
+	const directed = line.connections.filter((c) => directional(c.type));
+	return { to: directed.some((c) => c.forward), from: directed.some((c) => !c.forward) };
+}
+
+/**
+ * How hard to shake a new layout: fully for a new map, gently when most of it has its place, and
+ * never less than the one before it still had to do.
+ */
+export function startingHeat(fresh: number, left: number): number {
+	return Math.max(0.2 + 0.8 * fresh, Math.min(1, left));
 }
 
 /** Fewer steps for a crowd, where each takes longer and the difference shows less. */
@@ -118,7 +138,7 @@ export function settlingSteps(dots: number): number {
 }
 
 /** The forces that pull joined items together and push the rest apart; stopped, to be stepped. */
-export function layoutOf(graph: Graph, settled = false): Simulation<Dot, Line> {
+export function layoutOf(graph: Graph, heat = 1): Simulation<Dot, Line> {
 	return (
 		forceSimulation<Dot, Line>(graph.dots)
 			.force(
@@ -135,7 +155,7 @@ export function layoutOf(graph: Graph, settled = false): Simulation<Dot, Line> {
 				'collide',
 				forceCollide<Dot>((dot) => dot.radius + 4)
 			)
-			.alpha(settled ? 0.3 : 1)
+			.alpha(heat)
 			.alphaDecay(1 - Math.pow(0.001, 1 / settlingSteps(graph.dots.length)))
 			.stop()
 	);

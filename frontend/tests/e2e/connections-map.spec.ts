@@ -93,6 +93,19 @@ test('explore: the connections map goes out from an item, or shows a search', as
 	await expect(page.getByRole('searchbox', { name: 'Search your items' })).toHaveValue(word);
 	await views.getByRole('link', { name: 'Connections map' }).click();
 	await expect(line).toHaveText('4 items · 3 connections');
+
+	// Back to when there was a start and no search: the box follows, and the view keeps its own.
+	await page.goto(`/explore/connections?start=${alien}&steps=2`);
+	const search = page.getByRole('searchbox', { name: 'Search your items' });
+	await search.fill('Ridley');
+	await expect(line).toHaveText('2 items · 1 connection');
+	await page.getByRole('button', { name: 'Clear start' }).click();
+	await search.fill(word);
+	await expect(line).toHaveText('4 items · 3 connections');
+	await page.goBack();
+	await expect(search).toHaveValue('Ridley');
+	await views.getByRole('link', { name: 'Connections map' }).click();
+	await expect(page).toHaveURL(new RegExp(`start=${alien}&steps=2`));
 });
 
 test('explore: an item that has gone says so on the connections map', async ({ page }) => {
@@ -144,7 +157,9 @@ test('explore: a full connections map does not hold the page up', async ({ page,
 			})
 	);
 	const sorted = [...frames].sort((a, b) => a - b);
-	console.log(`FRAMES median ${sorted[30].toFixed(0)} ms, worst ${sorted[59].toFixed(0)} ms`);
+	// Generous, as a CI runner is slow too: laid out in one go, a frame would take many seconds.
+	expect(sorted[30]).toBeLessThan(400);
+	expect(sorted[59]).toBeLessThan(1500);
 	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 	await expect(page.getByText('the furthest are left out')).toBeVisible();
 	await shoot(page, 'crowd');

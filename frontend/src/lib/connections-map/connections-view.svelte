@@ -9,8 +9,10 @@
 	import { errorMessage } from '$lib/api/errors';
 	import TypeIcon from '$lib/components/type-icon.svelte';
 	import * as Alert from '$lib/components/ui/alert/index.js';
+	import { Button } from '$lib/components/ui/button/index.js';
 	import { Spinner } from '$lib/components/ui/spinner/index.js';
 	import type { ExploreShown } from '$lib/explore';
+	import { appearanceOf } from '$lib/type-inheritance';
 	import ConnectionsCanvas from './connections-canvas.svelte';
 	import { buildGraph, type Dot, type Graph } from './graph';
 	import { leftOutLine, readSteps, shownLine, typeCounts } from './words';
@@ -75,19 +77,27 @@
 		}
 	}
 
-	const directional = $derived(
-		new Set(shown.connections.relationships?.filter((t) => t.directional).map((t) => t.slug))
+	// As a string, so that nothing is drawn again when other lookups arrive.
+	const directed = $derived(
+		(shown.connections.relationships ?? [])
+			.filter((type) => type.directional)
+			.map((type) => type.slug)
+			.join(' ')
 	);
-	const colours = $derived(new Map(shown.types.map((type) => [type.slug, type.colour ?? 'gray'])));
-	const colourOf = $derived((dot: Dot) => colours.get(dot.item.type ?? '') ?? 'gray');
+	const directional = $derived.by(() => {
+		const slugs = directed.split(' ');
+		return (type: string) => slugs.includes(type);
+	});
+	const colourOf = $derived(
+		(dot: Dot) => appearanceOf(dot.item.type, shown.types).colour ?? 'gray'
+	);
 
 	// Built on the last one, so that dots stay where they are when more is shown.
 	let graph = $state.raw<Graph | null>(null);
 	$effect(() => {
 		const found = result;
-		const arrows = directional;
 		untrack(() => {
-			graph = found?.items.length ? buildGraph(found, (type) => arrows.has(type), graph) : null;
+			graph = found?.items.length ? buildGraph(found, graph) : null;
 		});
 	});
 </script>
@@ -95,6 +105,22 @@
 {#if problem}
 	<Alert.Root variant="destructive">
 		<Alert.Title>{problem}</Alert.Title>
+	</Alert.Root>
+{/if}
+{#if shown.connections.relationshipsFailed}
+	<Alert.Root>
+		<Alert.Title>Couldn't read your connection types</Alert.Title>
+		<Alert.Description>
+			The map has no arrows, and can't be narrowed to one type, until they are read.
+			<Button
+				variant="outline"
+				size="sm"
+				class="mt-2 pointer-coarse:h-11"
+				onclick={() => shown.connections.retryRelationships()}
+			>
+				Try again
+			</Button>
+		</Alert.Description>
 	</Alert.Root>
 {/if}
 {#if result?.warnings.length}
@@ -108,6 +134,7 @@
 	<ConnectionsCanvas
 		{graph}
 		{colourOf}
+		{directional}
 		label={`Connections map. ${shownLine(result)}.`}
 		class="h-[calc(100dvh-31rem)] min-h-80 sm:h-[calc(100dvh-20rem)]"
 	/>
@@ -118,9 +145,9 @@
 		</p>
 		<ul class="flex flex-wrap gap-x-4 gap-y-1" aria-label="Item types on the map">
 			{#each typeCounts(result.items) as { type, count } (type)}
-				{@const known = shown.types.find((t) => t.slug === type)}
+				{@const look = appearanceOf(type, shown.types)}
 				<li class="flex items-center gap-1.5">
-					<TypeIcon icon={known?.icon} colour={known?.colour} />
+					<TypeIcon icon={look.icon} colour={look.colour} />
 					{type ? shown.names.short(type) : 'No item type'}
 					<span class="text-muted-foreground">{count.toLocaleString('en-GB')}</span>
 				</li>

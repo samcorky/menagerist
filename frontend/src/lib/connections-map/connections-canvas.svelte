@@ -16,6 +16,7 @@
 		layoutOf,
 		MAX_ZOOM,
 		MIN_ZOOM,
+		startingHeat,
 		stepFor,
 		type Dot,
 		type Graph,
@@ -28,12 +29,15 @@
 	let {
 		graph,
 		colourOf,
+		directional,
 		label,
 		class: className = ''
 	}: {
 		graph: Graph;
 		/** The type colour (a key of the palette) an item is drawn in. */
 		colourOf: (dot: Dot) => string;
+		/** Whether a connection type means something different the other way round. */
+		directional: (type: string) => boolean;
 		/** What the picture shows, for someone who cannot see it. */
 		label: string;
 		class?: string;
@@ -89,7 +93,15 @@
 		const context = canvas?.getContext('2d');
 		if (context && paint) {
 			const fills = paint.dots;
-			drawMap(context, size, graph, view, paint, (dot) => fills[colourOf(dot)] ?? fills.gray);
+			drawMap(
+				context,
+				size,
+				graph,
+				view,
+				paint,
+				(dot) => fills[colourOf(dot)] ?? fills.gray,
+				directional
+			);
 		}
 		if (moving) redraw();
 	}
@@ -127,7 +139,9 @@
 	}
 
 	function pointerdown(event: PointerEvent) {
-		if (event.button !== 0 || !event.isPrimary) return;
+		// A second finger means a pinch, not a pull.
+		if (!event.isPrimary) return letGo();
+		if (event.button !== 0) return;
 		const dot = dotUnder(event, event.pointerType !== 'mouse');
 		if (!dot) return;
 		canvas!.setPointerCapture(event.pointerId);
@@ -150,7 +164,11 @@
 	}
 
 	function pointerup(event: PointerEvent) {
-		if (dragged?.pointer !== event.pointerId) return;
+		if (dragged?.pointer === event.pointerId) letGo();
+	}
+
+	function letGo() {
+		if (!dragged) return;
 		dragged.dot.fx = dragged.dot.fy = null;
 		layout?.alphaTarget(0);
 		dragged = null;
@@ -165,10 +183,9 @@
 			// A press on a dot pulls the dot; anywhere else moves the map. A wheel or a pinch zooms.
 			.filter((event: MouseEvent | TouchEvent | WheelEvent) => {
 				if (event.type === 'wheel') return true;
-				if ('touches' in event) {
-					return event.touches.length > 1 || dotUnder(event.touches[0], true) === null;
-				}
-				return event.button === 0 && dotUnder(event, false) === null;
+				if ('touches' in event && event.touches.length > 1) return true;
+				// The pointer event comes first, so a dot being pulled is known by now.
+				return dragged === null && (!('button' in event) || event.button === 0);
 			})
 			.on('zoom', (event: D3ZoomEvent<HTMLCanvasElement, unknown>) => {
 				view = { k: event.transform.k, x: event.transform.x, y: event.transform.y };
@@ -204,16 +221,15 @@
 		};
 	});
 
-	let drawnBefore = false;
 	$effect(() => {
-		const next = layoutOf(graph, drawnBefore);
+		const drawn = graph;
 		untrack(() => {
+			const next = layoutOf(drawn, startingHeat(drawn.fresh, layout?.alpha() ?? 0));
 			layout?.stop();
 			layout = next;
 			dragged = null;
 			grabbing = false;
 			following = true;
-			drawnBefore = true;
 			if (reduced.current) stepFor(next, SETTLE_MS);
 			fit();
 			redraw();
@@ -222,6 +238,7 @@
 
 	$effect(() => {
 		void colourOf;
+		void directional;
 		redraw();
 	});
 </script>

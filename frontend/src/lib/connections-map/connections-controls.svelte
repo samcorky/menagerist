@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 	import { X } from '@lucide/svelte';
 	import QueryItemPicker from '$lib/components/query-item-picker.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -17,9 +18,13 @@
 	const relationship = $derived(page.url.searchParams.get('connection'));
 	const relationships = $derived(shown.connections.relationships ?? []);
 
-	$effect(() => void shown.connections.loadRelationships());
+	// Untracked, or a failed read would be tried again at once, and for ever.
 	$effect(() => {
-		if (start) void shown.connections.resolveItems([start]);
+		const id = start;
+		untrack(() => {
+			void shown.connections.loadRelationships();
+			if (id) void shown.connections.resolveItems([id]);
+		});
 	});
 </script>
 
