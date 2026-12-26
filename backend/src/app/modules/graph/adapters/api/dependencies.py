@@ -106,6 +106,11 @@ from app.modules.graph.application.search_node_counts import SearchNodeCounts
 from app.modules.graph.application.search_nodes import SearchNodes
 from app.modules.graph.application.summarise_changes import SummariseChanges
 from app.modules.graph.application.tag_nodes import TagNodes
+from app.modules.graph.application.timeline import (
+    ListTimeline,
+    ListUndated,
+    SummariseTimeline,
+)
 from app.modules.graph.application.undo_entry import EntryUndoer
 from app.modules.graph.application.undo_item_change import UndoItemChange
 from app.modules.graph.application.undo_run import UndoRun
@@ -243,6 +248,33 @@ def get_map_nodes_use_case(
     today: Annotated[Today, Depends(get_today)],
 ) -> MapNodes:
     return MapNodes(repos, guard, item_covers=item_covers, today=today)
+
+
+def get_list_undated_use_case(
+    repos: Annotated[GraphRepos, Depends(get_graph_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    item_covers: Annotated[MediaItemCovers, Depends(get_item_covers)],
+    today: Annotated[Today, Depends(get_today)],
+) -> ListUndated:
+    return ListUndated(repos, guard, item_covers=item_covers, today=today)
+
+
+def get_summarise_timeline_use_case(
+    repos: Annotated[GraphRepos, Depends(get_graph_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    item_covers: Annotated[MediaItemCovers, Depends(get_item_covers)],
+    today: Annotated[Today, Depends(get_today)],
+) -> SummariseTimeline:
+    return SummariseTimeline(repos, guard, item_covers=item_covers, today=today)
+
+
+def get_list_timeline_use_case(
+    repos: Annotated[GraphRepos, Depends(get_graph_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    item_covers: Annotated[MediaItemCovers, Depends(get_item_covers)],
+    today: Annotated[Today, Depends(get_today)],
+) -> ListTimeline:
+    return ListTimeline(repos, guard, item_covers=item_covers, today=today)
 
 
 def get_map_connections_use_case(

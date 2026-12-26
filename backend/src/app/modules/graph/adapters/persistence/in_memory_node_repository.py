@@ -382,6 +382,16 @@ class InMemoryNodeRepository:
         ]
         return order_hits(hits, resolved.query.sort)
 
+    def matching_ids(
+        self, scope: ContentFilter, resolved: ResolvedQuery
+    ) -> set[uuid.UUID]:
+        """The ids of the live items the query matches."""
+        return {hit.node.id for hit in self._matching(scope, resolved)}
+
+    def live(self, ids: set[uuid.UUID], scope: ContentFilter) -> builtins.list[Node]:
+        """Those of `ids` that are live and in `scope`."""
+        return [node for node in self._visible(scope) if node.id in ids]
+
     async def neighbours(
         self,
         of: collections.abc.Collection[uuid.UUID],

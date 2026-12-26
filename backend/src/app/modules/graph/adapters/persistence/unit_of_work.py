@@ -30,11 +30,17 @@ from app.modules.graph.adapters.persistence.in_memory_node_repository import (
 from app.modules.graph.adapters.persistence.in_memory_node_type_repository import (
     InMemoryNodeTypeRepository,
 )
+from app.modules.graph.adapters.persistence.in_memory_timeline_repository import (
+    InMemoryTimelineRepository,
+)
 from app.modules.graph.adapters.persistence.node_repository import (
     SqlAlchemyNodeRepository,
 )
 from app.modules.graph.adapters.persistence.node_type_repository import (
     SqlAlchemyNodeTypeRepository,
+)
+from app.modules.graph.adapters.persistence.timeline_repository import (
+    SqlAlchemyTimelineRepository,
 )
 from app.modules.graph.ports.unit_of_work import GraphRepos
 from app.platform.unit_of_work import SqlAlchemySessionUnitOfWork
@@ -72,6 +78,7 @@ def build_graph_repos(
         edge_types=SqlAlchemyEdgeTypeRepository(session),
         history=SqlAlchemyHistoryRepository(session),
         areas=SqlAlchemyAreaRepository(session),
+        timeline=SqlAlchemyTimelineRepository(session, external),
         external=external,
         definitions=definitions,
     )
@@ -96,6 +103,7 @@ def build_in_memory_graph_repos(
         edge_types=InMemoryEdgeTypeRepository(),
         history=InMemoryHistoryRepository(),
         areas=InMemoryAreaRepository(),
+        timeline=InMemoryTimelineRepository(nodes),
         external=external,
         definitions=definitions,
     )

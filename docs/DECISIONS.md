@@ -3558,3 +3558,14 @@ A map or connections map can be kept by name (#1730). It looks much like a smart
 - **It is read leniently.** A personal backup is a file anyone can edit, so a setup that makes no sense reads as an empty view with a warning, and settings this version does not know are left out. One bad row must not fail the list.
 - **Tokens** can read and write views, but not purge them, as with collections.
 - **Not kept:** where dots were dragged to, since the layout is worked out afresh each time, and a history of changes.
+
+## A timeline reads dates where they are (2026-12-26)
+
+A timeline (#123) shows when things happened: a poster gaining its signatures, or everything by when it was released. Dates are on items, in the columns of their tables, and on connections ("signed on").
+
+- **Events and a summary, not a few of each period.** `POST /nodes/timeline` lists every date in order, a page at a time; `/summary` counts them by decade, year or month, for a chart to jump by. Sending the first few of each period, as the map does for squares, would hide the rest of a busy year.
+- **One item's timeline is the same read with `about`:** its own dates and its connections'. The dates of the items it is connected to are only added when asked for, as a film's release date is not something that happened to its poster.
+- **A connection counts with a matching item at either end,** once, and comes with both.
+- **As exact as it was written.** A year sorts before its months, and in a summary by month is counted as the year. Nothing is put in a month it does not name.
+- **No table of dates.** Places have one, but a place can be told by its shape; whether "1984" is a date is for its type to say, so a table would have to be made again whenever a type changed. With 20,000 items, 60,000 connections and 120,000 dates a page takes about 0.2 seconds, and one item's 8 ms. A search by text that matches nearly everything takes 0.7.
+- **Planned for its values every time.** Postgres keeps a plan for a statement it has seen often, made without its values. For the first version of this query that plan took 55 seconds in place of half of one, from the sixth time on. The items at the ends of a connection are now joined by id, which no plan does badly, and the reads ask for a plan of their own (`plan_cache_mode`).

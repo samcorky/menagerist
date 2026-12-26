@@ -15,6 +15,14 @@ from app.modules.graph.application.delete_nodes import DeleteNodesCommand
 from app.modules.graph.application.duplicate_node import DuplicateNodeCommand
 from app.modules.graph.application.map_connections import MAX_ITEMS, MAX_STEPS
 from app.modules.graph.application.tag_nodes import TagNodesCommand
+from app.modules.graph.application.timeline import (
+    MAX_EVENTS,
+    ChosenField,
+    ListTimelineQuery,
+    ListUndatedQuery,
+    ShownItems,
+    SummariseTimelineQuery,
+)
 from app.modules.graph.application.undo_item_change import UndoOutcome  # noqa: TC001
 from app.modules.graph.application.undo_run import UndoRunOutcome  # noqa: TC001
 from app.modules.graph.application.update_node import UpdateNodeCommand
@@ -27,9 +35,11 @@ from app.modules.graph.domain.history import (
 )
 from app.modules.graph.domain.location import Box
 from app.modules.graph.domain.query import ItemFieldUse, TypeCount  # noqa: TC001
+from app.modules.graph.domain.timeline import DateField, DateOn, Span, TimelineScale
 from app.modules.graph.domain.undo import SkipReason as UndoSkipReason
 from app.platform.request_model import RequestModel
 from app.shared_kernel.dates import DateParts
+from app.shared_kernel.paging import SortOrder, decode_cursor
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -42,6 +52,11 @@ if TYPE_CHECKING:
     from app.modules.graph.application.preview_duplicate import DuplicatePreview
     from app.modules.graph.application.search_node_counts import SearchCount
     from app.modules.graph.application.search_nodes import SearchNodesResult
+    from app.modules.graph.application.timeline import (
+        TimelinePage,
+        TimelineSummary,
+        UndatedPage,
+    )
     from app.modules.graph.domain.aggregate import MeasureValue
     from app.modules.graph.domain.node import Node
     from app.modules.graph.ports.item_covers import CoverThumbnail, SourcePicture
@@ -1012,6 +1027,359 @@ class MapItemResponse(BaseModel):
     cover_thumbnail_url: str | None = Field(
         default=None, description="Where its cover thumbnail can be fetched."
     )
+
+
+class TimelineFieldSchema(BaseModel):
+    """A date field, on whichever types have it."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [{"on": "connection", "key": "signed_on", "sub_key": ""}]
+        },
+    )
+
+    on: DateOn = Field(description="Whether items or connections have it.")
+    key: str = Field(description="The field's key.", max_length=200)
+    sub_key: str = Field(
+        default="", description="The column, for a table's.", max_length=200
+    )
+
+
+_TIMELINE_QUERY_EXAMPLE: dict[str, Any] = {
+    "query": {"v": 1, "where": None, "sort": []},
+    "about": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+}
+
+
+class _TimelineRequest(RequestModel):
+    """Whose dates to read, for every request about a timeline."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [_TIMELINE_QUERY_EXAMPLE]})
+
+    query: dict[str, Any] = Field(
+        default_factory=lambda: {"v": 1},
+        description="Which items: `v` and an optional `where` group. A connection "
+        + "counts with such an item at either end. With `about`, which connected "
+        + "items count.",
+    )
+    about: uuid.UUID | None = Field(
+        default=None,
+        description="One item to read the dates of, with those of its connections.",
+    )
+    connected: bool = Field(
+        default=False,
+        description="With `about`, add the dates of the items it is connected to.",
+    )
+    field: TimelineFieldSchema | None = Field(
+        default=None, description="Only this field's dates; every date if null."
+    )
+
+    def _whose(self) -> dict[str, Any]:
+        """The arguments every timeline query shares."""
+        return {
+            "query": self.query,
+            "about": self.about,
+            "connected": self.connected,
+            "field": ChosenField(**self.field.model_dump()) if self.field else None,
+        }
+
+
+class TimelineRequest(_TimelineRequest):
+    """Request body for a page of dated events."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{**_TIMELINE_QUERY_EXAMPLE, "order": "asc", "limit": 50}]
+        }
+    )
+
+    start: str | None = Field(
+        default=None,
+        description="From this year, month or day, such as `1984` or `1984-03`.",
+        max_length=10,
+    )
+    end: str | None = Field(
+        default=None,
+        description="To the end of this year, month or day.",
+        max_length=10,
+    )
+    order: SortOrder = Field(
+        default=SortOrder.DESC, description="`desc` is the newest first."
+    )
+    limit: int = Field(
+        default=50, description="The most events.", ge=1, le=MAX_EVENTS, strict=True
+    )
+    cursor: str | None = Field(
+        default=None,
+        description="The `next_cursor` of the previous page.",
+        max_length=1024,
+    )
+
+    def to_query(self) -> ListTimelineQuery:
+        """Convert this request into a `ListTimelineQuery`."""
+        return ListTimelineQuery(
+            **self._whose(),
+            span=Span(start=self.start, end=self.end),
+            newest_first=self.order is SortOrder.DESC,
+            limit=self.limit,
+            after=None if self.cursor is None else decode_cursor(self.cursor),
+        )
+
+
+class TimelineSummaryRequest(_TimelineRequest):
+    """Request body for how many events each period has."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{**_TIMELINE_QUERY_EXAMPLE, "scale": "year"}]}
+    )
+
+    scale: TimelineScale = Field(
+        default=TimelineScale.YEAR, description="How long a period is."
+    )
+
+    def to_query(self) -> SummariseTimelineQuery:
+        """Convert this request into a `SummariseTimelineQuery`."""
+        return SummariseTimelineQuery(**self._whose(), scale=self.scale)
+
+
+class UndatedRequest(_TimelineRequest):
+    """Request body for a page of the matching items that have no date."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"query": {"v": 1}, "limit": 50}]}
+    )
+
+    limit: int = Field(
+        default=50, description="The most items.", ge=1, le=MAX_EVENTS, strict=True
+    )
+    cursor: uuid.UUID | None = Field(
+        default=None, description="The `next_cursor` of the previous page."
+    )
+
+    def to_query(self) -> ListUndatedQuery:
+        """Convert this request into a `ListUndatedQuery`."""
+        return ListUndatedQuery(**self._whose(), limit=self.limit, after=self.cursor)
+
+
+_TIMELINE_EVENT_EXAMPLE: dict[str, Any] = {
+    "date": "2023-05",
+    "field": {
+        "on": "connection",
+        "type": "signed-by",
+        "key": "signed_on",
+        "sub_key": "",
+    },
+    "position": 0,
+    "item": {
+        "id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+        "name": "Alien poster",
+        "type": "poster",
+        "cover_thumbnail_url": None,
+    },
+    "other": {
+        "id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5c",
+        "name": "Sigourney Weaver",
+        "type": "person",
+        "cover_thumbnail_url": None,
+    },
+    "connection_id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5d",
+}
+
+
+class TimelineDateFieldResponse(BaseModel):
+    """The field a date is in."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [_TIMELINE_EVENT_EXAMPLE["field"]]}
+    )
+
+    on: DateOn = Field(description="Whether an item or a connection has it.")
+    type: str = Field(description="The slug of the item type or connection type.")
+    key: str = Field(description="The field's key.")
+    sub_key: str = Field(description="The column, for a table's; otherwise empty.")
+
+    @classmethod
+    def from_domain(cls, field: DateField) -> TimelineDateFieldResponse:
+        """Build a response from a `DateField`."""
+        return cls(on=field.on, type=field.type, key=field.key, sub_key=field.sub_key)
+
+
+class TimelineEventResponse(BaseModel):
+    """One date, and the item or the two connected items it is about."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [_TIMELINE_EVENT_EXAMPLE]})
+
+    date: str = Field(description="A year, a month or a day, as it was written.")
+    field: TimelineDateFieldResponse = Field(description="Where the date is.")
+    position: int = Field(
+        description="The row of a table it is in, from 1; 0 for a field of its own."
+    )
+    item: MapItemResponse = Field(
+        description="The item with the date, or the one its connection goes from."
+    )
+    other: MapItemResponse | None = Field(
+        description="The item the connection goes to; null for an item's own date."
+    )
+    connection_id: uuid.UUID | None = Field(
+        description="The connection with the date; null for an item's own."
+    )
+
+
+class TimelineResponse(BaseModel):
+    """A page of dated events in order."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "events": [_TIMELINE_EVENT_EXAMPLE],
+                    "next_cursor": "eyJ2IjoxLCJzIjpbXX0",
+                    "warnings": [],
+                }
+            ]
+        }
+    )
+
+    events: list[TimelineEventResponse] = Field(description="In the order asked for.")
+    next_cursor: str | None = Field(
+        description="Pass as `cursor` for the next page; null on the last."
+    )
+    warnings: list[QueryWarningResponse] = Field(
+        description="Parts of the query that no longer apply."
+    )
+
+    @classmethod
+    def from_result(cls, page: TimelinePage) -> TimelineResponse:
+        """Build a response from a `TimelinePage`."""
+        events: list[TimelineEventResponse] = []
+        for event in page.events:
+            own = event.field.on is DateOn.ITEM
+            item = _shown_item(page.items, event.holder_id if own else event.source_id)
+            other = _shown_item(page.items, event.target_id)
+            if item is None or (other is None and not own):
+                # Deleted since the dates were read.
+                continue
+            events.append(
+                TimelineEventResponse(
+                    date=event.value,
+                    field=TimelineDateFieldResponse.from_domain(event.field),
+                    position=event.position,
+                    item=item,
+                    other=other,
+                    connection_id=None if own else event.holder_id,
+                )
+            )
+        return cls(
+            events=events,
+            next_cursor=page.next.encode() if page.next else None,
+            warnings=[
+                QueryWarningResponse(path=w.path, message=w.message)
+                for w in page.warnings
+            ],
+        )
+
+
+def _shown_item(items: ShownItems, node_id: uuid.UUID | None) -> MapItemResponse | None:
+    node = None if node_id is None else items.nodes.get(node_id)
+    if node is None:
+        return None
+    return MapItemResponse(
+        id=node.id,
+        name=node.name,
+        type=node.type,
+        cover_thumbnail_url=items.covers.get(node.id),
+    )
+
+
+class TimelinePeriodResponse(BaseModel):
+    """How many events one period has."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"start": "1984", "count": 12}]}
+    )
+
+    start: str = Field(
+        description="`1980` for that decade or year, `1984-03` for that month. By "
+        + "month, a date that says only its year is counted under the year."
+    )
+    count: int = Field(description="How many dates are in it.")
+
+
+class TimelineSummaryResponse(BaseModel):
+    """How the events are spread over time, and what has no date."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "periods": [{"start": "1984", "count": 12}],
+                    "undated": 3,
+                    "undated_capped": False,
+                    "fields": [_TIMELINE_EVENT_EXAMPLE["field"]],
+                    "warnings": [],
+                }
+            ]
+        }
+    )
+
+    periods: list[TimelinePeriodResponse] = Field(
+        description="Each with any events, the earliest first."
+    )
+    undated: int = Field(description="How many matching items have no date.")
+    undated_capped: bool = Field(
+        description="True when `undated` is a lower bound, not the exact count."
+    )
+    fields: list[TimelineDateFieldResponse] = Field(
+        description="The date fields there are to choose from."
+    )
+    warnings: list[QueryWarningResponse] = Field(
+        description="Parts of the query that no longer apply."
+    )
+
+    @classmethod
+    def from_result(cls, summary: TimelineSummary) -> TimelineSummaryResponse:
+        """Build a response from a `TimelineSummary`."""
+        return cls(
+            periods=[
+                TimelinePeriodResponse(start=p.start, count=p.count)
+                for p in summary.periods
+            ],
+            undated=summary.undated,
+            undated_capped=summary.undated_capped,
+            fields=[TimelineDateFieldResponse.from_domain(f) for f in summary.fields],
+            warnings=[
+                QueryWarningResponse(path=w.path, message=w.message)
+                for w in summary.warnings
+            ],
+        )
+
+
+class UndatedResponse(BaseModel):
+    """A page of the matching items that have no date."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "items": [_TIMELINE_EVENT_EXAMPLE["item"]],
+                    "next_cursor": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+                }
+            ]
+        }
+    )
+
+    items: list[MapItemResponse] = Field(description="The oldest added first.")
+    next_cursor: uuid.UUID | None = Field(
+        description="Pass as `cursor` for the next page; null on the last."
+    )
+
+    @classmethod
+    def from_result(cls, page: UndatedPage) -> UndatedResponse:
+        """Build a response from an `UndatedPage`."""
+        shown = ShownItems(nodes={n.id: n for n in page.nodes}, covers=page.covers)
+        items = (_shown_item(shown, node.id) for node in page.nodes)
+        return cls(items=[i for i in items if i is not None], next_cursor=page.next)
 
 
 class MapGroupResponse(BaseModel):

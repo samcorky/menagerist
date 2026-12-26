@@ -54,6 +54,8 @@ from app.modules.graph.adapters.api.dependencies import (
     get_list_item_fields_use_case,
     get_list_node_history_use_case,
     get_list_nodes_use_case,
+    get_list_timeline_use_case,
+    get_list_undated_use_case,
     get_map_connections_use_case,
     get_map_nodes_use_case,
     get_preview_duplicate_use_case,
@@ -64,6 +66,7 @@ from app.modules.graph.adapters.api.dependencies import (
     get_search_node_counts_use_case,
     get_search_nodes_use_case,
     get_summarise_changes_use_case,
+    get_summarise_timeline_use_case,
     get_tag_nodes_use_case,
     get_undo_item_change_use_case,
     get_undo_run_use_case,
@@ -96,6 +99,12 @@ from app.modules.graph.adapters.api.node.schemas import (
     PromoteExtraSchemaFieldRequest,
     TagNodesRequest,
     TagNodesResponse,
+    TimelineRequest,
+    TimelineResponse,
+    TimelineSummaryRequest,
+    TimelineSummaryResponse,
+    UndatedRequest,
+    UndatedResponse,
     UndoBulkRunResponse,
     UndoRequest,
     UndoResponse,
@@ -169,6 +178,11 @@ from app.modules.graph.application.summarise_changes import (
     SummariseChangesQuery,
 )
 from app.modules.graph.application.tag_nodes import TagNodes
+from app.modules.graph.application.timeline import (
+    ListTimeline,
+    ListUndated,
+    SummariseTimeline,
+)
 from app.modules.graph.application.undo_item_change import (
     UndoItemChange,
     UndoItemChangeCommand,
@@ -401,6 +415,80 @@ async def map_nodes(
         actor,
     )
     return NodeMapResponse.from_result(result)
+
+
+_TIMELINE_RESPONSES: dict[int | str, dict[str, Any]] = {
+    **RATE_LIMITED_RESPONSE,
+    **error_response(
+        InvalidQueryError, detail="where.children[0]: Unknown condition kind."
+    ),
+    **error_response(
+        NodeNotFoundError,
+        detail="Node 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10 not found",
+    ),
+}
+
+
+@router.post(
+    "/timeline",
+    response_model=TimelineResponse,
+    operation_id="list_timeline",
+    dependencies=[Depends(rate_limited(RateLimitBucket.SEARCH))],
+    responses=_TIMELINE_RESPONSES,
+)
+async def list_timeline(
+    body: TimelineRequest,
+    use_case: Annotated[ListTimeline, Depends(get_list_timeline_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> TimelineResponse:
+    """List the dates of items and their connections in order, for a timeline.
+
+    Every date a type has a field for: an item's own, a table's, and a connection's,
+    which comes with the items at both ends. `query` is as for `POST /nodes/search`;
+    its sort is ignored. With `about` it is one item's timeline.
+    """
+    return TimelineResponse.from_result(await use_case.handle(body.to_query(), actor))
+
+
+@router.post(
+    "/timeline/summary",
+    response_model=TimelineSummaryResponse,
+    operation_id="summarise_timeline",
+    dependencies=[Depends(rate_limited(RateLimitBucket.SEARCH))],
+    responses=_TIMELINE_RESPONSES,
+)
+async def summarise_timeline(
+    body: TimelineSummaryRequest,
+    use_case: Annotated[SummariseTimeline, Depends(get_summarise_timeline_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> TimelineSummaryResponse:
+    """Count the dates of a timeline in each decade, year or month.
+
+    Also says how many of the matching items have no date, and which date fields there
+    are.
+    """
+    return TimelineSummaryResponse.from_result(
+        await use_case.handle(body.to_query(), actor)
+    )
+
+
+@router.post(
+    "/timeline/undated",
+    response_model=UndatedResponse,
+    operation_id="list_undated",
+    dependencies=[Depends(rate_limited(RateLimitBucket.SEARCH))],
+    responses=_TIMELINE_RESPONSES,
+)
+async def list_undated(
+    body: UndatedRequest,
+    use_case: Annotated[ListUndated, Depends(get_list_undated_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> UndatedResponse:
+    """List the matching items a timeline has no date for.
+
+    An item has one if it or any of its connections does. With `about` there are none.
+    """
+    return UndatedResponse.from_result(await use_case.handle(body.to_query(), actor))
 
 
 @router.post(
