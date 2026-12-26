@@ -19,6 +19,7 @@
 	import { typeNames } from '$lib/type-names';
 	import { ArrowRight, Clock, Search, Trash2, WandSparkles, X } from '@lucide/svelte';
 	import * as InputGroup from '$lib/components/ui/input-group/index.js';
+	import { viewKindLabel, viewPath } from '$lib/saved-views';
 	import { collectionRouteParams } from '$lib/collections';
 	import { type NodeTypeResponse } from '$lib/api/client';
 	import { delayedLoading } from '$lib/delayed-loading.svelte';
@@ -86,6 +87,7 @@
 	const ASYNC_KEYS: AsyncGroupKey[] = [
 		'items',
 		'collections',
+		'views',
 		'itemTypes',
 		'savedFields',
 		'packs',
@@ -98,6 +100,7 @@
 	const GROUP_NOUN: Record<AsyncGroupKey, string> = {
 		items: 'items',
 		collections: 'collections',
+		views: 'saved views',
 		itemTypes: 'item types',
 		savedFields: 'saved fields',
 		packs: 'example packs',
@@ -111,6 +114,7 @@
 	const emptyResults = (): Results => ({
 		items: { status: 'ok', rows: [] },
 		collections: { status: 'ok', rows: [] },
+		views: { status: 'ok', rows: [] },
 		itemTypes: { status: 'ok', rows: [] },
 		savedFields: { status: 'ok', rows: [] },
 		packs: { status: 'ok', rows: [] },
@@ -164,6 +168,7 @@
 			'collections',
 			'item types',
 			'saved fields',
+			'saved views',
 			'example packs',
 			'pages',
 			'preferences',
@@ -189,6 +194,7 @@
 			okRows(groups.itemTypes).length +
 			okRows(groups.savedFields).length +
 			okRows(groups.packs).length +
+			okRows(groups.views).length +
 			okRows(groups.users).length +
 			okRows(groups.preferences).length +
 			okRows(groups.settings).length +
@@ -220,6 +226,7 @@
 		score('itemTypes', okRows(groups.itemTypes));
 		score('savedFields', okRows(groups.savedFields));
 		score('packs', okRows(groups.packs));
+		score('views', okRows(groups.views));
 		score('users', okRows(groups.users));
 		score('preferences', okRows(groups.preferences));
 		score('settings', okRows(groups.settings));
@@ -261,6 +268,8 @@
 				return okRows(groups.itemTypes).map((r) => `type:${r.ref}`);
 			case 'savedFields':
 				return okRows(groups.savedFields).map((r) => `saved-field:${r.ref}`);
+			case 'views':
+				return okRows(groups.views).map((r) => `view:${r.ref}`);
 			case 'packs':
 				return okRows(groups.packs).map((r) => `pack:${r.ref}`);
 			case 'users':
@@ -559,6 +568,8 @@
 	const openPage = (path: StaticRoute) => choose('pages', () => void goto(href(path)));
 	// The pages open at the top: none of them takes a link to one row.
 	const openSavedField = () => choose('savedFields', () => void goto(href(SAVED_FIELDS_PAGE)));
+	const openView = (view: Hit) =>
+		choose('views', () => void goto(resolve(viewPath(view.slug ?? view.ref))));
 	const openPack = () => choose('packs', () => void goto(href(EXAMPLE_PACKS_PAGE)));
 	const openUser = () => choose('users', () => void goto(href(USERS_PAGE)));
 	const openPreference = (preference: Hit) =>
@@ -731,6 +742,28 @@
 								{descriptionSnippet(field.title, field.description, query)}
 							</p>
 						{/if}
+					</div>
+				</Command.Item>
+			{/each}
+		</Command.Group>
+	{/if}
+{/snippet}
+
+{#snippet viewsGroup()}
+	{#if showFailed('views')}
+		<Command.Group heading="Saved views">{@render failedRow('views')}</Command.Group>
+	{:else if okRows(groups.views).length > 0}
+		<Command.Group heading="Saved views">
+			{#each okRows(groups.views) as view (view.ref)}
+				<Command.Item
+					disabled={isStale('views')}
+					value={`view:${view.ref}`}
+					class="pointer-coarse:min-h-11"
+					onSelect={() => openView(view)}
+				>
+					<div class="min-w-0 flex-1">
+						<span class="block truncate font-medium">{view.title}</span>
+						<p class="truncate text-xs text-muted-foreground">{viewKindLabel(view.group)}</p>
 					</div>
 				</Command.Item>
 			{/each}
@@ -997,6 +1030,8 @@
 					{@render itemTypesGroup()}
 				{:else if key === 'savedFields'}
 					{@render savedFieldsGroup()}
+				{:else if key === 'views'}
+					{@render viewsGroup()}
 				{:else if key === 'packs'}
 					{@render packsGroup()}
 				{:else if key === 'users'}

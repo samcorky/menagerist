@@ -131,7 +131,7 @@
 	import CollectionTotals from '$lib/components/collection-totals.svelte';
 	import CollectionHistory from '$lib/components/collection-history.svelte';
 	import BackButton from '$lib/components/back-button.svelte';
-	import CollectionSlugField from '$lib/components/collection-slug-field.svelte';
+	import SlugField from '$lib/components/slug-field.svelte';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import NodeCard from '$lib/components/node-card.svelte';
 	import NodeGridCard from '$lib/components/node-grid-card.svelte';
@@ -1789,7 +1789,9 @@
 						<p id="edit-collection-name-hint" class="text-sm text-destructive">{nameHint}</p>
 					{/if}
 				</div>
-				<CollectionSlugField
+				<SlugField
+					id="edit-collection-slug"
+					noun="collection"
 					bind:value={editSlug}
 					error={slugError}
 					{regenerating}

@@ -6,6 +6,8 @@
 	const MAX_SLUG_LENGTH = 120;
 
 	let {
+		id,
+		noun,
 		value = $bindable(),
 		error = null,
 		regenerating = false,
@@ -13,6 +15,9 @@
 		nameUnsaved = false,
 		onRegenerate
 	}: {
+		id: string;
+		/** What the slug is the link of. */
+		noun: 'collection' | 'view';
 		value: string;
 		error?: string | null;
 		regenerating?: boolean;
@@ -25,10 +30,10 @@
 </script>
 
 <div class="space-y-1.5">
-	<Label for="edit-collection-slug">Slug</Label>
+	<Label for={id}>Slug</Label>
 	<div class="flex flex-wrap gap-2">
 		<Input
-			id="edit-collection-slug"
+			{id}
 			bind:value
 			maxlength={MAX_SLUG_LENGTH}
 			class="w-auto min-w-48 flex-1"
@@ -36,9 +41,7 @@
 			autocapitalize="off"
 			spellcheck={false}
 			aria-invalid={error !== null}
-			aria-describedby={error
-				? 'edit-collection-slug-help edit-collection-slug-error'
-				: 'edit-collection-slug-help'}
+			aria-describedby={error ? `${id}-help ${id}-error` : `${id}-help`}
 		/>
 		<Button
 			type="button"
@@ -49,11 +52,11 @@
 			{regenerating ? 'Regenerating…' : 'Regenerate from name'}
 		</Button>
 	</div>
-	<p id="edit-collection-slug-help" class="text-sm text-muted-foreground">
-		Changing the slug changes this collection's link. Links that use the old slug will stop working.
+	<p id="{id}-help" class="text-sm text-muted-foreground">
+		Changing the slug changes this {noun}'s link. Links that use the old slug will stop working.
 		{#if nameUnsaved}Save the new name first to regenerate the slug from it.{/if}
 	</p>
 	{#if error}
-		<p id="edit-collection-slug-error" class="text-sm text-destructive">{error}</p>
+		<p id="{id}-error" class="text-sm text-destructive">{error}</p>
 	{/if}
 </div>

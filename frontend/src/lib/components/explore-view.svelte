@@ -14,11 +14,13 @@
 	import { toast } from 'svelte-sonner';
 	import type { NodeTypeResponse, ViewResponse } from '$lib/api/client';
 	import { auth } from '$lib/auth.svelte.js';
+	import { staysOnPage } from '$lib/back-layers';
 	import Page from '$lib/components/page.svelte';
 	import QueryBuilder from '$lib/components/query-builder.svelte';
 	import QueryChips from '$lib/components/query-chips.svelte';
 	import SaveViewDialog from '$lib/components/save-view-dialog.svelte';
 	import * as Alert from '$lib/components/ui/alert/index.js';
+	import ViewMenu from '$lib/components/view-menu.svelte';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
@@ -64,6 +66,7 @@
 	let {
 		kind,
 		saved: opened,
+		onrenamed,
 		position = () => null,
 		onreset,
 		forgetWithType = [],
@@ -73,6 +76,8 @@
 		kind: ViewKind;
 		/** The saved view this is, if it is one. */
 		saved?: ViewResponse;
+		/** Told before its address changes, as the page at the new one is still this. */
+		onrenamed?: (view: ViewResponse) => void;
 		/** Where the map is now, for a view that has one. */
 		position?: () => Position | null;
 		/** Forget where the map was moved to. */
@@ -341,6 +346,22 @@
 					</Button>
 				{/each}
 			</nav>
+			{#if canSave && saved}
+				<ViewMenu
+					view={saved}
+					onchanged={(view) => {
+						// What was changed here and not yet saved stays in the address.
+						const search = page.url.search;
+						// Otherwise the dialog it was changed in would close.
+						if (view.slug !== saved?.slug) staysOnPage();
+						saved = view;
+						onrenamed?.(view);
+						void open(`${viewPath(view.slug)}${search}`, true);
+					}}
+					ondeleted={() => void open('/explore')}
+					onrestored={(view) => void open(viewPath(view.slug))}
+				/>
+			{/if}
 			{#if canSave && !saved}
 				<Button
 					variant="outline"

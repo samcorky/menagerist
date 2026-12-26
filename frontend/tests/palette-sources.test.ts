@@ -124,6 +124,7 @@ describe('searchEverything', () => {
 		for (const key of [
 			'items',
 			'collections',
+			'views',
 			'itemTypes',
 			'savedFields',
 			'packs',

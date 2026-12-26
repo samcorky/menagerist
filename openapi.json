@@ -28741,7 +28741,7 @@
           "Search"
         ],
         "summary": "Search Everything",
-        "description": "Search items, collections, item types, settings and scheduled tasks at once.\n\nResults are ranked across kinds, best first. Settings and scheduled tasks\nappear only for people allowed to open them. A kind that could not be searched\nis named in `failed`; the rest are still returned. Blank text finds nothing.\nA `collection` the person cannot see is not found.",
+        "description": "Search items, collections, views, types, settings and more at once.\n\nResults are ranked across kinds, best first. Settings and scheduled tasks\nappear only for people allowed to open them. A kind that could not be searched\nis named in `failed`; the rest are still returned. Blank text finds nothing.\nA `collection` the person cannot see is not found.",
         "operationId": "search_everything",
         "security": [
           {
@@ -74472,7 +74472,7 @@
           "ref": {
             "type": "string",
             "title": "Ref",
-            "description": "An id (item, collection), slug (item type) or key (setting, task)."
+            "description": "An id (item, collection, view), slug (item type) or key (setting, task)."
           },
           "title": {
             "type": "string",
@@ -74525,7 +74525,7 @@
               }
             ],
             "title": "Slug",
-            "description": "A collection's address."
+            "description": "A collection's or view's address."
           },
           "item_count": {
             "anyOf": [
@@ -74626,6 +74626,7 @@
         "enum": [
           "item",
           "collection",
+          "view",
           "item_type",
           "saved_field",
           "example_pack",

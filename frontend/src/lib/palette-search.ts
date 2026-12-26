@@ -6,6 +6,7 @@ import { jobId } from '$lib/scheduled-tasks';
 export const GROUP_CAPS = {
 	items: 5,
 	collections: 3,
+	views: 3,
 	itemTypes: 3,
 	savedFields: 3,
 	packs: 3,
@@ -130,6 +131,7 @@ export type PaletteLayout = {
 const DEFAULT_ORDER: PaletteGroup[] = [
 	'items',
 	'collections',
+	'views',
 	'itemTypes',
 	'savedFields',
 	'packs',
@@ -159,6 +161,7 @@ export function paletteLayout(pathname: string): PaletteLayout {
 		}
 		lead = ['collectionItems'];
 	} else if (path === '/collections') lead = ['collections'];
+	else if (path === '/explore' || path.startsWith('/explore/')) lead = ['views'];
 	else if (path === '/library/item-types') lead = ['itemTypes'];
 	else if (path === '/library/saved-fields') lead = ['savedFields'];
 	else if (path === '/library/examples') lead = ['packs'];

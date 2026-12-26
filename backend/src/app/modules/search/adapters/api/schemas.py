@@ -10,7 +10,9 @@ class SearchHitResponse(BaseModel):
 
     kind: SearchKind
     ref: str = Field(
-        description="An id (item, collection), slug (item type) or key (setting, task)."
+        description=(
+            "An id (item, collection, view), slug (item type) or key (setting, task)."
+        )
     )
     title: str = Field(description="What it is called, as shown in the results.")
     description: str | None = Field(
@@ -23,7 +25,9 @@ class SearchHitResponse(BaseModel):
         default=None,
         description="A setting's or preference's section, as people know it.",
     )
-    slug: str | None = Field(default=None, description="A collection's address.")
+    slug: str | None = Field(
+        default=None, description="A collection's or view's address."
+    )
     item_count: int | None = Field(
         default=None, description="How many items a collection holds."
     )

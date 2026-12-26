@@ -10,6 +10,7 @@ class SearchKind(StrEnum):
 
     ITEM = "item"
     COLLECTION = "collection"
+    VIEW = "view"
     ITEM_TYPE = "item_type"
     SAVED_FIELD = "saved_field"
     EXAMPLE_PACK = "example_pack"
@@ -32,8 +33,8 @@ FAVOURITE_BONUS = 3
 class SearchHit:
     """One thing found, with enough to show it and to open it.
 
-    `ref` is what the owner calls it: an id for items, collections, saved fields
-    and users, a slug for item types, a pack's id for example packs, a key for
+    `ref` is what the owner calls it: an id for items, collections, views, saved
+    fields and users, a slug for item types, a pack's id for example packs, a key for
     settings, preferences and scheduled tasks.
     """
 
@@ -42,11 +43,11 @@ class SearchHit:
     title: str
     description: str | None = None
     # Where it lives or what it is: an item's type slug, a setting's group, a saved
-    # field's kind, a user's role.
+    # field's kind, a user's role, a view's kind.
     group: str | None = None
     # A setting's or preference's group as people know it ("Dates and times").
     group_title: str | None = None
-    # A collection's address segment and live item count.
+    # A collection's or view's address segment, and a collection's live item count.
     slug: str | None = None
     item_count: int | None = None
     # An item's field values, which the client uses to say why it matched.

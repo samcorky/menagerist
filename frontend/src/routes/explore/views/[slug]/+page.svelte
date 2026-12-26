@@ -14,6 +14,12 @@
 
 	let view = $state.raw<ViewResponse | string | null | undefined>(undefined);
 	let attempt = $state(0);
+	// Every link the open view has had here: closing a dialog goes back through the last one.
+	let links: string[] = [];
+	function renamed(changed: ViewResponse) {
+		links = [...links, changed.slug];
+		view = changed;
+	}
 
 	// Opened afresh it is as it was saved; come back to, it is as it was left.
 	let cameBack = false;
@@ -22,6 +28,9 @@
 	const slug = $derived(page.params.slug ?? '');
 	$effect(() => {
 		void attempt;
+		// Its link was changed here: it is the one already open.
+		if (links.includes(slug)) return;
+		links = [slug];
 		let stale = false;
 		view = undefined;
 		void readView(slug).then((found) => {
@@ -41,9 +50,9 @@
 {#if view && typeof view === 'object'}
 	{#key view.id}
 		{#if view.setup.kind === 'map'}
-			<ExploreMap saved={view} />
+			<ExploreMap saved={view} onrenamed={renamed} />
 		{:else}
-			<ConnectionsPage saved={view} />
+			<ConnectionsPage saved={view} onrenamed={renamed} />
 		{/if}
 	{/key}
 {:else}
@@ -64,7 +73,10 @@
 							variant="outline"
 							size="sm"
 							class="mt-2 pointer-coarse:h-11"
-							onclick={() => (attempt += 1)}
+							onclick={() => {
+								links = [];
+								attempt += 1;
+							}}
 						>
 							Try again
 						</Button>

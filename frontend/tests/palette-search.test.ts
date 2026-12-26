@@ -25,6 +25,7 @@ describe('GROUP_CAPS', () => {
 		expect(GROUP_CAPS).toEqual({
 			items: 5,
 			collections: 3,
+			views: 3,
 			itemTypes: 3,
 			savedFields: 3,
 			packs: 3,
@@ -162,6 +163,7 @@ describe('paletteLayout', () => {
 		expect(paletteLayout('/').order).toEqual([
 			'items',
 			'collections',
+			'views',
 			'itemTypes',
 			'savedFields',
 			'packs',
@@ -184,12 +186,14 @@ describe('paletteLayout', () => {
 		expect(paletteLayout('/settings/server').order.slice(0, 2)).toEqual(['settings', 'tasks']);
 		expect(first('/admin')).toBe('settings');
 		expect(first('/items/')).toBe('items');
-		expect(paletteLayout('/settings/server').order).toHaveLength(11);
+		expect(paletteLayout('/settings/server').order).toHaveLength(12);
 		expect(paletteLayout('/settings/preferences').order[0]).toBe('preferences');
 	});
 	it('leads with saved fields, example packs or users on the page that holds them', () => {
 		expect(first('/library/saved-fields')).toBe('savedFields');
 		expect(first('/library/examples')).toBe('packs');
+		expect(first('/explore')).toBe('views');
+		expect(first('/explore/views/near-london')).toBe('views');
 		// The users page leads with people, not the settings every other admin page leads with.
 		expect(paletteLayout('/admin/users').order.slice(0, 1)).toEqual(['users']);
 		expect(paletteLayout('/admin/devices').order[0]).toBe('settings');
@@ -198,7 +202,7 @@ describe('paletteLayout', () => {
 		const layout = paletteLayout('/collections/my%20films');
 		expect(layout.collection).toBe('my films');
 		expect(layout.order[0]).toBe('collectionItems');
-		expect(layout.order).toHaveLength(12);
+		expect(layout.order).toHaveLength(13);
 		expect(paletteLayout('/collections/%E0%A4%A').collection).toBe('%E0%A4%A');
 	});
 	it('gives no group extra rows when no page leads', () => {

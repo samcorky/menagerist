@@ -65,6 +65,8 @@ from app.modules.settings.application.list_settings import (
     ListSettings,
     ListSettingsQuery,
 )
+from app.modules.views.adapters.api.dependencies import get_list_views_use_case
+from app.modules.views.application.list_views import ListViews, ListViewsQuery
 from app.platform.config import get_server_settings
 from app.shared_kernel.errors import ForbiddenError
 from app.shared_kernel.paging import MAX_PAGE_ROWS
@@ -217,6 +219,31 @@ class CollectionSource:
                 favourite=summary.collection.favourite,
             )
             for summary in result.items
+        ]
+
+
+class ViewSource:
+    """Saved views, matched by the views module on name."""
+
+    kind = SearchKind.VIEW
+
+    def __init__(self, use_case: ListViews) -> None:
+        self._use_case = use_case
+
+    async def find(
+        self, query: str, limit: int, actor: Actor, *, collection: str | None = None
+    ) -> list[SearchHit]:
+        """Return the person's views matching `query`."""
+        page = await self._use_case.handle(ListViewsQuery(q=query, limit=limit), actor)
+        return [
+            SearchHit(
+                kind=self.kind,
+                ref=str(view.id),
+                title=view.name,
+                slug=str(view.slug),
+                group=view.kind.value,
+            )
+            for view in page.items
         ]
 
 
@@ -446,6 +473,7 @@ def get_search_sources(
     nodes: Annotated[ListNodes, Depends(get_list_nodes_use_case)],
     resolver: Annotated[ResolveCollection, Depends(get_resolve_collection_use_case)],
     collections: Annotated[ListCollections, Depends(get_list_collections_use_case)],
+    views: Annotated[ListViews, Depends(get_list_views_use_case)],
     node_types: Annotated[ListNodeTypes, Depends(get_list_node_types_use_case)],
     presets: Annotated[ListPresets, Depends(get_list_presets_use_case)],
     packs: Annotated[ListExamplePacks, Depends(get_list_example_packs_use_case)],
@@ -462,6 +490,7 @@ def get_search_sources(
     return [
         ItemSource(nodes, resolver, examples, reader),
         CollectionSource(collections),
+        ViewSource(views),
         ItemTypeSource(node_types),
         SavedFieldSource(presets),
         ExamplePackSource(packs),

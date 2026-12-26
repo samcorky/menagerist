@@ -1,4 +1,4 @@
-// Server-renders the slug field of the collection edit dialog.
+// Server-renders the slug field of an edit dialog.
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'svelte/server';
 
@@ -6,15 +6,20 @@ vi.mock('$lib/components/ui/label/index.js', async () => ({
 	Label: (await import('./mocks/label.svelte')).default
 }));
 
-import CollectionSlugField from '$lib/components/collection-slug-field.svelte';
+import SlugField from '$lib/components/slug-field.svelte';
 
 const html = (props: Record<string, unknown>) =>
-	render(CollectionSlugField, { props: { ...base, ...props } }).body.replace(/\s+/g, ' ');
+	render(SlugField, { props: { ...base, ...props } }).body.replace(/\s+/g, ' ');
 const buttonDisabled = (body: string) => /<button[^>]* disabled(?![:\w-])/.test(body);
 
-const base = { value: 'my-films', onRegenerate: () => {} };
+const base = {
+	id: 'edit-collection-slug',
+	noun: 'collection' as const,
+	value: 'my-films',
+	onRegenerate: () => {}
+};
 
-describe('CollectionSlugField', () => {
+describe('SlugField', () => {
 	it('shows the current slug under a Slug label with the link warning', () => {
 		const body = html({});
 		expect(body).toMatch(/<label for="edit-collection-slug">(<!---->)?Slug/);
