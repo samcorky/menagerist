@@ -9,9 +9,12 @@ from app.modules.graph.adapters.persistence.unit_of_work import (
     build_in_memory_graph_repos,
 )
 from app.modules.graph.application import timeline
+from app.modules.graph.application.schema_meta import highlighted_values
 from app.modules.graph.application.timeline import (
     ChosenField,
     ListTimeline,
+    ListTimelineConnections,
+    ListTimelineConnectionsQuery,
     ListTimelineQuery,
     ListUndated,
     ListUndatedQuery,
@@ -27,7 +30,12 @@ from app.modules.graph.domain.errors import NodeNotFoundError
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.node_type import NodeType
 from app.modules.graph.domain.query import InvalidQueryError
-from app.modules.graph.domain.timeline import DateOn, Span, TimelineScale
+from app.modules.graph.domain.timeline import (
+    ConnectionKind,
+    DateOn,
+    Span,
+    TimelineScale,
+)
 from app.modules.graph.ports.item_covers import CoverThumbnail
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
@@ -63,6 +71,7 @@ FILM: dict[str, Any] = {
         },
     },
 }
+_SHOWN_WHERE = {"key": "shown", "column": "where"}
 SIGNED: dict[str, Any] = {
     "type": "object",
     "properties": {"signed_on": {**_date(), "title": "Signed on"}},
@@ -390,3 +399,224 @@ async def test_a_bundle_without_a_timeline_says_so(world: World) -> None:
     world.repos.timeline = None
     with pytest.raises(RuntimeError, match="no timeline"):
         await world.list()
+
+
+SIGNATURE: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "signed_on": _date(),
+        "position": {"type": "string"},
+        "notes": {"type": "string"},
+    },
+    "x-menagerist": {
+        "highlights": {"card": [{"key": "signed_on"}, {"key": "position"}]}
+    },
+}
+
+
+async def _signature_world(world: World) -> dict[str, Node]:
+    """A poster with a signature on it, made by someone at an event."""
+    await world.repos.node_types.add(
+        NodeType.create(
+            owner_id=ME.id,
+            slug="signature",
+            label="Signature",
+            attributes_schema=SIGNATURE,
+        )
+    )
+    for slug, label, reverse, directional in (
+        ("on", "On", "Signatures", True),
+        ("at", "At", "Hosted", True),
+        ("beside", "Beside", None, False),
+    ):
+        await world.repos.edge_types.add(
+            EdgeType.create(
+                owner_id=ME.id,
+                slug=slug,
+                label=label,
+                reverse_label=reverse,
+                directional=directional,
+            )
+        )
+    made = {
+        "poster": await world.item("Poster", "film", released="1979"),
+        "signature": await world.item(
+            "Ridley on poster",
+            "signature",
+            signed_on="2018-05-19",
+            position="Top left",
+            notes="Private",
+        ),
+        "ridley": await world.item("Ridley", "person"),
+        "con": await world.item("Comic Con", "event"),
+        "next": await world.item("Beside it", "person"),
+    }
+    for source, kind, target in (
+        ("signature", "on", "poster"),
+        ("next", "beside", "signature"),
+        ("signature", "signed-by", "ridley"),
+        ("signature", "at", "con"),
+        ("con", "made-up", "signature"),
+    ):
+        await world.repos.edges.add(
+            Edge.create(
+                owner_id=ME.id,
+                source_id=made[source].id,
+                target_id=made[target].id,
+                type=kind,
+            )
+        )
+    return made
+
+
+def _said(page: TimelinePage) -> list[list[tuple[str, bool, list[str], int]]]:
+    return [
+        [
+            (c.kind.type, c.kind.outgoing, [n.name for n in c.items], c.total)
+            for c in details.connections
+        ]
+        for details in page.details
+    ]
+
+
+async def test_a_signature_says_who_and_where(world: World) -> None:
+    """With every way it is connected, but not to the poster it is on."""
+    made = await _signature_world(world)
+    whose: dict[str, Any] = {"about": made["poster"].id, "connected": True}
+
+    page = await world.list(**whose, connections="every")
+    assert _dates(page) == ["1979", "2018-05-19"]
+    # The poster's own date has none, as its connections are on its page.
+    assert _said(page) == [
+        [],
+        [
+            ("at", True, ["Comic Con"], 1),
+            ("beside", True, ["Beside it"], 1),
+            ("signed-by", True, ["Ridley"], 1),
+            ("made-up", False, ["Comic Con"], 1),
+        ],
+    ]
+    assert page.details[1].attributes == {"position": "Top left"}
+    assert _said(await world.list(**whose)) == [[], []]
+
+
+async def test_connections_are_said_in_the_order_chosen(world: World) -> None:
+    """One that reads the same both ways is found whichever way it is asked for."""
+    await _signature_world(world)
+    chosen = (
+        ConnectionKind(type="signed-by"),
+        ConnectionKind(type="beside", outgoing=False),
+        ConnectionKind(type="gone"),
+    )
+
+    page = await world.list(connections=chosen, span=Span(start="2000"))
+    assert _said(page) == [
+        [("signed-by", True, ["Ridley"], 1), ("beside", True, ["Beside it"], 1)]
+    ]
+    too_many = tuple(ConnectionKind(type=f"t{n}") for n in range(21))
+    with pytest.raises(InvalidQueryError, match="at most 20"):
+        await world.list(connections=too_many)
+
+
+async def test_the_kinds_to_choose_from(world: World) -> None:
+    """In the order they are shown: what it is joined to, then what is joined to it."""
+    made = await _signature_world(world)
+    use_case = ListTimelineConnections(world.repos, InMemoryAccessGuard())
+
+    async def kinds(**options: Any) -> list[tuple[str, bool]]:  # noqa: ANN401
+        query = ListTimelineConnectionsQuery(query={"v": 1}, **options)
+        return [(k.type, k.outgoing) for k in await use_case.handle(query, ME)]
+
+    mine = [("at", True), ("beside", True), ("signed-by", True), ("made-up", False)]
+    assert await kinds(about=made["poster"].id, connected=True) == mine
+    # Those of the poster too, by what each is called from there.
+    assert await kinds() == [
+        ("at", True),
+        ("beside", True),
+        ("on", True),
+        ("signed-by", True),
+        ("made-up", False),
+        ("on", False),
+    ]
+
+
+async def test_a_connections_date_has_its_own_highlights(world: World) -> None:
+    """Its type's, and nothing it is connected to, as it joins only two items."""
+    await world.repos.edge_types.add(
+        EdgeType.create(
+            owner_id=ME.id,
+            slug="met",
+            label="Met",
+            attributes_schema={
+                "type": "object",
+                "properties": {"on": _date(), "where": {"type": "string"}},
+                "x-menagerist": {"highlights": {"connection": [{"key": "where"}]}},
+            },
+        )
+    )
+    ann, bob = await world.item("Ann", "person"), await world.item("Bob", "person")
+    await world.repos.edges.add(
+        Edge.create(
+            owner_id=ME.id,
+            source_id=ann.id,
+            target_id=bob.id,
+            type="met",
+            attributes={"on": "2020", "where": "Bristol"},
+        )
+    )
+
+    (details,) = (await world.list(connections="every")).details
+    assert details.attributes == {"where": "Bristol"}
+    assert details.connections == []
+
+
+async def test_a_date_in_a_table_has_the_rest_of_its_row(world: World) -> None:
+    """Each row is an event, with what was written beside it and not its date again."""
+    schema = {**FILM, "x-menagerist": {"highlights": {"card": [_SHOWN_WHERE]}}}
+    await world.repos.node_types.add(
+        NodeType.create(
+            owner_id=ME.id, slug="reel", label="Reel", attributes_schema=schema
+        )
+    )
+    shown = [{"on": "1980", "where": "Leeds"}, {"on": "1981", "where": "York"}]
+    await world.item("Alien", "reel", released="1979", shown=shown)
+
+    page = await world.list()
+    assert [d.attributes for d in page.details] == [
+        {"shown": shown},
+        {"shown": [{"where": "Leeds"}]},
+        {"shown": [{"where": "York"}]},
+    ]
+
+
+async def test_a_connection_type_that_cannot_be_kept_is_refused(world: World) -> None:
+    """Postgres would not take it."""
+    with pytest.raises(InvalidQueryError):
+        await world.list(connections=(ConnectionKind(type="a\0"),))
+
+
+def test_the_values_a_type_highlights() -> None:
+    """A progress field's figures, and none removed, deleted or worked out."""
+    progress = {"kind": "progress", "done": "read", "total": "pages"}
+    schema: dict[str, Any] = {
+        "properties": {
+            "plain": {},
+            "progress": {"x-menagerist": progress},
+            "read": {},
+            "pages": {"x-menagerist": {"kind": "computed"}},
+            "old": {"x-menagerist": {"archived": True}},
+            "secret": {},
+        },
+        "x-menagerist": {
+            "highlights": {
+                "card": [{"key": k} for k in ("plain", "progress", "old", "deleted")]
+            }
+        },
+    }
+    attributes = dict.fromkeys(
+        ("plain", "read", "pages", "old", "deleted", "secret"), "x"
+    )
+
+    shown = highlighted_values(schema, "card", attributes)
+    assert shown == {"plain": "x", "read": "x"}
+    assert highlighted_values(schema, "connection", attributes) == {}

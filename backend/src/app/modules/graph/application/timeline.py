@@ -4,7 +4,7 @@ import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date  # noqa: TC003
-from typing import TYPE_CHECKING, Any, ClassVar, Final
+from typing import TYPE_CHECKING, Any, ClassVar, Final, Literal
 
 import structlog
 
@@ -14,6 +14,7 @@ from app.modules.graph.application.schema_meta import (
     COMPUTED,
     NAMESPACE,
     archived_keys,
+    highlighted_values,
     property_value_type,
 )
 from app.modules.graph.application.type_catalogue import (
@@ -21,11 +22,13 @@ from app.modules.graph.application.type_catalogue import (
     load_node_types,
 )
 from app.modules.graph.application.type_families import type_views
+from app.modules.graph.domain.edge_type import EdgeType
 from app.modules.graph.domain.errors import NodeNotFoundError
 from app.modules.graph.domain.expression import ValueType
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.query import InvalidQueryError, QueryWarning
 from app.modules.graph.domain.timeline import (
+    ConnectionKind,
     DatedValue,
     DateField,
     DateOn,
@@ -46,7 +49,7 @@ from app.shared_kernel.paging import Cursor, InvalidCursorError, SortOrder
 from app.shared_kernel.stored_query_limits import value_problem
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator
+    from collections.abc import Collection, Iterable, Iterator
 
     from app.modules.graph.ports.timeline_repository import TimelineRepository
     from app.shared_kernel.access_guard import AccessGuard
@@ -57,6 +60,10 @@ logger = structlog.get_logger()
 MAX_EVENTS: Final = 100
 # Items with no date are counted up to here.
 UNDATED_CAP: Final = 1000
+# Under an event: the items named for each kind of connection, and the kinds chosen.
+MAX_NAMED: Final = 3
+MAX_KINDS: Final = 20
+_HIGHLIGHTS: Final = {DateOn.ITEM: "card", DateOn.CONNECTION: "connection"}
 _CURSOR_KEYS: Final = ("value", "place")
 
 
@@ -92,6 +99,13 @@ class ListTimelineQuery(WhoseDates):
     newest_first: bool = False
     after: Cursor | None = None
     limit: int = 50
+    # The kinds of connection to give for each item with a date, in this order.
+    connections: Literal["every"] | tuple[ConnectionKind, ...] = ()
+
+
+@dataclass(kw_only=True)
+class ListTimelineConnectionsQuery(WhoseDates):
+    """Request for the kinds of connection the items on a timeline have."""
 
 
 @dataclass(kw_only=True)
@@ -118,10 +132,29 @@ class ShownItems:
 
 
 @dataclass(frozen=True, kw_only=True)
+class ConnectedItems:
+    """The first few items an item is connected to in one way, and how many."""
+
+    kind: ConnectionKind
+    items: list[Node]
+    total: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class EventDetails:
+    """What goes under an event: what its holder's type highlights and what it joins."""
+
+    attributes: dict[str, Any]
+    connections: list[ConnectedItems]
+
+
+@dataclass(frozen=True, kw_only=True)
 class TimelinePage:
     """Events in order, every item they name, and where the next page starts."""
 
     events: list[DatedValue]
+    # Those of each event, in the same order.
+    details: list[EventDetails]
     items: ShownItems
     next: Cursor | None
     warnings: list[QueryWarning]
@@ -136,6 +169,33 @@ class TimelineSummary:
     undated_capped: bool
     fields: list[DateField]
     warnings: list[QueryWarning]
+
+
+@dataclass(frozen=True, kw_only=True)
+class _Resolved:
+    """Whose dates are asked for, and the types of whatever may have them."""
+
+    of: TimelineOf
+    # Every date field there is to choose from.
+    fields: tuple[DateField, ...]
+    warnings: list[QueryWarning]
+    schemas: Mapping[DateOn, Mapping[str, Mapping[str, Any]]]
+    connection_types: Mapping[str, EdgeType]
+
+    @property
+    def undirected(self) -> frozenset[str]:
+        """The connection types that read the same from both ends."""
+        return frozenset(
+            slug for slug, t in self.connection_types.items() if not t.directional
+        )
+
+    def in_order(self, kind: ConnectionKind) -> tuple[bool, str, str]:
+        """To sort by: what an item is joined to, then what is joined to it."""
+        held = self.connection_types.get(kind.type)
+        name = kind.type
+        if held is not None:
+            name = (None if kind.outgoing else held.reverse_label) or held.label
+        return (not kind.outgoing, name.casefold(), kind.type)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -221,10 +281,8 @@ class _TimelineRead[Q: WhoseDates, R](QueryHandler[GraphRepos, Q, R]):
             raise RuntimeError(msg)
         return timeline
 
-    async def _of(
-        self, query: WhoseDates, scope: ContentFilter
-    ) -> tuple[TimelineOf, tuple[DateField, ...], list[QueryWarning]]:
-        """Resolve whose dates are asked for, and every field there is to choose from.
+    async def _of(self, query: WhoseDates, scope: ContentFilter) -> _Resolved:
+        """Resolve whose dates are asked for.
 
         Raises:
             InvalidQueryError: For a malformed query.
@@ -239,7 +297,8 @@ class _TimelineRead[Q: WhoseDates, R](QueryHandler[GraphRepos, Q, R]):
             self._repos, query.query, self._today(), scope=scope
         )
         items, _ = type_views(await load_node_types(self._repos, scope))
-        connections, _ = type_views(await load_edge_types(self._repos, scope))
+        connection_types = await load_edge_types(self._repos, scope)
+        connections, _ = type_views(connection_types)
         chosen = query.field
         every = (
             *_date_fields_of(DateOn.ITEM, items),
@@ -252,16 +311,18 @@ class _TimelineRead[Q: WhoseDates, R](QueryHandler[GraphRepos, Q, R]):
             fields = tuple(f for f in every if (f.on, f.key, f.sub_key) == wanted)
             own = chosen.on is DateOn.ITEM and not chosen.sub_key
             extra_keys = frozenset({chosen.key} if own else ())
-        return (
-            TimelineOf(
+        return _Resolved(
+            of=TimelineOf(
                 fields=fields,
                 resolved=resolved,
                 about=query.about,
                 connected=query.connected,
                 extra_keys=extra_keys,
             ),
-            every,
-            warnings,
+            fields=every,
+            warnings=warnings,
+            schemas={DateOn.ITEM: items, DateOn.CONNECTION: connections},
+            connection_types={str(t.slug): t for t in connection_types},
         )
 
     async def _shown(
@@ -270,18 +331,24 @@ class _TimelineRead[Q: WhoseDates, R](QueryHandler[GraphRepos, Q, R]):
         wanted = list({i for i in ids if i is not None})
         if not wanted:
             return ShownItems(nodes={}, covers={})
-        nodes = await self._repos.nodes.list(
-            scope=scope, after=None, limit=len(wanted), ids=wanted
-        )
+        nodes = await self._nodes(wanted, scope)
         covers = (
-            await self._item_covers.thumbnails([n.id for n in nodes], actor)
+            await self._item_covers.thumbnails(list(nodes), actor)
             if self._item_covers is not None
             else {}
         )
         return ShownItems(
-            nodes={n.id: n for n in nodes},
+            nodes=nodes,
             covers={i: cover.url for i, cover in covers.items()},
         )
+
+    async def _nodes(
+        self, ids: Collection[uuid.UUID], scope: ContentFilter
+    ) -> dict[uuid.UUID, Node]:
+        nodes = await self._repos.nodes.list(
+            scope=scope, after=None, limit=len(ids), ids=list(ids)
+        )
+        return {n.id: n for n in nodes}
 
 
 class ListTimeline(_TimelineRead[ListTimelineQuery, TimelinePage]):
@@ -306,12 +373,13 @@ class ListTimeline(_TimelineRead[ListTimelineQuery, TimelinePage]):
                     "Use a year, a month or a day: 1984, 1984-03 or 1984-03-12.",
                     path=end,
                 )
+        _check_connections(query)
         order = SortOrder.DESC if query.newest_first else SortOrder.ASC
         after = _resume(query.after, order)
         scope = self.scope(actor)
-        of, fields, warnings = await self._of(query, scope)
+        asked = await self._of(query, scope)
         found = await self._timeline.events(
-            of,
+            asked.of,
             scope=scope,
             span=query.span,
             limit=query.limit + 1,
@@ -333,13 +401,108 @@ class ListTimeline(_TimelineRead[ListTimelineQuery, TimelinePage]):
             actor,
             scope,
         )
+        held = {i: node.attributes for i, node in shown.nodes.items()}
+        dated = {e.holder_id for e in events if e.field.on is DateOn.CONNECTION}
+        if dated:
+            edges = await self._repos.edges.with_ids(dated, scope=scope)
+            held |= {edge.id: edge.attributes for edge in edges}
+        joined = await self._joined(query, events, asked, scope)
         logger.debug("timeline listed", events=len(events))
         return TimelinePage(
-            events=[_labelled(e, fields, shown.nodes) for e in events],
+            events=[_labelled(e, asked.fields, shown.nodes) for e in events],
+            details=[
+                EventDetails(
+                    attributes=_beside(
+                        e,
+                        highlighted_values(
+                            asked.schemas[e.field.on].get(e.field.type, {}),
+                            _HIGHLIGHTS[e.field.on],
+                            held.get(e.holder_id, {}),
+                        ),
+                    ),
+                    connections=joined.get(e.holder_id, []),
+                )
+                for e in events
+            ],
             items=shown,
             next=_position(events[-1], order) if more else None,
-            warnings=warnings,
+            warnings=asked.warnings,
         )
+
+    async def _joined(
+        self,
+        query: ListTimelineQuery,
+        events: Iterable[DatedValue],
+        asked: _Resolved,
+        scope: ContentFilter,
+    ) -> dict[uuid.UUID, list[ConnectedItems]]:
+        """What each item with a date is connected to, in the ways asked for.
+
+        The item the timeline is about has none here, and is not named by another's.
+        """
+        items = {
+            e.holder_id
+            for e in events
+            if e.field.on is DateOn.ITEM and e.holder_id != query.about
+        }
+        if not items or not query.connections:
+            return {}
+        undirected = asked.undirected
+        kinds: list[ConnectionKind] | None = None
+        if query.connections != "every":
+            # One that reads the same both ways is only known as outgoing.
+            kinds = list(
+                dict.fromkeys(
+                    replace(kind, outgoing=True) if kind.type in undirected else kind
+                    for kind in query.connections
+                )
+            )
+        found = await self._timeline.joined(
+            items,
+            scope=scope,
+            each=MAX_NAMED,
+            kinds=kinds,
+            undirected=undirected,
+            without=query.about,
+        )
+        found.sort(
+            key=lambda one: (
+                asked.in_order(one.kind) if kinds is None else kinds.index(one.kind)
+            )
+        )
+        named = await self._nodes({i for one in found for i in one.joined}, scope)
+        joined: dict[uuid.UUID, list[ConnectedItems]] = {}
+        for one in found:
+            joined.setdefault(one.item_id, []).append(
+                ConnectedItems(
+                    kind=one.kind,
+                    items=[named[i] for i in one.joined if i in named],
+                    total=one.total,
+                )
+            )
+        return joined
+
+
+class ListTimelineConnections(
+    _TimelineRead[ListTimelineConnectionsQuery, list[ConnectionKind]]
+):
+    """List the kinds of connection there are to show under a timeline's events."""
+
+    async def _handle(
+        self, query: ListTimelineConnectionsQuery, actor: Actor
+    ) -> list[ConnectionKind]:
+        """Return the kinds in the order they are shown.
+
+        Raises:
+            InvalidQueryError: For a malformed query.
+            NodeNotFoundError: If `about` is not one of the caller's live items.
+        """
+        scope = self.scope(actor)
+        asked = await self._of(query, scope)
+        kinds = await self._timeline.kinds(
+            asked.of, scope=scope, undirected=asked.undirected
+        )
+        return sorted(kinds, key=asked.in_order)
 
 
 class SummariseTimeline(_TimelineRead[SummariseTimelineQuery, TimelineSummary]):
@@ -355,15 +518,17 @@ class SummariseTimeline(_TimelineRead[SummariseTimelineQuery, TimelineSummary]):
             NodeNotFoundError: If `about` is not one of the caller's live items.
         """
         scope = self.scope(actor)
-        of, fields, warnings = await self._of(query, scope)
-        periods = await self._timeline.counts(of, scope=scope, scale=query.scale)
-        undated = await self._timeline.undated(of, scope=scope, limit=UNDATED_CAP + 1)
+        asked = await self._of(query, scope)
+        periods = await self._timeline.counts(asked.of, scope=scope, scale=query.scale)
+        undated = await self._timeline.undated(
+            asked.of, scope=scope, limit=UNDATED_CAP + 1
+        )
         return TimelineSummary(
             periods=periods,
             undated=min(len(undated), UNDATED_CAP),
             undated_capped=len(undated) > UNDATED_CAP,
-            fields=list(fields),
-            warnings=warnings,
+            fields=list(asked.fields),
+            warnings=asked.warnings,
         )
 
 
@@ -381,9 +546,9 @@ class ListUndated(_TimelineRead[ListUndatedQuery, UndatedPage]):
                 f"The limit must be 1 to {MAX_EVENTS}.", path="limit"
             )
         scope = self.scope(actor)
-        of, _, warnings = await self._of(query, scope)
+        asked = await self._of(query, scope)
         ids = await self._timeline.undated(
-            of, scope=scope, limit=query.limit + 1, after=query.after
+            asked.of, scope=scope, limit=query.limit + 1, after=query.after
         )
         page = ids[: query.limit]
         shown = await self._shown(page, actor, scope)
@@ -391,7 +556,7 @@ class ListUndated(_TimelineRead[ListUndatedQuery, UndatedPage]):
             nodes=[shown.nodes[i] for i in page if i in shown.nodes],
             covers=shown.covers,
             next=page[-1] if len(ids) > query.limit else None,
-            warnings=warnings,
+            warnings=asked.warnings,
         )
 
 
@@ -406,6 +571,30 @@ def _labelled(
         label = _title(properties.get(event.field.key, {}), event.field.key)
         named = replace(event.field, label=label)
     return replace(event, field=named)
+
+
+def _check_connections(query: ListTimelineQuery) -> None:
+    if query.connections == "every":
+        return
+    if len(query.connections) > MAX_KINDS:
+        raise InvalidQueryError(
+            f"Choose at most {MAX_KINDS} kinds of connection.", path="connections"
+        )
+    for n, kind in enumerate(query.connections):
+        if problem := value_problem(kind.type, "A connection type"):
+            raise InvalidQueryError(problem, path=f"connections[{n}]")
+
+
+def _beside(event: DatedValue, values: dict[str, Any]) -> dict[str, Any]:
+    """The values without the event's date; of the table it is in, only its row."""
+    key, sub_key = event.field.key, event.field.sub_key
+    rows = values.pop(key, None)
+    if sub_key and rows is not None:
+        row = rows[event.position - 1]
+        values[key] = [
+            {column: held for column, held in row.items() if column != sub_key}
+        ]
+    return values
 
 
 def _position(event: DatedValue, order: SortOrder) -> Cursor:

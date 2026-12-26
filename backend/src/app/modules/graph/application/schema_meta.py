@@ -6,7 +6,7 @@ Nothing else in the backend reads `x-*` keywords directly.
 """
 
 import copy
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import jsonschema
 
@@ -25,6 +25,9 @@ from app.modules.graph.domain.expression_functions import SIGNATURES
 from app.modules.graph.domain.query import InvalidQueryError, parse_related_where
 from app.shared_kernel.field_shapes import PARTIAL_DATE_PATTERN
 from app.shared_kernel.units import check_unit_entries
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 NAMESPACE = "x-menagerist"
 
@@ -598,3 +601,33 @@ def highlights_computed(schema: dict[str, Any]) -> bool:
         ):
             return True
     return False
+
+
+def highlighted_values(
+    schema: Mapping[str, Any], name: str, attributes: Mapping[str, Any]
+) -> dict[str, Any]:
+    """The stored values that the `card` or `connection` highlights of a type read.
+
+    They are whole, a table with its rows and all their columns: how much of a value is
+    shown is for whatever shows it. A progress field has the two it reads. A computed
+    field has none stored, or one from before it was computed.
+    """
+    lists = _meta(schema).get("highlights")
+    entries = lists.get(name) if isinstance(lists, dict) else None
+    properties = schema.get("properties")
+    if not isinstance(entries, list) or not isinstance(properties, dict):
+        return {}
+    read: set[object] = set()
+    for entry in entries:
+        meta = _meta(properties.get(entry.get("key")))
+        progress = meta.get("kind") == PROGRESS
+        read |= {meta.get("done"), meta.get("total")} if progress else {entry["key"]}
+    gone = archived_keys(dict(schema))
+    return {
+        key: value
+        for key, value in attributes.items()
+        if key in read
+        and key not in gone
+        and key in properties
+        and _meta(properties[key]).get("kind") != COMPUTED
+    }

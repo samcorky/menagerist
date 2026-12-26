@@ -18,6 +18,7 @@ from app.modules.graph.application.tag_nodes import TagNodesCommand
 from app.modules.graph.application.timeline import (
     MAX_EVENTS,
     ChosenField,
+    ListTimelineConnectionsQuery,
     ListTimelineQuery,
     ListUndatedQuery,
     ShownItems,
@@ -35,7 +36,13 @@ from app.modules.graph.domain.history import (
 )
 from app.modules.graph.domain.location import Box
 from app.modules.graph.domain.query import ItemFieldUse, TypeCount  # noqa: TC001
-from app.modules.graph.domain.timeline import DateField, DateOn, Span, TimelineScale
+from app.modules.graph.domain.timeline import (
+    ConnectionKind,
+    DateField,
+    DateOn,
+    Span,
+    TimelineScale,
+)
 from app.modules.graph.domain.undo import SkipReason as UndoSkipReason
 from app.platform.request_model import RequestModel
 from app.shared_kernel.dates import DateParts
@@ -1086,13 +1093,47 @@ class _TimelineRequest(RequestModel):
         }
 
 
+class TimelineConnectionKind(BaseModel):
+    """A connection type as read from one of its ends."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [{"type": "signed-by", "outgoing": True}]},
+    )
+
+    type: str = Field(description="The slug of the connection type.")
+    outgoing: bool = Field(
+        default=True,
+        description="Whether it goes from the item to another. Always true of a type "
+        + "that reads the same both ways.",
+    )
+
+    @classmethod
+    def from_domain(cls, kind: ConnectionKind) -> TimelineConnectionKind:
+        """Build a response from a `ConnectionKind`."""
+        return cls(type=kind.type, outgoing=kind.outgoing)
+
+
 class TimelineRequest(_TimelineRequest):
     """Request body for a page of dated events."""
 
     model_config = ConfigDict(
         json_schema_extra={
-            "examples": [{**_TIMELINE_QUERY_EXAMPLE, "order": "asc", "limit": 50}]
+            "examples": [
+                {**_TIMELINE_QUERY_EXAMPLE, "order": "asc", "limit": 50},
+                {
+                    **_TIMELINE_QUERY_EXAMPLE,
+                    "connected": True,
+                    "connections": [{"type": "signed-by", "outgoing": True}],
+                },
+            ]
         }
+    )
+
+    connections: Literal["every"] | list[TimelineConnectionKind] = Field(
+        default_factory=list,
+        description="What else to say of an item with a date: the items it is "
+        + "connected to in these ways, in this order, or in `every` way.",
     )
 
     start: str | None = Field(
@@ -1125,7 +1166,20 @@ class TimelineRequest(_TimelineRequest):
             newest_first=self.order is SortOrder.DESC,
             limit=self.limit,
             after=None if self.cursor is None else decode_cursor(self.cursor),
+            connections="every"
+            if self.connections == "every"
+            else tuple(
+                ConnectionKind(**kind.model_dump()) for kind in self.connections
+            ),
         )
+
+
+class TimelineConnectionsRequest(_TimelineRequest):
+    """Request body for the kinds of connection a timeline's items have."""
+
+    def to_query(self) -> ListTimelineConnectionsQuery:
+        """Convert this request into a `ListTimelineConnectionsQuery`."""
+        return ListTimelineConnectionsQuery(**self._whose())
 
 
 class TimelineSummaryRequest(_TimelineRequest):
@@ -1186,6 +1240,19 @@ _TIMELINE_EVENT_EXAMPLE: dict[str, Any] = {
         "cover_thumbnail_url": None,
     },
     "connection_id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5d",
+    "attributes": {"inscription": "Stay frosty"},
+    "connections": [],
+}
+_TIMELINE_CONNECTED_EXAMPLE: dict[str, Any] = {
+    "type": "at",
+    "outgoing": True,
+    "items": [
+        {
+            "id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5e",
+            "name": "Harbour Comic Con 2018",
+        }
+    ],
+    "total": 1,
 }
 
 
@@ -1227,6 +1294,34 @@ class TimelineThroughResponse(BaseModel):
     )
 
 
+class TimelineNamedItemResponse(BaseModel):
+    """An item named under an event."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [_TIMELINE_CONNECTED_EXAMPLE["items"][0]]}
+    )
+
+    id: uuid.UUID = Field(description="The item.")
+    name: str = Field(description="Its name.")
+
+
+class TimelineConnectedResponse(BaseModel):
+    """What an item with a date is connected to in one way."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [_TIMELINE_CONNECTED_EXAMPLE]}
+    )
+
+    type: str = Field(description="The slug of the connection type.")
+    outgoing: bool = Field(
+        description="Whether it goes from the item with the date to these."
+    )
+    items: list[TimelineNamedItemResponse] = Field(
+        description="The first few, in the order they were connected."
+    )
+    total: int = Field(description="How many there are.")
+
+
 class TimelineEventResponse(BaseModel):
     """One date, and the item or the two connected items it is about."""
 
@@ -1250,6 +1345,15 @@ class TimelineEventResponse(BaseModel):
         default=None,
         description="With `connected`, what joins a connected item with a date; "
         + "otherwise null.",
+    )
+    attributes: dict[str, Any] = Field(
+        description="The stored values of the fields that the item's type shows on its "
+        + "cards, or the connection's on its rows, without this date. A table the date "
+        + "is in has only that row."
+    )
+    connections: list[TimelineConnectedResponse] = Field(
+        description="What an item is connected to, in the ways asked for; none for "
+        + "a date on a connection or of the item the timeline is about."
     )
 
 
@@ -1280,7 +1384,7 @@ class TimelineResponse(BaseModel):
     def from_result(cls, page: TimelinePage) -> TimelineResponse:
         """Build a response from a `TimelinePage`."""
         events: list[TimelineEventResponse] = []
-        for event in page.events:
+        for event, details in zip(page.events, page.details, strict=True):
             own = event.field.on is DateOn.ITEM
             item = _shown_item(page.items, event.holder_id if own else event.source_id)
             other = None if own else _shown_item(page.items, event.target_id)
@@ -1301,6 +1405,19 @@ class TimelineResponse(BaseModel):
                     )
                     if event.through is not None
                     else None,
+                    attributes=details.attributes,
+                    connections=[
+                        TimelineConnectedResponse(
+                            type=one.kind.type,
+                            outgoing=one.kind.outgoing,
+                            items=[
+                                TimelineNamedItemResponse(id=node.id, name=node.name)
+                                for node in one.items
+                            ],
+                            total=one.total,
+                        )
+                        for one in details.connections
+                    ],
                 )
             )
         return cls(
@@ -1322,6 +1439,20 @@ def _shown_item(items: ShownItems, node_id: uuid.UUID | None) -> MapItemResponse
         name=node.name,
         type=node.type,
         cover_thumbnail_url=items.covers.get(node.id),
+    )
+
+
+class TimelineConnectionsResponse(BaseModel):
+    """The kinds of connection there are to show under a timeline's events."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{"connections": [{"type": "signed-by", "outgoing": True}]}]
+        }
+    )
+
+    connections: list[TimelineConnectionKind] = Field(
+        description="Those the items with a date have, in the order `every` gives."
     )
 
 

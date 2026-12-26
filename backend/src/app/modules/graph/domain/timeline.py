@@ -76,6 +76,27 @@ class DatedValue:
 
 
 @dataclass(frozen=True, kw_only=True)
+class ConnectionKind:
+    """A connection type as read from one of its ends.
+
+    One that reads the same both ways is always `outgoing`.
+    """
+
+    type: str
+    outgoing: bool = True
+
+
+@dataclass(frozen=True, kw_only=True)
+class JoinedItems:
+    """The first few items that one item is connected to in one way, and how many."""
+
+    item_id: uuid.UUID
+    kind: ConnectionKind
+    joined: tuple[uuid.UUID, ...]
+    total: int
+
+
+@dataclass(frozen=True, kw_only=True)
 class Span:
     """The part of time to look at: from and to a year, month or day, both included."""
 

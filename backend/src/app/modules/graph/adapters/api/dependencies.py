@@ -108,6 +108,7 @@ from app.modules.graph.application.summarise_changes import SummariseChanges
 from app.modules.graph.application.tag_nodes import TagNodes
 from app.modules.graph.application.timeline import (
     ListTimeline,
+    ListTimelineConnections,
     ListUndated,
     SummariseTimeline,
 )
@@ -257,6 +258,14 @@ def get_list_undated_use_case(
     today: Annotated[Today, Depends(get_today)],
 ) -> ListUndated:
     return ListUndated(repos, guard, item_covers=item_covers, today=today)
+
+
+def get_list_timeline_connections_use_case(
+    repos: Annotated[GraphRepos, Depends(get_graph_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    today: Annotated[Today, Depends(get_today)],
+) -> ListTimelineConnections:
+    return ListTimelineConnections(repos, guard, today=today)
 
 
 def get_summarise_timeline_use_case(

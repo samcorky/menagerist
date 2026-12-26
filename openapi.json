@@ -3485,7 +3485,7 @@
           "Nodes"
         ],
         "summary": "List Timeline",
-        "description": "List the dates of items and their connections in order, for a timeline.\n\nEvery date a type has a field for: an item's own, a table's, and a connection's,\nwhich comes with the items at both ends. `query` is as for `POST /nodes/search`;\nits sort is ignored. With `about` it is one item's timeline.\n\n**Requires permission:** `graph:item:read`",
+        "description": "List the dates of items and their connections in order, for a timeline.\n\nEvery date a type has a field for: an item's own, a table's, and a connection's,\nwhich comes with the items at both ends. `query` is as for `POST /nodes/search`;\nits sort is ignored. With `about` it is one item's timeline. `connections` adds\nwhat an item with a date is connected to, such as where a signature was made.\n\n**Requires permission:** `graph:item:read`",
         "operationId": "list_timeline",
         "security": [
           {
@@ -3536,7 +3536,11 @@
                 "example": {
                   "events": [
                     {
+                      "attributes": {
+                        "inscription": "Stay frosty"
+                      },
                       "connection_id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5d",
+                      "connections": [],
                       "date": "2023-05",
                       "field": {
                         "key": "signed_on",
@@ -4022,6 +4026,267 @@
                       "status": 500,
                       "detail": "An unexpected error occurred.",
                       "instance": "https://menagerist.example/api/v1/nodes/timeline/summary"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "graph:item:read"
+      }
+    },
+    "/api/v1/nodes/timeline/connections": {
+      "post": {
+        "tags": [
+          "v1",
+          "Nodes"
+        ],
+        "summary": "List Timeline Connections",
+        "description": "List the kinds of connection a timeline can show, as `connections` takes them.\n\nThose of the items with a date of their own; with `about`, of the ones it is\nconnected to.\n\n**Requires permission:** `graph:item:read`",
+        "operationId": "list_timeline_connections",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Time-Zone",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An IANA time zone, such as `Europe/London`, for relative dates like 'the last 30 days'. Missing or unknown means the server's zone (`MENAGERIST_TIME_ZONE`).",
+              "title": "Time-Zone"
+            },
+            "description": "An IANA time zone, such as `Europe/London`, for relative dates like 'the last 30 days'. Missing or unknown means the server's zone (`MENAGERIST_TIME_ZONE`)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimelineConnectionsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelineConnectionsResponse"
+                },
+                "example": {
+                  "connections": [
+                    {
+                      "outgoing": true,
+                      "type": "signed-by"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Returned when a query is malformed or does not fit the item types.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "InvalidQueryError",
+                  "status": 400,
+                  "detail": "where.children[0]: Unknown condition kind.",
+                  "instance": "https://menagerist.example/api/v1/nodes/timeline/connections"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/nodes/timeline/connections"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/nodes/timeline/connections"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/nodes/timeline/connections"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/nodes/timeline/connections"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/nodes/timeline/connections"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/nodes/timeline/connections"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a requested node does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "NodeNotFoundError",
+                  "status": 404,
+                  "detail": "Node 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10 not found",
+                  "instance": "https://menagerist.example/api/v1/nodes/timeline/connections"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/nodes/timeline/connections"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests recently; wait for `Retry-After` seconds.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "RateLimitedError",
+                  "status": 429,
+                  "detail": "Too many requests. Try again later.",
+                  "instance": "https://menagerist.example/api/v1/nodes/timeline/connections"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/nodes/timeline/connections"
                     }
                   }
                 }
@@ -77019,6 +77284,164 @@
           }
         ]
       },
+      "TimelineConnectedResponse": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type",
+            "description": "The slug of the connection type."
+          },
+          "outgoing": {
+            "type": "boolean",
+            "title": "Outgoing",
+            "description": "Whether it goes from the item with the date to these."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineNamedItemResponse"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "The first few, in the order they were connected."
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are."
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "outgoing",
+          "items",
+          "total"
+        ],
+        "title": "TimelineConnectedResponse",
+        "description": "What an item with a date is connected to in one way.",
+        "examples": [
+          {
+            "items": [
+              {
+                "id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5e",
+                "name": "Harbour Comic Con 2018"
+              }
+            ],
+            "outgoing": true,
+            "total": 1,
+            "type": "at"
+          }
+        ]
+      },
+      "TimelineConnectionKind": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type",
+            "description": "The slug of the connection type."
+          },
+          "outgoing": {
+            "type": "boolean",
+            "title": "Outgoing",
+            "description": "Whether it goes from the item to another. Always true of a type that reads the same both ways.",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "TimelineConnectionKind",
+        "description": "A connection type as read from one of its ends.",
+        "examples": [
+          {
+            "outgoing": true,
+            "type": "signed-by"
+          }
+        ]
+      },
+      "TimelineConnectionsRequest": {
+        "properties": {
+          "query": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Query",
+            "description": "Which items: `v` and an optional `where` group. A connection counts with such an item at either end. With `about`, which connected items count."
+          },
+          "about": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "About",
+            "description": "One item to read the dates of, with those of its connections."
+          },
+          "connected": {
+            "type": "boolean",
+            "title": "Connected",
+            "description": "With `about`, add the dates of the items it is connected to by a connection with none of its own.",
+            "default": false
+          },
+          "field": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimelineFieldSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only this field's dates; every date if null."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "TimelineConnectionsRequest",
+        "description": "Request body for the kinds of connection a timeline's items have.",
+        "examples": [
+          {
+            "about": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+            "query": {
+              "sort": [],
+              "v": 1
+            }
+          }
+        ]
+      },
+      "TimelineConnectionsResponse": {
+        "properties": {
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineConnectionKind"
+            },
+            "type": "array",
+            "title": "Connections",
+            "description": "Those the items with a date have, in the order `every` gives."
+          }
+        },
+        "type": "object",
+        "required": [
+          "connections"
+        ],
+        "title": "TimelineConnectionsResponse",
+        "description": "The kinds of connection there are to show under a timeline's events.",
+        "examples": [
+          {
+            "connections": [
+              {
+                "outgoing": true,
+                "type": "signed-by"
+              }
+            ]
+          }
+        ]
+      },
       "TimelineDateFieldResponse": {
         "properties": {
           "on": {
@@ -77120,6 +77543,20 @@
               }
             ],
             "description": "With `connected`, what joins a connected item with a date; otherwise null."
+          },
+          "attributes": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Attributes",
+            "description": "The stored values of the fields that the item's type shows on its cards, or the connection's on its rows, without this date. A table the date is in has only that row."
+          },
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineConnectedResponse"
+            },
+            "type": "array",
+            "title": "Connections",
+            "description": "What an item is connected to, in the ways asked for; none for a date on a connection or of the item the timeline is about."
           }
         },
         "type": "object",
@@ -77129,13 +77566,19 @@
           "position",
           "item",
           "other",
-          "connection_id"
+          "connection_id",
+          "attributes",
+          "connections"
         ],
         "title": "TimelineEventResponse",
         "description": "One date, and the item or the two connected items it is about.",
         "examples": [
           {
+            "attributes": {
+              "inscription": "Stay frosty"
+            },
             "connection_id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5d",
+            "connections": [],
             "date": "2023-05",
             "field": {
               "key": "signed_on",
@@ -77191,6 +77634,34 @@
             "key": "signed_on",
             "on": "connection",
             "sub_key": ""
+          }
+        ]
+      },
+      "TimelineNamedItemResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "The item."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Its name."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "TimelineNamedItemResponse",
+        "description": "An item named under an event.",
+        "examples": [
+          {
+            "id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5e",
+            "name": "Harbour Comic Con 2018"
           }
         ]
       },
@@ -77259,6 +77730,22 @@
             ],
             "description": "Only this field's dates; every date if null."
           },
+          "connections": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "every"
+              },
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TimelineConnectionKind"
+                },
+                "type": "array"
+              }
+            ],
+            "title": "Connections",
+            "description": "What else to say of an item with a date: the items it is connected to in these ways, in this order, or in `every` way."
+          },
           "start": {
             "anyOf": [
               {
@@ -77325,6 +77812,20 @@
               "sort": [],
               "v": 1
             }
+          },
+          {
+            "about": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+            "connected": true,
+            "connections": [
+              {
+                "outgoing": true,
+                "type": "signed-by"
+              }
+            ],
+            "query": {
+              "sort": [],
+              "v": 1
+            }
           }
         ]
       },
@@ -77371,7 +77872,11 @@
           {
             "events": [
               {
+                "attributes": {
+                  "inscription": "Stay frosty"
+                },
                 "connection_id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5d",
+                "connections": [],
                 "date": "2023-05",
                 "field": {
                   "key": "signed_on",

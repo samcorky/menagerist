@@ -190,3 +190,22 @@ def test_what_was_deleted_meanwhile_is_left_out(
     monkeypatch.setattr(shelf.repos.nodes, "list", nothing)
     assert shelf.ask()["events"] == []
     assert shelf.ask("/undated")["items"] == []
+
+
+def test_an_event_says_what_its_item_is_connected_to(shelf: Shelf) -> None:
+    """In the ways asked for, the first few of each and how many there are."""
+    for n in range(4):
+        fair = shelf.made("nodes", name=f"Fair {n}")
+        shelf.made("edges", source_id=shelf.poster, target_id=fair, type="shown-at")
+    kind = {"type": "shown-at", "outgoing": True}
+
+    assert kind in shelf.ask("/connections")["connections"]
+    (event,) = shelf.ask(end="1980", connections=[kind])["events"]
+    assert event["attributes"] == {}
+    (shown,) = event["connections"]
+    assert [i["name"] for i in shown["items"]] == ["Fair 0", "Fair 1", "Fair 2"]
+    assert (shown["type"], shown["outgoing"], shown["total"]) == ("shown-at", True, 4)
+    (every,) = shelf.ask(end="1980", connections="every")["events"]
+    assert {c["type"] for c in every["connections"]} == {"shown-at", "signed-by"}
+    bad = {"connections": "some"}
+    assert shelf.client.post("/api/v1/nodes/timeline", json=bad).status_code == 422

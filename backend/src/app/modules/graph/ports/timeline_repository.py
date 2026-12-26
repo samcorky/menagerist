@@ -7,9 +7,12 @@ from app.modules.graph.domain.timeline import DateField
 
 if TYPE_CHECKING:
     import builtins
+    from collections.abc import Collection
 
     from app.modules.graph.domain.timeline import (
+        ConnectionKind,
         DatedValue,
+        JoinedItems,
         PeriodCount,
         Span,
         TimelineScale,
@@ -78,5 +81,38 @@ class TimelineRepository(Protocol):
         """Return matching items with no date, by id, up to `limit`, following `after`.
 
         One whose connection has a date has one. With `about` there are none to tell.
+        """
+        ...
+
+    async def joined(
+        self,
+        item_ids: Collection[uuid.UUID],
+        *,
+        scope: ContentFilter,
+        each: int,
+        kinds: Collection[ConnectionKind] | None = None,
+        undirected: Collection[str] = (),
+        without: uuid.UUID | None = None,
+    ) -> builtins.list[JoinedItems]:
+        """Return what each of the items is connected to, kind by kind.
+
+        The first `each` items of a kind, in the order they were connected, and how many
+        there are, one connected twice counted once. Only those `kinds`, or every one if
+        `None`. The types in `undirected` read the same from both ends. `without` leaves
+        one item out.
+        """
+        ...
+
+    async def kinds(
+        self,
+        of: TimelineOf,
+        *,
+        scope: ContentFilter,
+        undirected: Collection[str] = (),
+    ) -> builtins.list[ConnectionKind]:
+        """Return the kinds of connection `joined` can find for the timeline's items.
+
+        Those are the items with a date of their own; with `about`, the ones it is
+        connected to. In no particular order.
         """
         ...

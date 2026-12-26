@@ -112,6 +112,12 @@ class InMemoryEdgeRepository:
         """Return the edge with `edge_id`, or `None` if missing, deleted or unseen."""
         return next((e for e in self._visible(scope) if e.id == edge_id), None)
 
+    async def with_ids(
+        self, edge_ids: Collection[uuid.UUID], *, scope: ContentFilter
+    ) -> builtins.list[Edge]:
+        """Return the edges with those ids, without any missing, deleted or unseen."""
+        return [edge for edge in self._visible(scope) if edge.id in edge_ids]
+
     async def get_deleted(
         self, edge_id: uuid.UUID, *, scope: ContentFilter
     ) -> Edge | None:
