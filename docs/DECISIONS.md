@@ -3542,3 +3542,5 @@ The connections map (#752) needs every item around one, whatever the connection'
 - **The filter decides what may be shown, and gone through.** An item it leaves out ends that branch, or the map would show two items with nothing between them. The start is always shown.
 - **At most 500 items and 2,000 connections,** with `truncated` when there were more. The connections that lead from the start to each item are kept first, so that every item drawn is joined to something.
 - **Each item says how many connections it has in all,** counted live to live, so a dot can be sized by it and can say that there is more to see than is drawn.
+
+**Drawn by us on a canvas, laid out by `d3-force` (2026-12-26).** `force-graph` would have drawn it too, but brings 15 packages and would still need restyling for the theme; `sigma` and `cytoscape` are made for far bigger graphs. `d3-force` and `d3-zoom` (ISC) are small, and with the drawing the page is 27 kB compressed. With 500 items on a CPU slowed six times, no frame took more than 100 ms, so the layout stays on the page's own thread; it takes fewer steps for a crowd, so that it settles in reasonable time.
