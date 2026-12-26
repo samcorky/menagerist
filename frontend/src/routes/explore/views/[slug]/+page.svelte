@@ -10,6 +10,7 @@
 	import { Spinner } from '$lib/components/ui/spinner/index.js';
 	import ConnectionsPage from '$lib/connections-map/connections-page.svelte';
 	import { forgetWhere } from '$lib/field-types/location/ItemsMap.svelte';
+	import TimelinePage from '$lib/timeline/timeline-page.svelte';
 	import { forgetLook, readView } from '$lib/saved-views';
 
 	let view = $state.raw<ViewResponse | string | null | undefined>(undefined);
@@ -57,6 +58,8 @@
 	{#key view.id}
 		{#if view.setup.kind === 'map'}
 			<ExploreMap saved={view} onrenamed={renamed} />
+		{:else if view.setup.kind === 'timeline'}
+			<TimelinePage saved={view} onrenamed={renamed} />
 		{:else}
 			<ConnectionsPage saved={view} onrenamed={renamed} />
 		{/if}

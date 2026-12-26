@@ -3548,12 +3548,12 @@ The connections map (#752) needs every item around one, whatever the connection'
 
 ## A saved view is not a collection (2026-12-26)
 
-A map or connections map can be kept by name (#1730). It looks much like a smart collection, which also has a name, a slug and a saved search, so making it one was considered.
+A map, connections map or timeline can be kept by name (#1730). It looks much like a smart collection, which also has a name, a slug and a saved search, so making it one was considered.
 
 - **They answer different questions.** A collection says which items; a view says how to look at them. "Two steps out from Ridley Scott" and "everything, by where it is" are not sets of items a collection could hold, and one set can have several views.
 - **So it is a module of its own,** not another kind of collection. Everything that lists collections (pickers, Home, "In collection", adding items) would have had to leave views out. A view follows a collection through the filter's "In collection".
 - **What is the same is shared:** the slug rules and the limits on a stored search moved to the shared kernel, and the filter is checked by the same graph use case.
-- **One kind of thing for every page of Explore.** The timeline will be a third `kind` with its own settings, not a second way of saving.
+- **One kind of thing for every page of Explore.** The timeline is a third `kind` with its own settings, not a second way of saving.
 - **The setup is replaced whole.** A page always knows all of it, so there is nothing to merge, and a setting that was cleared stays cleared.
 - **It is read leniently.** A personal backup is a file anyone can edit, so a setup that makes no sense reads as an empty view with a warning, and settings this version does not know are left out. One bad row must not fail the list.
 - **Tokens** can read and write views, but not purge them, as with collections.

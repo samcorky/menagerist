@@ -19,6 +19,7 @@ class ViewKind(StrEnum):
 
     MAP = "map"
     CONNECTIONS = "connections"
+    TIMELINE = "timeline"
 
 
 def setup_problem(setup: dict[str, Any]) -> str | None:

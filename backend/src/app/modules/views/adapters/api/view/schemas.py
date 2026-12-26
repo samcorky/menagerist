@@ -45,6 +45,15 @@ _CONNECTIONS_EXAMPLE: dict[str, Any] = {
         "spacing": 1,
     },
 }
+_TIMELINE_EXAMPLE: dict[str, Any] = {
+    "kind": "timeline",
+    "q": None,
+    "type": "poster",
+    "filter": None,
+    "field": {"on": "connection", "key": "signed_on", "sub_key": ""},
+    "within": "2020s",
+    "oldest_first": True,
+}
 _VIEW_EXAMPLE: dict[str, Any] = {
     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
     "name": "Ridley Scott films",
@@ -157,18 +166,55 @@ class ConnectionsViewSetup(_WhatIsShown):
     )
 
 
-ViewSetup = Annotated[MapViewSetup | ConnectionsViewSetup, Field(discriminator="kind")]
-_SETUP: TypeAdapter[MapViewSetup | ConnectionsViewSetup] = TypeAdapter(ViewSetup)
+class ViewTimelineField(RequestModel):
+    """The one date field a timeline shows."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [_TIMELINE_EXAMPLE["field"]]}
+    )
+
+    on: Literal["item", "connection"] = Field(
+        description="Whether items or connections have it."
+    )
+    key: str = Field(description="The field's key.", max_length=200)
+    sub_key: str = Field(
+        default="", description="The key inside a group, if any.", max_length=200
+    )
 
 
-def _to_stored(setup: MapViewSetup | ConnectionsViewSetup) -> dict[str, Any]:
+class TimelineViewSetup(_WhatIsShown):
+    """A timeline as it was saved."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [_TIMELINE_EXAMPLE]})
+
+    kind: Literal["timeline"] = Field(description="Which page of Explore it opens.")
+    field: ViewTimelineField | None = Field(
+        default=None, description="Show one date field; every one if null."
+    )
+    within: str | None = Field(
+        default=None,
+        description="The period in view: `1980s`, `1984` or `1984-03`; all if null.",
+        pattern=r"^([0-9]{3}0s|[0-9]{4}(-(0[1-9]|1[0-2]))?)$",
+    )
+    oldest_first: bool = Field(default=False, description="Which way it reads.")
+
+
+type AnySetup = MapViewSetup | ConnectionsViewSetup | TimelineViewSetup
+ViewSetup = Annotated[
+    MapViewSetup | ConnectionsViewSetup | TimelineViewSetup,
+    Field(discriminator="kind"),
+]
+_SETUP: TypeAdapter[AnySetup] = TypeAdapter(ViewSetup)
+
+
+def _to_stored(setup: AnySetup) -> dict[str, Any]:
     """The setup as it is kept, without the kind, which has a column of its own."""
     return setup.model_dump(mode="json", exclude={"kind"})
 
 
 def _from_stored(
     view: View,
-) -> tuple[MapViewSetup | ConnectionsViewSetup, list[ViewWarningResponse]]:
+) -> tuple[AnySetup, list[ViewWarningResponse]]:
     """Read a stored setup, falling back to an empty one that says so.
 
     A personal backup is a file anyone can edit, so what it brought may not make
@@ -193,6 +239,7 @@ class CreateViewRequest(RequestModel):
             "examples": [
                 {"name": "Ridley Scott films", "setup": _CONNECTIONS_EXAMPLE},
                 {"name": "Filmed near London", "setup": _MAP_EXAMPLE},
+                {"name": "Signings", "setup": _TIMELINE_EXAMPLE},
             ]
         }
     )

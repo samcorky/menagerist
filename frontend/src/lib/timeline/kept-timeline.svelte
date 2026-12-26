@@ -1,6 +1,6 @@
 <script lang="ts" module>
 	import { SvelteMap } from 'svelte/reactivity';
-	import { NO_CHOICES, type TimelineChoices } from './timeline.svelte';
+	import { NO_CHOICES, type TimelineChoices } from './words';
 
 	// How each timeline was left, so that coming back from an item finds it so.
 	const left = new SvelteMap<string, TimelineChoices>();

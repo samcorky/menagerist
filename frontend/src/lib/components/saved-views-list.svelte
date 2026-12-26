@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { MapPinned, Waypoints } from '@lucide/svelte';
+	import { VIEW_KIND_ICONS } from '$lib/view-icons';
 	import { listViews, type ViewResponse } from '$lib/api/client';
 	import { auth } from '$lib/auth.svelte.js';
 	import ListFoot from '$lib/components/list-foot.svelte';
@@ -47,13 +47,10 @@
 		<Item.Group>
 			{#each list.rows as view (view.id)}
 				<!-- The link covers the row; the menu sits on top of it. -->
+				{@const Icon = VIEW_KIND_ICONS[view.setup.kind]}
 				<Item.Root variant="outline" class="relative">
 					<Item.Media variant="icon">
-						{#if view.setup.kind === 'map'}
-							<MapPinned aria-hidden="true" />
-						{:else}
-							<Waypoints aria-hidden="true" />
-						{/if}
+						<Icon aria-hidden="true" />
 					</Item.Media>
 					<Item.Content class="min-w-0">
 						<Item.Title class="max-w-full">

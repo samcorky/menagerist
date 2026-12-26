@@ -1,15 +1,3 @@
-<script lang="ts" module>
-	/** What is chosen on a timeline, as a page keeps it. */
-	export interface TimelineChoices {
-		/** The period in view: `1980s`, `1984` or `1984-03`. */
-		within: string | null;
-		/** The one date field shown, as `item/released/`. */
-		field: string | null;
-		oldestFirst: boolean;
-	}
-	export const NO_CHOICES: TimelineChoices = { within: null, field: null, oldestFirst: false };
-</script>
-
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
@@ -46,7 +34,8 @@
 		readField,
 		readPeriod,
 		spanOf,
-		undatedLine
+		undatedLine,
+		type TimelineChoices
 	} from './words';
 
 	// The dates of the items a search finds, and of their connections, on whichever page asks. The

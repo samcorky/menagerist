@@ -227,6 +227,34 @@ export function readField(
 	return { on, key, sub_key };
 }
 
+/** What is chosen on a timeline, as a page keeps it. */
+export interface TimelineChoices {
+	/** The period in view: `1980s`, `1984` or `1984-03`. */
+	within: string | null;
+	/** The one date field shown, as `item/released/`. */
+	field: string | null;
+	oldestFirst: boolean;
+}
+
+export const NO_CHOICES: TimelineChoices = { within: null, field: null, oldestFirst: false };
+
+/** The choices an address holds. */
+export function timelineChoices(params: URLSearchParams): TimelineChoices {
+	const field = params.get('date');
+	return {
+		within: readPeriod(params.get('period')),
+		field: readField(field) ? field : null,
+		oldestFirst: params.get('order') === 'oldest'
+	};
+}
+
+/** The choices as an address holds them, an empty one taken out. */
+export const choiceParams = ({ within, field, oldestFirst }: TimelineChoices) => ({
+	period: within ?? '',
+	date: field ?? '',
+	order: oldestFirst ? 'oldest' : ''
+});
+
 const plural = (count: number, one: string, many: string) =>
 	`${count.toLocaleString('en-GB')} ${count === 1 ? one : many}`;
 

@@ -76,6 +76,35 @@ def test_a_map_comes_back_as_it_was_sent(api: Api) -> None:
         assert api.client.get(f"{BASE}/{address}").json() == body
 
 
+def test_a_timeline_comes_back_as_it_was_sent(api: Api) -> None:
+    """One left as it opens needs only its kind."""
+    setup = {
+        "kind": "timeline",
+        "q": None,
+        "type": "poster",
+        "filter": FILTER,
+        "field": {"on": "connection", "key": "signed_on", "sub_key": ""},
+        "within": "2020s",
+        "oldest_first": True,
+    }
+    body = api.client.post(BASE, json={"name": "Signings", "setup": setup}).json()
+    assert (body["setup"], body["warnings"]) == (setup, [])
+    listed = api.client.get(BASE, params={"kind": "timeline"}).json()
+    assert [view["name"] for view in listed] == ["Signings"]
+
+    plain = {"kind": "timeline"}
+    body = api.client.post(BASE, json={"name": "All", "setup": plain}).json()
+    assert body["setup"] == {
+        "kind": "timeline",
+        "q": None,
+        "type": None,
+        "filter": None,
+        "field": None,
+        "within": None,
+        "oldest_first": False,
+    }
+
+
 def test_a_connections_map_has_every_choice_filled_in(api: Api) -> None:
     """What was left out has its usual value, so a reader need not know them."""
     start = str(uuid.uuid7())
@@ -113,7 +142,11 @@ def test_a_connections_map_has_every_choice_filled_in(api: Api) -> None:
     "setup",
     [
         {},
-        {"kind": "timeline"},
+        {"kind": "calendar"},
+        {"kind": "timeline", "within": "1984s"},
+        {"kind": "timeline", "within": "1984-13"},
+        {"kind": "timeline", "field": {"on": "person", "key": "born"}},
+        {"kind": "timeline", "steps": 2},
         {"kind": "map", "steps": 2},
         {"kind": "map", "position": {"longitude": 181, "latitude": 0, "zoom": 1}},
         {"kind": "connections", "steps": 4},

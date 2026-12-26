@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import names from '$shared/contracts/view-names.json';
-import type { ConnectionsViewSetup, MapViewSetup, ViewResponse } from '$lib/api/client';
+import type {
+	ConnectionsViewSetup,
+	MapViewSetup,
+	TimelineViewSetup,
+	ViewResponse
+} from '$lib/api/client';
 
 const api = vi.hoisted(() => ({ createView: vi.fn(), getView: vi.fn(), updateView: vi.fn() }));
 vi.mock('$lib/api/client', () => api);
@@ -55,6 +60,15 @@ const CONNECTIONS: ConnectionsViewSetup = {
 		size: 1.5,
 		spacing: 1
 	}
+};
+const TIMELINE: TimelineViewSetup = {
+	kind: 'timeline',
+	q: null,
+	type: 'poster',
+	filter: FILTER,
+	field: { on: 'connection', key: 'signed_on', sub_key: '' },
+	within: '2020s',
+	oldest_first: true
 };
 const nowhere = { display: DISPLAY, position: null };
 
@@ -184,5 +198,37 @@ describe('saving and reading', () => {
 		expect(await readView('films')).toBeNull();
 		api.getView.mockRejectedValueOnce(new Error('offline'));
 		expect(await readView('films')).toContain('Check that you are online');
+	});
+});
+
+describe('a saved timeline', () => {
+	it('is read as an address and written back the same', () => {
+		const params = paramsOf(TIMELINE);
+		expect(params.get('date')).toBe('connection/signed_on/');
+		expect(params.get('period')).toBe('2020s');
+		expect(params.get('order')).toBe('oldest');
+		expect(setupOf('timeline', params, nowhere)).toEqual(TIMELINE);
+		expect(isChanged(TIMELINE, params, nowhere)).toBe(false);
+	});
+
+	it('is changed by its period, its date or its order', () => {
+		for (const name of ['period', 'date', 'order']) {
+			const params = paramsOf(TIMELINE);
+			params.delete(name);
+			expect(isChanged(TIMELINE, params, nowhere)).toBe(true);
+		}
+	});
+
+	it('leaves out what an address cannot mean', () => {
+		const params = new URLSearchParams('period=soon&date=person/born/&order=sideways');
+		expect(setupOf('timeline', params, nowhere)).toEqual({
+			kind: 'timeline',
+			q: null,
+			type: null,
+			filter: null,
+			field: null,
+			within: null,
+			oldest_first: false
+		});
 	});
 });

@@ -6,6 +6,7 @@ import {
 	updateView,
 	type ConnectionsViewSetup,
 	type MapViewSetup,
+	type TimelineViewSetup,
 	type ViewResponse
 } from '$lib/api/client';
 import { errorMessage } from '$lib/api/errors';
@@ -13,13 +14,14 @@ import { readSteps } from '$lib/connections-map/words';
 import { DISPLAY, type Display } from '$lib/connections-map/display';
 import { FILTER_PARAM, filterToken, readFilter } from '$lib/query/items-page';
 import { countConditions } from '$lib/query/tree';
+import { readField, timelineChoices } from '$lib/timeline/words';
 import type { Query } from '$lib/query/types';
 
-// Saved views of Explore: a map or connections map set up and kept by name. A page of Explore
+// Saved views of Explore: a map, connections map or timeline set up and kept by name. A page of Explore
 // keeps what it shows in its address, so a saved setup is read as one and written from one.
 
-export type ViewKind = 'map' | 'connections';
-export type ViewSetup = MapViewSetup | ConnectionsViewSetup;
+export type ViewKind = 'map' | 'connections' | 'timeline';
+export type ViewSetup = MapViewSetup | ConnectionsViewSetup | TimelineViewSetup;
 export type Position = { lat: number; lon: number; zoom: number };
 
 /** What a page knows besides its address: how it is drawn, and where the map is. */
@@ -30,12 +32,14 @@ export interface BesidesAddress {
 
 export const EXPLORE_PATHS = {
 	map: '/explore/map',
-	connections: '/explore/connections'
+	connections: '/explore/connections',
+	timeline: '/explore/timeline'
 } as const satisfies Record<ViewKind, string>;
 
 export const VIEW_KIND_LABELS: Record<ViewKind, string> = {
 	map: 'Map',
-	connections: 'Connections map'
+	connections: 'Connections map',
+	timeline: 'Timeline'
 };
 export const viewKindLabel = (kind: string | null | undefined): string =>
 	VIEW_KIND_LABELS[kind as ViewKind] ?? 'Saved view';
@@ -68,6 +72,13 @@ export function paramsOf(setup: ViewSetup): URLSearchParams {
 	if (filter) put(FILTER_PARAM, filterToken({ ...filter, sort: filter.sort ?? [] }));
 	if (setup.kind === 'map') {
 		if (setup.field) put('field', `${setup.field.key}/${setup.field.sub_key ?? ''}`);
+		return params;
+	}
+	if (setup.kind === 'timeline') {
+		const { field } = setup;
+		if (field) put('date', `${field.on}/${field.key}/${field.sub_key ?? ''}`);
+		put('period', setup.within);
+		if (setup.oldest_first) put('order', 'oldest');
 		return params;
 	}
 	put('start', setup.start);
@@ -107,6 +118,10 @@ export function setupOf(
 				zoom: position.zoom
 			}
 		};
+	}
+	if (kind === 'timeline') {
+		const { field, within, oldestFirst } = timelineChoices(params);
+		return { kind, ...shown, field: readField(field), within, oldest_first: oldestFirst };
 	}
 	const { bySize, ...display } = besides.display;
 	const start = params.get('start') || null;

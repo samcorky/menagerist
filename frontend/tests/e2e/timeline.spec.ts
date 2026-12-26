@@ -170,3 +170,55 @@ test('timeline: a view of the items and of a collection, that goes to a period',
 	await page.getByRole('button', { name: 'Timeline view' }).click();
 	await expect(line).toHaveText('3 dates');
 });
+
+test('timeline: a page of Explore, kept by name', async ({ page, request }) => {
+	const word = `ink${Date.now()}`;
+	await signedPoster(request, word);
+	await page.goto('/explore');
+	await page
+		.getByRole('main')
+		.getByRole('link', { name: /^Timeline/ })
+		.click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Timeline');
+	await page
+		.getByRole('searchbox')
+		.or(page.getByPlaceholder(/Search/))
+		.last()
+		.fill(word);
+	const line = page.getByRole('status').filter({ hasText: /^\s*\d+ dates?( in .+)?\s*$/ });
+	await expect(line).toHaveText('3 dates');
+	const chart = page.getByRole('list', { name: 'Dates by period' });
+	await chart.getByRole('button', { name: '2010s: 1 date' }).click();
+	await expect(line).toHaveText('1 date in the 2010s');
+	await expect(page).toHaveURL(/period=2010s/);
+	await page.goBack();
+	await expect(line).toHaveText('3 dates');
+	await page.getByRole('combobox', { name: 'Which dates' }).selectOption('Signed on');
+	await page.getByRole('button', { name: 'Newest first' }).click();
+	await expect(line).toHaveText('2 dates');
+
+	await page.getByRole('button', { name: 'Save view' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Save view' });
+	await dialog.getByRole('textbox', { name: 'Name' }).fill(`Signings ${word}`);
+	await dialog.getByRole('button', { name: 'Save view' }).click();
+	await expect(page).toHaveURL(new RegExp(`/explore/views/signings-${word}$`));
+	made.push(`/api/v1/views/signings-${word}`);
+
+	// Opened afresh it is as it was saved, and a change offers to be kept.
+	await page.reload();
+	await expect(line).toHaveText('2 dates');
+	const events = page.locator('ol').getByRole('listitem');
+	await expect(events.first()).toContainText('Ridley Scott');
+	await shoot(page, 'saved-timeline');
+	const bar = page.getByRole('region', { name: 'Changed view' });
+	await expect(bar).toHaveCount(0);
+	await page.getByRole('button', { name: 'Oldest first' }).click();
+	await expect(bar).toContainText('Changed since you saved it');
+	await bar.getByRole('button', { name: 'Back to saved' }).click();
+	await expect(events.first()).toContainText('Ridley Scott');
+
+	await page.goto('/explore');
+	await shoot(page, 'explore');
+	const kept = page.locator('[data-slot=item]', { hasText: `Signings ${word}` });
+	await expect(kept).toContainText('Timeline');
+});
