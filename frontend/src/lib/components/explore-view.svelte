@@ -4,13 +4,7 @@
 	import { page } from '$app/state';
 	import { onDestroy, onMount, untrack, type Snippet } from 'svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
-	import {
-		BookmarkPlus,
-		ChevronLeft,
-		MapPinned,
-		SlidersHorizontal,
-		Waypoints
-	} from '@lucide/svelte';
+	import { BookmarkPlus, ChevronLeft, SlidersHorizontal } from '@lucide/svelte';
 	import { toast } from 'svelte-sonner';
 	import type { NodeTypeResponse, ViewResponse } from '$lib/api/client';
 	import { auth } from '$lib/auth.svelte.js';
@@ -54,10 +48,12 @@
 		setupOf,
 		updatedSetup,
 		updateSetup,
+		VIEW_KIND_LABELS,
 		viewPath,
 		type Position,
 		type ViewKind
 	} from '$lib/saved-views';
+	import { VIEW_KIND_ICONS } from '$lib/view-icons';
 	import { inFamilyOrder, typeNames } from '$lib/type-names';
 
 	// The frame every view of Explore has: which view, and what it shows. The search words, item
@@ -69,7 +65,7 @@
 		onrenamed,
 		position = () => null,
 		onreset,
-		forgetWithType = [],
+		forgetWithType = () => [],
 		controls,
 		children
 	}: {
@@ -83,16 +79,17 @@
 		/** Forget where the map was moved to. */
 		onreset?: () => void;
 		/** Parameters of this view that mean nothing once another item type is chosen. */
-		forgetWithType?: string[];
+		forgetWithType?: (params: URLSearchParams) => string[];
 		/** The view's own controls, before the filters. */
 		controls?: Snippet<[ExploreShown]>;
 		children: Snippet<[ExploreShown]>;
 	} = $props();
 
-	const VIEWS = [
-		{ kind: 'map', label: 'Map', icon: MapPinned },
-		{ kind: 'connections', label: 'Connections map', icon: Waypoints }
-	] as const;
+	const VIEWS = (Object.keys(EXPLORE_PATHS) as ViewKind[]).map((kind) => ({
+		kind,
+		label: VIEW_KIND_LABELS[kind],
+		icon: VIEW_KIND_ICONS[kind]
+	}));
 
 	// As it was last saved, which an update changes.
 	let saved = $state.raw(untrack(() => opened));
@@ -237,7 +234,7 @@
 			if (value) next.set(name, value);
 			else next.delete(name);
 		}
-		if ('type' in values) for (const name of forgetWithType) next.delete(name);
+		if ('type' in values) for (const name of forgetWithType(params)) next.delete(name);
 		go(next, replace);
 	}
 
@@ -333,7 +330,8 @@
 			<h1 class="font-heading text-3xl font-semibold tracking-tight">{title}</h1>
 		</div>
 		<div class="flex flex-wrap items-center gap-1.5">
-			<nav aria-label="Views of Explore" class="flex gap-1.5">
+			<!-- On a phone the names need the room. -->
+			<nav aria-label="Views of Explore" class="flex gap-1.5 max-sm:gap-0 max-sm:[&_svg]:hidden">
 				{#each VIEWS as view (view.kind)}
 					<Button
 						variant={view.kind === kind ? 'secondary' : 'ghost'}

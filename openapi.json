@@ -64333,6 +64333,9 @@
               },
               {
                 "$ref": "#/components/schemas/ConnectionsViewSetup"
+              },
+              {
+                "$ref": "#/components/schemas/TimelineViewSetup"
               }
             ],
             "title": "Setup",
@@ -64341,7 +64344,8 @@
               "propertyName": "kind",
               "mapping": {
                 "connections": "#/components/schemas/ConnectionsViewSetup",
-                "map": "#/components/schemas/MapViewSetup"
+                "map": "#/components/schemas/MapViewSetup",
+                "timeline": "#/components/schemas/TimelineViewSetup"
               }
             }
           }
@@ -64401,6 +64405,20 @@
                 "zoom": 9
               },
               "type": "film"
+            }
+          },
+          {
+            "name": "Signings",
+            "setup": {
+              "field": {
+                "key": "signed_on",
+                "on": "connection",
+                "sub_key": ""
+              },
+              "kind": "timeline",
+              "oldest_first": true,
+              "type": "poster",
+              "within": "2020s"
             }
           }
         ]
@@ -77508,6 +77526,105 @@
           }
         ]
       },
+      "TimelineViewSetup": {
+        "properties": {
+          "q": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q",
+            "description": "The words searched for."
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type",
+            "description": "The slug of the one item type shown."
+          },
+          "filter": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filter",
+            "description": "A search query, as for `POST /nodes/search`: `v` and `where`."
+          },
+          "kind": {
+            "type": "string",
+            "const": "timeline",
+            "title": "Kind",
+            "description": "Which page of Explore it opens."
+          },
+          "field": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ViewTimelineField"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Show one date field; every one if null."
+          },
+          "within": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([0-9]{3}0s|[0-9]{4}(-(0[1-9]|1[0-2]))?)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Within",
+            "description": "The period in view: `1980s`, `1984` or `1984-03`; all if null."
+          },
+          "oldest_first": {
+            "type": "boolean",
+            "title": "Oldest First",
+            "description": "Which way it reads.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "TimelineViewSetup",
+        "description": "A timeline as it was saved.",
+        "examples": [
+          {
+            "field": {
+              "key": "signed_on",
+              "on": "connection",
+              "sub_key": ""
+            },
+            "kind": "timeline",
+            "oldest_first": true,
+            "type": "poster",
+            "within": "2020s"
+          }
+        ]
+      },
       "TransferPermission": {
         "type": "string",
         "enum": [
@@ -79012,13 +79129,17 @@
                   },
                   {
                     "$ref": "#/components/schemas/ConnectionsViewSetup"
+                  },
+                  {
+                    "$ref": "#/components/schemas/TimelineViewSetup"
                   }
                 ],
                 "discriminator": {
                   "propertyName": "kind",
                   "mapping": {
                     "connections": "#/components/schemas/ConnectionsViewSetup",
-                    "map": "#/components/schemas/MapViewSetup"
+                    "map": "#/components/schemas/MapViewSetup",
+                    "timeline": "#/components/schemas/TimelineViewSetup"
                   }
                 }
               },
@@ -79605,7 +79726,8 @@
         "type": "string",
         "enum": [
           "map",
-          "connections"
+          "connections",
+          "timeline"
         ],
         "title": "ViewKind",
         "description": "Which page of Explore a saved view opens."
@@ -79716,6 +79838,9 @@
               },
               {
                 "$ref": "#/components/schemas/ConnectionsViewSetup"
+              },
+              {
+                "$ref": "#/components/schemas/TimelineViewSetup"
               }
             ],
             "title": "Setup",
@@ -79724,7 +79849,8 @@
               "propertyName": "kind",
               "mapping": {
                 "connections": "#/components/schemas/ConnectionsViewSetup",
-                "map": "#/components/schemas/MapViewSetup"
+                "map": "#/components/schemas/MapViewSetup",
+                "timeline": "#/components/schemas/TimelineViewSetup"
               }
             }
           },
@@ -79810,6 +79936,47 @@
         ],
         "title": "ViewSort",
         "description": "What views can be sorted by: fields of the response."
+      },
+      "ViewTimelineField": {
+        "properties": {
+          "on": {
+            "type": "string",
+            "enum": [
+              "item",
+              "connection"
+            ],
+            "title": "On",
+            "description": "Whether items or connections have it."
+          },
+          "key": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Key",
+            "description": "The field's key."
+          },
+          "sub_key": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Sub Key",
+            "description": "The key inside a group, if any.",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "on",
+          "key"
+        ],
+        "title": "ViewTimelineField",
+        "description": "The one date field a timeline shows.",
+        "examples": [
+          {
+            "key": "signed_on",
+            "on": "connection",
+            "sub_key": ""
+          }
+        ]
       },
       "ViewWarningResponse": {
         "properties": {
@@ -80230,7 +80397,7 @@
     },
     {
       "name": "Views",
-      "description": "Maps and connections maps set up in Explore and kept by name."
+      "description": "Maps, connections maps and timelines set up in Explore and kept by name."
     },
     {
       "name": "Backups",
