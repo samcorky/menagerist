@@ -182,7 +182,7 @@ export interface FieldChoice {
 	label: string;
 }
 
-const fieldValue = (field: Pick<TimelineDateFieldResponse, 'on' | 'key' | 'sub_key'>) =>
+const fieldValue = (field: { on: string; key: string; sub_key: string }) =>
 	`${field.on}/${field.key}/${field.sub_key}`;
 
 /** The date fields to choose from, by name; two that share a name say whose they are. */
@@ -240,10 +240,10 @@ export const NO_CHOICES: TimelineChoices = { within: null, field: null, oldestFi
 
 /** The choices an address holds. */
 export function timelineChoices(params: URLSearchParams): TimelineChoices {
-	const field = params.get('date');
+	const field = readField(params.get('date'));
 	return {
 		within: readPeriod(params.get('period')),
-		field: readField(field) ? field : null,
+		field: field && fieldValue(field),
 		oldestFirst: params.get('order') === 'oldest'
 	};
 }

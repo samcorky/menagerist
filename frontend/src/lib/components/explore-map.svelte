@@ -16,7 +16,7 @@
 	kind="map"
 	{saved}
 	{onrenamed}
-	forgetWithType={['field']}
+	forgetWithType={() => ['field']}
 	position={() => whereLeft(memory)}
 	onreset={() => forgetWhere(memory)}
 >

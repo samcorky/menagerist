@@ -148,6 +148,8 @@
 	const fieldName = $derived(
 		field ? (fields.find((choice) => choice.value === choices.field)?.label ?? null) : null
 	);
+	// One chosen in a saved view may have been deleted since.
+	const fieldGone = $derived(field !== null && summary !== null && fieldName === null);
 	const choose = (changed: Partial<TimelineChoices>) => onchoose({ ...choices, ...changed });
 
 	// The items with no date, read when they are asked for.
@@ -193,8 +195,10 @@
 		</Alert.Root>
 	{/if}
 	<div class="flex flex-wrap items-center gap-2">
-		<p class="mr-auto text-sm text-muted-foreground" role="status">{countLine(count, within)}</p>
-		{#if fields.length > 1}
+		<p class="mr-auto text-sm text-muted-foreground" role="status">
+			{fieldGone ? '' : countLine(count, within)}
+		</p>
+		{#if fields.length > 1 && !fieldGone}
 			<NativeSelect.Root
 				aria-label="Which dates"
 				class="pointer-coarse:h-11"
@@ -244,7 +248,22 @@
 	{#if bars.length > 1}
 		<TimelineChart {bars} onchoose={(period) => choose({ within: period })} />
 	{/if}
-	{#if listFailed}
+	{#if fieldGone}
+		<Alert.Root>
+			<Alert.Title>The date chosen here is no longer there</Alert.Title>
+			<Alert.Description>
+				Its field may have been deleted or archived.
+				<Button
+					variant="outline"
+					size="sm"
+					class="mt-2 pointer-coarse:h-11"
+					onclick={() => choose({ field: null })}
+				>
+					Show every date
+				</Button>
+			</Alert.Description>
+		</Alert.Root>
+	{:else if listFailed}
 		{@render failure("Couldn't read these dates.")}
 	{:else if list.rows.length > 0}
 		<div class={['transition-opacity', list.loading && !list.loadingMore && 'opacity-60']}>
@@ -266,7 +285,7 @@
 			{/if}
 		</p>
 	{/if}
-	{#if !listFailed}
+	{#if !listFailed && !fieldGone}
 		<ListFoot
 			loading={list.loading}
 			hasMore={list.hasMore}
@@ -278,7 +297,7 @@
 			onretry={() => void list.retry()}
 		/>
 	{/if}
-	{#if summary.undated > 0}
+	{#if summary.undated > 0 && !fieldGone}
 		<Button
 			variant="link"
 			class="self-start px-0 text-muted-foreground pointer-coarse:h-11"

@@ -1,5 +1,6 @@
 """Router tests for /api/v1/views over in-memory adapters."""
 
+import json
 import uuid
 from dataclasses import dataclass
 from typing import Any
@@ -21,6 +22,7 @@ from app.modules.views.adapters.persistence.unit_of_work import (
 )
 from app.modules.views.domain.view_warning import ViewWarning
 from app.modules.views.ports.unit_of_work import ViewsRepos
+from app.platform.shared_data import shared_data_path
 
 BASE = "/api/v1/views"
 FILTER: dict[str, Any] = {"v": 1, "where": {"op": "and", "children": []}}
@@ -105,6 +107,24 @@ def test_a_timeline_comes_back_as_it_was_sent(api: Api) -> None:
     }
 
 
+def test_a_timeline_is_kept_on_a_period_the_page_can_show(api: Api) -> None:
+    """The page reads the same list of what is a period."""
+    periods = json.loads(
+        shared_data_path("contracts/timeline-periods.json").read_text(encoding="utf-8")
+    )
+
+    def status(period: str) -> int:
+        setup = {"kind": "timeline", "within": period}
+        return api.client.post(BASE, json={"name": "P", "setup": setup}).status_code
+
+    assert {period: status(period) for period in periods["valid"]} == dict.fromkeys(
+        periods["valid"], 201
+    )
+    assert {period: status(period) for period in periods["invalid"]} == dict.fromkeys(
+        periods["invalid"], 422
+    )
+
+
 def test_a_connections_map_has_every_choice_filled_in(api: Api) -> None:
     """What was left out has its usual value, so a reader need not know them."""
     start = str(uuid.uuid7())
@@ -143,8 +163,6 @@ def test_a_connections_map_has_every_choice_filled_in(api: Api) -> None:
     [
         {},
         {"kind": "calendar"},
-        {"kind": "timeline", "within": "1984s"},
-        {"kind": "timeline", "within": "1984-13"},
         {"kind": "timeline", "field": {"on": "person", "key": "born"}},
         {"kind": "timeline", "steps": 2},
         {"kind": "map", "steps": 2},

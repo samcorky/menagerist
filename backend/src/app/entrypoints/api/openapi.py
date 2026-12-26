@@ -66,7 +66,9 @@ OPENAPI_TAGS: list[dict[str, str]] = [
     },
     {
         "name": "Views",
-        "description": "Maps and connections maps set up in Explore and kept by name.",
+        "description": (
+            "Maps, connections maps and timelines set up in Explore and kept by name."
+        ),
     },
     {
         "name": "Backups",

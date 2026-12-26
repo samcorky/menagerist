@@ -65,7 +65,7 @@
 		onrenamed,
 		position = () => null,
 		onreset,
-		forgetWithType = [],
+		forgetWithType = () => [],
 		controls,
 		children
 	}: {
@@ -79,7 +79,7 @@
 		/** Forget where the map was moved to. */
 		onreset?: () => void;
 		/** Parameters of this view that mean nothing once another item type is chosen. */
-		forgetWithType?: string[];
+		forgetWithType?: (params: URLSearchParams) => string[];
 		/** The view's own controls, before the filters. */
 		controls?: Snippet<[ExploreShown]>;
 		children: Snippet<[ExploreShown]>;
@@ -234,7 +234,7 @@
 			if (value) next.set(name, value);
 			else next.delete(name);
 		}
-		if ('type' in values) for (const name of forgetWithType) next.delete(name);
+		if ('type' in values) for (const name of forgetWithType(params)) next.delete(name);
 		go(next, replace);
 	}
 

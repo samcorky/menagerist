@@ -173,18 +173,16 @@ test('timeline: a view of the items and of a collection, that goes to a period',
 
 test('timeline: a page of Explore, kept by name', async ({ page, request }) => {
 	const word = `ink${Date.now()}`;
-	await signedPoster(request, word);
+	const { slug } = await signedPoster(request, word);
 	await page.goto('/explore');
 	await page
 		.getByRole('main')
 		.getByRole('link', { name: /^Timeline/ })
 		.click();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Timeline');
-	await page
-		.getByRole('searchbox')
-		.or(page.getByPlaceholder(/Search/))
-		.last()
-		.fill(word);
+	const search = page.getByPlaceholder('Search your items…');
+	await search.fill(word);
+	await expect(page).toHaveURL(new RegExp(`q=${word}`));
 	const line = page.getByRole('status').filter({ hasText: /^\s*\d+ dates?( in .+)?\s*$/ });
 	await expect(line).toHaveText('3 dates');
 	const chart = page.getByRole('list', { name: 'Dates by period' });
@@ -196,6 +194,12 @@ test('timeline: a page of Explore, kept by name', async ({ page, request }) => {
 	await page.getByRole('combobox', { name: 'Which dates' }).selectOption('Signed on');
 	await page.getByRole('button', { name: 'Newest first' }).click();
 	await expect(line).toHaveText('2 dates');
+	// A connection's date is there whatever type of item is shown.
+	const type = page.getByRole('combobox', { name: 'Item type' });
+	await type.selectOption(slug);
+	await expect(page).toHaveURL(new RegExp(`type=${slug}`));
+	await expect(line).toHaveText('2 dates');
+	await type.selectOption('');
 
 	await page.getByRole('button', { name: 'Save view' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Save view' });
@@ -207,6 +211,7 @@ test('timeline: a page of Explore, kept by name', async ({ page, request }) => {
 	// Opened afresh it is as it was saved, and a change offers to be kept.
 	await page.reload();
 	await expect(line).toHaveText('2 dates');
+	await expect(search).toHaveValue(word);
 	const events = page.locator('ol').getByRole('listitem');
 	await expect(events.first()).toContainText('Ridley Scott');
 	await shoot(page, 'saved-timeline');
@@ -219,6 +224,12 @@ test('timeline: a page of Explore, kept by name', async ({ page, request }) => {
 
 	await page.goto('/explore');
 	await shoot(page, 'explore');
+	// One whose date has gone says so, and can show the rest.
+	await page.goto(`/explore/timeline?q=${word}&date=item/gone/`);
+	await page.getByRole('button', { name: 'Show every date' }).click();
+	await expect(line).toHaveText('3 dates');
+	await page.goto('/explore');
+
 	const kept = page.locator('[data-slot=item]', { hasText: `Signings ${word}` });
 	await expect(kept).toContainText('Timeline');
 });

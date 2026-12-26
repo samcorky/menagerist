@@ -92,7 +92,7 @@
 		/>
 	{:else if !list.loading}
 		<p class="text-muted-foreground">
-			Set up a map or connections map, then choose Save view to keep it here.
+			Set up a map, connections map or timeline, then choose Save view to keep it here.
 		</p>
 	{/if}
 </section>

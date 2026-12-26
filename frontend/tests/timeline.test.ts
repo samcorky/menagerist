@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import periodContract from '$shared/contracts/timeline-periods.json';
 import type { TimelineEventResponse } from '$lib/api/client';
 import {
 	barsFor,
@@ -11,6 +12,7 @@ import {
 	periodName,
 	readField,
 	readPeriod,
+	timelineChoices,
 	spanOf,
 	undatedLine,
 	underHeadings
@@ -88,10 +90,8 @@ describe('periods', () => {
 	it('are named, read from an address and given ends', () => {
 		expect(periodName('1980s')).toBe('1980s');
 		expect(periodName('1984')).toBe('1984');
-		for (const good of ['1980s', '1984', '1984-03']) expect(readPeriod(good)).toBe(good);
-		for (const bad of ['1984s', '84', '1984-13', '1984-03-01', '', null]) {
-			expect(readPeriod(bad)).toBeNull();
-		}
+		for (const good of periodContract.valid) expect(readPeriod(good)).toBe(good);
+		for (const bad of [...periodContract.invalid, null]) expect(readPeriod(bad)).toBeNull();
 		expect(spanOf(null)).toEqual({});
 		expect(spanOf('1980s')).toEqual({ start: '1980', end: '1989' });
 		expect(spanOf('1984-03')).toEqual({ start: '1984-03', end: '1984-03' });
@@ -211,6 +211,11 @@ describe('which dates', () => {
 			'Date (items)',
 			'Premiered / Released'
 		]);
+	});
+
+	it('are the same choice with or without the last slash', () => {
+		const params = new URLSearchParams('date=item/released');
+		expect(timelineChoices(params).field).toBe('item/released/');
 	});
 
 	it('are read back from an address', () => {

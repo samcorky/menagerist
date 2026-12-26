@@ -9,8 +9,13 @@
 		$props();
 </script>
 
-<!-- Another item type may not have the date chosen. -->
-<ExploreView kind="timeline" {saved} {onrenamed} forgetWithType={['date']}>
+<!-- Another item type may not have the date chosen; a connection's is there whatever the type. -->
+<ExploreView
+	kind="timeline"
+	{saved}
+	{onrenamed}
+	forgetWithType={(params) => (params.get('date')?.startsWith('item/') ? ['date'] : [])}
+>
 	{#snippet children(shown)}
 		{@const choices = timelineChoices(shown.params)}
 		<Timeline

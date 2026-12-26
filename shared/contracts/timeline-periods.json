@@ -1,0 +1,23 @@
+{
+  "description": "Periods a saved timeline may be on (`valid`), and what is not one (`invalid`): a decade, a year or a month.",
+  "valid": [
+    "1980s",
+    "0110s",
+    "1984",
+    "1984-03",
+    "1984-12"
+  ],
+  "invalid": [
+    "",
+    "1984s",
+    "198",
+    "19840",
+    "1984-00",
+    "1984-13",
+    "1984-3",
+    "1984-03-01",
+    " 1984",
+    "1984\n",
+    "soon"
+  ]
+}
