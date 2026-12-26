@@ -113,7 +113,7 @@ For example, a machine with 2 GB to spare for the database: `POSTGRES_MEM_LIMIT=
 
 Menagerist can be scraped by [Prometheus](https://prometheus.io/). It is off by default: set `MENAGERIST_API_METRICS_ENABLED=true` (in `.env` with the Compose file) and recreate the stack. Until then `GET /api/v1/system/metrics` answers 404.
 
-Prometheus cannot sign in, so it reads the metrics with a personal access token. An administrator makes one under **Settings > Access tokens**, chooses **Advanced** and gives **Metrics** read access. Only an administrator can give it, and a token made by anyone else cannot read the metrics. Put the token in a file next to `prometheus.yml` and point the scrape at it:
+Prometheus cannot sign in, so it reads the metrics with a personal access token. An administrator makes one on their **Account** page: **New token** under **Personal access tokens**, then **Metrics only**. Such a token cannot read the collection, and the list shows it as "Read metrics". Only an administrator can give it, and a token made by anyone else cannot read the metrics. Put the token in a file next to `prometheus.yml` and point the scrape at it:
 
 ```yaml
 scrape_configs:

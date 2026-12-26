@@ -54,21 +54,30 @@ export const AREAS: TokenArea[] = [
 	{ id: 'metrics', label: 'Metrics', read: ['system:metrics:read'], write: [] }
 ];
 
-/** Chosen one by one in the Advanced view: the two presets do not hand these out. */
-const ADVANCED_ONLY = new Set(['system:metrics:read']);
+const METRICS = 'system:metrics:read';
 
-export type TokenPreset = 'read' | 'readWrite';
+/** Given only on purpose: reading or writing a collection does not include these. */
+const ON_PURPOSE = new Set([METRICS]);
+
+export type TokenPreset = 'read' | 'readWrite' | 'metrics';
 export type AreaAccess = 'none' | 'read' | 'write';
 
 /** Preset names for the simple view. */
 export const TOKEN_PRESETS: Record<TokenPreset, string> = {
 	read: 'Read only',
-	readWrite: 'Read and write'
+	readWrite: 'Read and write',
+	metrics: 'Metrics only'
 };
+
+/** The presets to offer: a monitoring token only to someone who can give it. */
+export function presetsFor(grantable: string[]): TokenPreset[] {
+	return grantable.includes(METRICS) ? ['read', 'readWrite', 'metrics'] : ['read', 'readWrite'];
+}
 
 /** The grantable permissions a preset gives, in the grantable list's order. */
 export function grantsForPreset(preset: TokenPreset, grantable: string[]): string[] {
-	const offered = grantable.filter((p) => !ADVANCED_ONLY.has(p));
+	if (preset === 'metrics') return grantable.filter((p) => p === METRICS);
+	const offered = grantable.filter((p) => !ON_PURPOSE.has(p));
 	return preset === 'read' ? offered.filter((p) => p.endsWith(':read')) : offered;
 }
 
