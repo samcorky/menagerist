@@ -10,12 +10,15 @@ import {
 	type SimulationNodeDatum
 } from 'd3-force';
 import type { ConnectionsMapItemResponse, ConnectionsMapResponse } from '$lib/api/client';
+import { DISPLAY, type Display } from './display';
 
 /** An item as a dot, with where the layout has put it. */
 export interface Dot extends SimulationNodeDatum {
 	id: string;
 	item: ConnectionsMapItemResponse;
 	radius: number;
+	/** How much of it is drawn: 1, or less while another item is picked out. */
+	shade: number;
 	x: number;
 	y: number;
 }
@@ -33,6 +36,7 @@ export interface Line extends SimulationLinkDatum<Dot> {
 	source: Dot;
 	target: Dot;
 	connections: LineConnection[];
+	shade: number;
 }
 
 export interface Graph {
@@ -58,9 +62,27 @@ export interface View {
 	y: number;
 }
 
-/** Bigger with more connections, by area, so one with hundreds does not swallow the map. */
-export function radiusFor(connections: number): number {
-	return Math.min(22, 6 + 2 * Math.sqrt(connections));
+type Sizes = Pick<Display, 'bySize' | 'size' | 'icons'>;
+
+/**
+ * Bigger with more connections, by area, so one with hundreds does not swallow the map; or all
+ * the same. An icon needs a little more room.
+ */
+export function radiusFor(connections: number, { bySize, size, icons }: Sizes = DISPLAY): number {
+	const plain = bySize ? Math.min(16, 4 + 1.5 * Math.sqrt(connections)) : 6;
+	return (plain + (icons ? 4 : 0)) * size;
+}
+
+/**
+ * The map without the items joined to nothing else on it, except the one it starts from. The same
+ * map when there are none, so that nothing is drawn anew for no reason.
+ */
+export function joinedOnly<Shown extends Pick<ConnectionsMapResponse, 'items' | 'connections'>>(
+	map: Shown
+): Shown {
+	const joined = new Set(map.connections.flatMap((c) => [c.source_id, c.target_id]));
+	const items = map.items.filter((item) => item.steps === 0 || joined.has(item.id));
+	return items.length === map.items.length ? map : { ...map, items };
 }
 
 /**
@@ -81,6 +103,7 @@ export function buildGraph(
 			id: item.id,
 			item,
 			radius: radiusFor(item.connections),
+			shade: old?.shade ?? 1,
 			x: old?.x ?? distance * Math.cos(angle),
 			y: old?.y ?? distance * Math.sin(angle)
 		};
@@ -95,7 +118,7 @@ export function buildGraph(
 		const key = [from.id, to.id].sort().join(' ');
 		let line = lines.get(key);
 		if (!line) {
-			line = { key, source: from, target: to, connections: [] };
+			line = { key, source: from, target: to, connections: [], shade: 1 };
 			lines.set(key, line);
 			neighbours.get(from.id)!.add(to.id);
 			neighbours.get(to.id)!.add(from.id);
@@ -138,16 +161,27 @@ export function settlingSteps(dots: number): number {
 }
 
 /** The forces that pull joined items together and push the rest apart; stopped, to be stepped. */
-export function layoutOf(graph: Graph, heat = 1): Simulation<Dot, Line> {
+export function layoutOf(
+	graph: Graph,
+	heat = 1,
+	display: Sizes & Pick<Display, 'spacing'> = DISPLAY
+): Simulation<Dot, Line> {
+	const { spacing } = display;
+	for (const dot of graph.dots) dot.radius = radiusFor(dot.item.connections, display);
 	return (
 		forceSimulation<Dot, Line>(graph.dots)
 			.force(
 				'link',
 				forceLink<Dot, Line>(graph.lines).distance(
-					(line) => 90 + line.source.radius + line.target.radius
+					(line) => 80 * spacing + line.source.radius + line.target.radius
 				)
 			)
-			.force('charge', forceManyBody<Dot>().strength(-320).distanceMax(700))
+			.force(
+				'charge',
+				forceManyBody<Dot>()
+					.strength(-320 * spacing)
+					.distanceMax(700 * spacing)
+			)
 			// Weak, so that groups with nothing between them stay in sight of each other.
 			.force('x', forceX<Dot>(0).strength(0.05))
 			.force('y', forceY<Dot>(0).strength(0.05))
@@ -230,6 +264,43 @@ export function byImportance(dots: Dot[], first?: string): Dot[] {
 			Number(b.item.steps === 0) - Number(a.item.steps === 0) ||
 			b.item.connections - a.item.connections
 	);
+}
+
+// How long it takes most of the map to fade, in milliseconds.
+const FADE_MS = 70;
+// How much is left of what has nothing to do with the item in focus.
+export const FADED = 0.15;
+
+export const touches = (line: Line, id: string): boolean =>
+	line.source.id === id || line.target.id === id;
+
+/**
+ * Bring everything `ms` nearer to how it is drawn with this item in focus, or none; all the way
+ * when `ms` is infinite. Says whether there is more to do.
+ */
+export function shadeFor(graph: Graph, focus: string | null, ms: number): boolean {
+	const near = focus === null ? undefined : graph.neighbours.get(focus);
+	const share = 1 - Math.exp(-ms / FADE_MS);
+	let more = false;
+	const bring = (thing: { shade: number }, lit: boolean) => {
+		const goal = lit ? 1 : FADED;
+		const left = (goal - thing.shade) * (1 - share);
+		if (Math.abs(left) < 0.02) thing.shade = goal;
+		else {
+			thing.shade = goal - left;
+			more = true;
+		}
+	};
+	for (const dot of graph.dots) {
+		bring(dot, focus === null || dot.id === focus || near?.has(dot.id) === true);
+	}
+	for (const line of graph.lines) bring(line, focus === null || touches(line, focus));
+	return more;
+}
+
+/** How clearly names show at a zoom: not at all from afar, and wholly once there is room. */
+export function nameStrength(k: number): number {
+	return Math.max(0, Math.min(1, (k - 0.5) / 0.4));
 }
 
 export function shortName(name: string, most = 28): string {

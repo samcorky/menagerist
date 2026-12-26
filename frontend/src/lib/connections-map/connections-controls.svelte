@@ -28,7 +28,8 @@
 	});
 </script>
 
-<div class="flex flex-wrap items-center gap-2">
+<!-- Laid out with the filters, in one row where there is room. -->
+<div class="contents">
 	<QueryItemPicker
 		itemId={start ?? undefined}
 		label="Start from"

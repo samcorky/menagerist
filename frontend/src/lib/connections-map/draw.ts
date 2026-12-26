@@ -1,7 +1,10 @@
+import type { Display } from './display';
 import {
 	arrowsOf,
 	byImportance,
+	nameStrength,
 	shortName,
+	touches,
 	type Box,
 	type Dot,
 	type Graph,
@@ -22,8 +25,8 @@ export interface Paint {
 
 const NAME_SIZE = 12;
 const NAME_LINE = 16;
-// How much is left of what has nothing to do with the item in focus.
-const FADED = 0.15;
+// The smallest dot, in pixels on screen, with an icon that can be told from another.
+const ICON_LEAST = 7;
 
 /** The item to pick out, and what to call its connections. */
 export interface Focus {
@@ -32,8 +35,14 @@ export interface Focus {
 	nameOf: (line: Line) => string;
 }
 
-export const touches = (line: Line, id: string): boolean =>
-	line.source.id === id || line.target.id === id;
+/** How to draw a map, beyond where everything is. */
+export interface Style {
+	display: Display;
+	colourOf: (dot: Dot) => string;
+	/** The lines of a dot's icon, on a 24 by 24 square. */
+	iconOf: (dot: Dot) => Path2D | undefined;
+	directional: (type: string) => boolean;
+}
 
 /** Draw the whole map: lines, then dots, then as many names as fit without overlapping. */
 export function drawMap(
@@ -42,8 +51,7 @@ export function drawMap(
 	graph: Graph,
 	view: View,
 	paint: Paint,
-	colourOf: (dot: Dot) => string,
-	directional: (type: string) => boolean,
+	style: Style,
 	focus: Focus | null = null
 ): void {
 	const { width, height, ratio } = size;
@@ -52,20 +60,25 @@ export function drawMap(
 	context.save();
 	context.translate(view.x, view.y);
 	context.scale(view.k, view.k);
-	const near = focus && graph.neighbours.get(focus.id);
-	const lit = (id: string) => !focus || id === focus.id || near?.has(id) === true;
 	for (const line of graph.lines) {
-		context.globalAlpha = !focus || touches(line, focus.id) ? 1 : FADED;
-		drawLine(context, line, view, paint, directional);
+		context.globalAlpha = line.shade;
+		drawLine(context, line, view, paint, style);
 	}
 	for (const dot of graph.dots) {
-		context.globalAlpha = lit(dot.id) ? 1 : FADED;
-		drawDot(context, dot, view, paint, colourOf(dot), dot.id === focus?.id);
+		context.globalAlpha = dot.shade;
+		drawDot(context, dot, view, paint, style, dot.id === focus?.id);
 	}
-	context.globalAlpha = 1;
 	context.restore();
-	const named = graph.dots.filter((dot) => lit(dot.id));
-	const taken = drawNames(context, size, named, view, paint, focus?.id);
+	const near = focus && graph.neighbours.get(focus.id);
+	const strength = { zoomed: nameStrength(view.k), always: 1, picked: 0 }[style.display.names];
+	// The start, and whatever is picked out with its neighbours, are named however far away.
+	const strengthOf = (dot: Dot) => {
+		if (dot.item.steps === 0) return 1;
+		if (focus) return dot.id === focus.id || near?.has(dot.id) ? 1 : 0;
+		return strength;
+	};
+	const taken = drawNames(context, size, graph.dots, view, paint, strengthOf, focus?.id);
+	context.globalAlpha = 1;
 	if (focus) drawConnections(context, graph, view, paint, focus, taken);
 }
 
@@ -74,7 +87,7 @@ function drawLine(
 	line: Line,
 	view: View,
 	paint: Paint,
-	directional: (type: string) => boolean
+	{ display, directional }: Style
 ) {
 	const { source, target } = line;
 	const length = Math.hypot(target.x - source.x, target.y - source.y);
@@ -82,12 +95,13 @@ function drawLine(
 	const across = (target.x - source.x) / length;
 	const down = (target.y - source.y) / length;
 	context.strokeStyle = context.fillStyle = paint.line;
-	// Thicker for several connections, and never thinner than a pixel on screen.
-	context.lineWidth = Math.min(4, 1 + 0.75 * (line.connections.length - 1)) / Math.min(1, view.k);
+	// A hairline, a little thicker for several connections, and as thin on screen from afar.
+	context.lineWidth = Math.min(3, 0.75 + 0.5 * (line.connections.length - 1)) / Math.min(1, view.k);
 	context.beginPath();
 	context.moveTo(source.x + across * source.radius, source.y + down * source.radius);
 	context.lineTo(target.x - across * target.radius, target.y - down * target.radius);
 	context.stroke();
+	if (!display.arrows) return;
 	const arrows = arrowsOf(line, directional);
 	if (arrows.to) drawArrow(context, target, across, down);
 	if (arrows.from) drawArrow(context, source, -across, -down);
@@ -96,12 +110,12 @@ function drawLine(
 function drawArrow(context: CanvasRenderingContext2D, at: Dot, across: number, down: number) {
 	const tipX = at.x - across * (at.radius + 1);
 	const tipY = at.y - down * (at.radius + 1);
-	const backX = tipX - across * 8;
-	const backY = tipY - down * 8;
+	const backX = tipX - across * 6;
+	const backY = tipY - down * 6;
 	context.beginPath();
 	context.moveTo(tipX, tipY);
-	context.lineTo(backX - down * 4, backY + across * 4);
-	context.lineTo(backX + down * 4, backY - across * 4);
+	context.lineTo(backX - down * 3, backY + across * 3);
+	context.lineTo(backX + down * 3, backY - across * 3);
 	context.closePath();
 	context.fill();
 }
@@ -111,13 +125,27 @@ function drawDot(
 	dot: Dot,
 	view: View,
 	paint: Paint,
-	colour: string,
+	{ display, colourOf, iconOf }: Style,
 	focused: boolean
 ) {
 	context.beginPath();
 	context.arc(dot.x, dot.y, dot.radius, 0, 2 * Math.PI);
-	context.fillStyle = colour;
+	context.fillStyle = display.colour
+		? (paint.dots[colourOf(dot)] ?? paint.dots.gray)
+		: paint.dots.gray;
 	context.fill();
+	const icon = display.icons && dot.radius * view.k >= ICON_LEAST ? iconOf(dot) : undefined;
+	if (icon) {
+		const scale = (dot.radius * 1.25) / 24;
+		context.save();
+		context.translate(dot.x - 12 * scale, dot.y - 12 * scale);
+		context.scale(scale, scale);
+		context.lineWidth = 2;
+		context.lineCap = context.lineJoin = 'round';
+		context.strokeStyle = paint.halo;
+		context.stroke(icon);
+		context.restore();
+	}
 	if (dot.item.steps !== 0 && !focused) return;
 	// A ring for the start, so it is found again after wandering off, and for the one picked.
 	context.beginPath();
@@ -133,6 +161,7 @@ function drawNames(
 	dots: Dot[],
 	view: View,
 	paint: Paint,
+	strengthOf: (dot: Dot) => number,
 	first: string | undefined
 ): Box[] {
 	context.font = `${NAME_SIZE}px ${paint.font}`;
@@ -144,6 +173,8 @@ function drawNames(
 	context.fillStyle = paint.text;
 	const taken: Box[] = [];
 	for (const dot of byImportance(dots, first)) {
+		const strength = strengthOf(dot);
+		if (strength === 0) continue;
 		const x = dot.x * view.k + view.x;
 		const top = (dot.y + dot.radius) * view.k + view.y + 4;
 		if (x < 0 || x > size.width || top < 0 || top > size.height) continue;
@@ -152,6 +183,7 @@ function drawNames(
 		const box = { left: x - half, right: x + half, top, bottom: top + NAME_LINE };
 		if (taken.some((other) => overlaps(box, other))) continue;
 		taken.push(box);
+		context.globalAlpha = strength;
 		context.strokeText(name, x, top);
 		context.fillText(name, x, top);
 	}

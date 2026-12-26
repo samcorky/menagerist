@@ -222,9 +222,8 @@
 		</nav>
 	</div>
 
-	{@render controls?.(shown)}
-
 	<div class="flex flex-wrap items-center gap-2">
+		{@render controls?.(shown)}
 		<SearchField
 			bind:value={searchInput}
 			placeholder="Search your items…"

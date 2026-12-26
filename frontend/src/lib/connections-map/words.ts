@@ -18,8 +18,12 @@ export function stepsLabel(steps: number): string {
 }
 
 /** What is on the map, in one line. */
-export function shownLine(map: Pick<ConnectionsMapResponse, 'items' | 'connections'>): string {
-	return `${count(map.items.length, 'item', 'items')} · ${count(map.connections.length, 'connection', 'connections')}`;
+export function shownLine(
+	map: Pick<ConnectionsMapResponse, 'items' | 'connections'>,
+	hidden = 0
+): string {
+	const line = `${count(map.items.length, 'item', 'items')} · ${count(map.connections.length, 'connection', 'connections')}`;
+	return hidden === 0 ? line : `${line} · ${hidden.toLocaleString('en-GB')} on their own hidden`;
 }
 
 /** What was left out, and how to see it. */

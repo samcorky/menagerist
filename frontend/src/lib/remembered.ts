@@ -28,3 +28,20 @@ export function readOptionalFlag(key: string): boolean | undefined {
 		return undefined;
 	}
 }
+
+/** The text kept under a key, or null when there is none. */
+export function readStored(key: string): string | null {
+	try {
+		return localStorage.getItem(PREFIX + key);
+	} catch {
+		return null;
+	}
+}
+
+export function writeStored(key: string, value: string): void {
+	try {
+		localStorage.setItem(PREFIX + key, value);
+	} catch {
+		// Not remembering is harmless.
+	}
+}
