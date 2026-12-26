@@ -25,6 +25,11 @@ async function shoot(page: Page, name: string) {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.waitForTimeout(500);
 	await page.screenshot({ path: `${shots}/${name}-phone.png` });
+	const canvas = page.getByTestId('connections-canvas');
+	if (await canvas.isVisible()) {
+		await canvas.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+		await page.screenshot({ path: `${shots}/${name}-phone-map.png` });
+	}
 	await page.setViewportSize({ width: 1280, height: 720 });
 }
 
@@ -106,6 +111,135 @@ test('explore: the connections map goes out from an item, or shows a search', as
 	await expect(search).toHaveValue('Ridley');
 	await views.getByRole('link', { name: 'Connections map' }).click();
 	await expect(page).toHaveURL(new RegExp(`start=${alien}&steps=2`));
+});
+
+/** What an item is joined to is read from its side, on the picture and in the list. */
+test('explore: an item on the connections map is found, read and started from', async ({
+	page,
+	request
+}) => {
+	const word = `picked${Date.now()}`;
+	const film = (await makeItem(request, `Alien ${word}`)).id;
+	const person = (await makeItem(request, `Ridley ${word}`)).id;
+	const other = (await makeItem(request, `Legend ${word}`)).id;
+	await join(request, film, person, 'directed-by');
+	await join(request, other, person, 'directed-by');
+
+	await page.goto(`/items/${film}`);
+	await page.getByRole('link', { name: 'See on the map' }).click();
+	const line = page.getByRole('status').filter({ hasText: 'connection' });
+	await expect(line).toHaveText('2 items · 1 connection');
+
+	await page.getByRole('combobox', { name: 'Find on the map' }).click();
+	await page.getByRole('option', { name: `Ridley ${word}` }).click();
+	const card = page.getByRole('region', { name: `Ridley ${word} on the map` });
+	await expect(card).toContainText('2 connections, 1 shown here');
+	await expect(card).toContainText('Directed By (other way round)');
+	await expect(card.getByRole('link', { name: `Alien ${word}` })).toBeVisible();
+	await shoot(page, 'picked');
+
+	// Found, it is in the middle: a tap beside it lets go, and one on it picks it again.
+	const canvas = page.getByTestId('connections-canvas');
+	// Measured once the layout is still, and the window has its size back.
+	await page.waitForTimeout(1500);
+	const box = (await canvas.boundingBox())!;
+	const middle = { x: box.width / 2, y: box.height / 2 };
+	await canvas.click({ position: { x: box.width / 2, y: box.height - 8 } });
+	await expect(card).toHaveCount(0);
+	await page.getByRole('combobox', { name: 'Find on the map' }).click();
+	await page.getByRole('option', { name: `Ridley ${word}` }).click();
+	await expect(card).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(card).toHaveCount(0);
+	await canvas.click({ position: middle });
+	await expect(card).toBeVisible();
+	await page.keyboard.press('Escape');
+
+	// On a phone the card takes the lower half, so what is found is in the middle of the rest.
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.waitForTimeout(500);
+	await page.getByRole('combobox', { name: 'Find on the map' }).click();
+	await page.getByRole('option', { name: `Ridley ${word}` }).click();
+	await expect(card).toBeVisible();
+	const small = (await canvas.boundingBox())!;
+	const above = { x: small.width / 2, y: small.height / 4 };
+	const top = (await card.boundingBox())!.y - small.y;
+	expect(above.y).toBeLessThan(top);
+	if (process.env.SHOTS_DIR) {
+		await canvas.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+		await page.waitForTimeout(500);
+		await page.screenshot({ path: `${process.env.SHOTS_DIR}/found-phone.png` });
+	}
+	await card.getByRole('button', { name: 'Close' }).click();
+	await expect(card).toHaveCount(0);
+	await expect(page.getByRole('combobox', { name: 'Find on the map' })).toBeFocused();
+	await canvas.click({ position: above });
+	await expect(card).toBeVisible();
+	await page.setViewportSize({ width: 1280, height: 720 });
+
+	// Moved away, it is found again though it is still picked, and is where it was after the list.
+	const view = () =>
+		canvas.evaluate((element) => {
+			const { k, x, y } = (element as unknown as { __zoom: Record<'k' | 'x' | 'y', number> })
+				.__zoom;
+			return [k, x, y].map(Math.round);
+		});
+	await page.waitForTimeout(500);
+	const find = async () => {
+		await page.getByRole('combobox', { name: 'Find on the map' }).click();
+		await page.getByRole('option', { name: `Ridley ${word}` }).click();
+	};
+	await find();
+	const found = await view();
+	const wide = (await canvas.boundingBox())!;
+	await page.mouse.move(wide.x + wide.width / 2, wide.y + wide.height - 20);
+	await page.mouse.down();
+	await page.mouse.move(wide.x + wide.width / 2 + 150, wide.y + wide.height - 60, { steps: 5 });
+	await page.mouse.up();
+	await expect(card).toBeVisible();
+	const moved = await view();
+	expect(moved).not.toEqual(found);
+	await page.getByRole('button', { name: 'List', exact: true }).click();
+	await expect(canvas).toBeHidden();
+	await page.getByRole('button', { name: 'Picture' }).click();
+	await expect(canvas).toBeVisible();
+	await page.waitForTimeout(300);
+	expect(await view()).toEqual(moved);
+	await find();
+	await expect.poll(view).toEqual(found);
+
+	// Beside the card, not behind it, where the map is only a little wider than a phone.
+	await page.setViewportSize({ width: 950, height: 720 });
+	await page.waitForTimeout(500);
+	await find();
+	const beside = (await canvas.boundingBox())!;
+	const cover = (await card.boundingBox())!;
+	const spot = { x: Math.max(beside.width / 2, 400), y: beside.height / 2 };
+	expect(beside.x + spot.x).toBeGreaterThan(cover.x + cover.width);
+	await page.keyboard.press('Escape');
+	await canvas.click({ position: spot });
+	await expect(card).toBeVisible();
+	await page.setViewportSize({ width: 1280, height: 720 });
+
+	await card.getByRole('button', { name: 'Start from here' }).click();
+	await expect(line).toHaveText('3 items · 2 connections');
+	await expect(page).toHaveURL(new RegExp(`start=${person}`));
+
+	// The same in words, opening on the start.
+	await page.getByRole('button', { name: 'List', exact: true }).click();
+	const list = page.getByRole('list', { name: 'Items on the map' });
+	await expect(list.getByRole('button', { name: `Connections of Ridley ${word}` })).toHaveAttribute(
+		'aria-expanded',
+		'true'
+	);
+	await expect(list.getByText('Directed By (other way round)')).toBeVisible();
+	await list.getByRole('button', { name: `Connections of Legend ${word}` }).press('Enter');
+	await expect(list.getByText('Directed By', { exact: true })).toBeVisible();
+	await shoot(page, 'list');
+	await list.getByRole('button', { name: `Start from Legend ${word}` }).click();
+	await expect(line).toHaveText('2 items · 1 connection');
+	await expect(list.getByRole('link', { name: `Legend ${word}` }).first()).toBeFocused();
+	await expect(page).toHaveURL(new RegExp(`start=${other}.*view=list|view=list.*start=${other}`));
 });
 
 test('explore: an item that has gone says so on the connections map', async ({ page }) => {

@@ -6,7 +6,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { Copy, Download, Pencil, Plus, Star, Trash2, X } from '@lucide/svelte';
+	import { Copy, Download, Pencil, Plus, Star, Trash2, Waypoints, X } from '@lucide/svelte';
 	import ShareIcon from '$lib/components/share-icon.svelte';
 	import type { ExportRequest } from '$lib/preset-packs';
 	import ExportFlow from '$lib/components/export-flow.svelte';
@@ -1582,6 +1582,19 @@
 				<Card.Root class="overflow-visible">
 					<Card.Header>
 						<Card.Title class="font-heading">Connected to</Card.Title>
+						{#if edges.length > 0}
+							<Card.Action>
+								<Button
+									variant="ghost"
+									size="sm"
+									class="pointer-coarse:h-11"
+									href={resolve(`/explore/connections?start=${nodeId}`)}
+								>
+									<Waypoints aria-hidden="true" />
+									See on the map
+								</Button>
+							</Card.Action>
+						{/if}
 					</Card.Header>
 					<Card.Content class="space-y-4">
 						{#if unconnectedNames.length > 0}

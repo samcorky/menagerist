@@ -22,6 +22,18 @@ export interface Paint {
 
 const NAME_SIZE = 12;
 const NAME_LINE = 16;
+// How much is left of what has nothing to do with the item in focus.
+const FADED = 0.15;
+
+/** The item to pick out, and what to call its connections. */
+export interface Focus {
+	id: string;
+	/** The words on a line, read from the item in focus. */
+	nameOf: (line: Line) => string;
+}
+
+export const touches = (line: Line, id: string): boolean =>
+	line.source.id === id || line.target.id === id;
 
 /** Draw the whole map: lines, then dots, then as many names as fit without overlapping. */
 export function drawMap(
@@ -31,7 +43,8 @@ export function drawMap(
 	view: View,
 	paint: Paint,
 	colourOf: (dot: Dot) => string,
-	directional: (type: string) => boolean
+	directional: (type: string) => boolean,
+	focus: Focus | null = null
 ): void {
 	const { width, height, ratio } = size;
 	context.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -39,10 +52,21 @@ export function drawMap(
 	context.save();
 	context.translate(view.x, view.y);
 	context.scale(view.k, view.k);
-	for (const line of graph.lines) drawLine(context, line, view, paint, directional);
-	for (const dot of graph.dots) drawDot(context, dot, view, paint, colourOf(dot));
+	const near = focus && graph.neighbours.get(focus.id);
+	const lit = (id: string) => !focus || id === focus.id || near?.has(id) === true;
+	for (const line of graph.lines) {
+		context.globalAlpha = !focus || touches(line, focus.id) ? 1 : FADED;
+		drawLine(context, line, view, paint, directional);
+	}
+	for (const dot of graph.dots) {
+		context.globalAlpha = lit(dot.id) ? 1 : FADED;
+		drawDot(context, dot, view, paint, colourOf(dot), dot.id === focus?.id);
+	}
+	context.globalAlpha = 1;
 	context.restore();
-	drawNames(context, size, graph, view, paint);
+	const named = graph.dots.filter((dot) => lit(dot.id));
+	const taken = drawNames(context, size, named, view, paint, focus?.id);
+	if (focus) drawConnections(context, graph, view, paint, focus, taken);
 }
 
 function drawLine(
@@ -87,17 +111,18 @@ function drawDot(
 	dot: Dot,
 	view: View,
 	paint: Paint,
-	colour: string
+	colour: string,
+	focused: boolean
 ) {
 	context.beginPath();
 	context.arc(dot.x, dot.y, dot.radius, 0, 2 * Math.PI);
 	context.fillStyle = colour;
 	context.fill();
-	if (dot.item.steps !== 0) return;
-	// The start has a ring, so it is found again after wandering off.
+	if (dot.item.steps !== 0 && !focused) return;
+	// A ring for the start, so it is found again after wandering off, and for the one picked.
 	context.beginPath();
 	context.arc(dot.x, dot.y, dot.radius + 4 / view.k, 0, 2 * Math.PI);
-	context.lineWidth = 2 / view.k;
+	context.lineWidth = (focused ? 3 : 2) / view.k;
 	context.strokeStyle = paint.ring;
 	context.stroke();
 }
@@ -105,10 +130,11 @@ function drawDot(
 function drawNames(
 	context: CanvasRenderingContext2D,
 	size: { width: number; height: number },
-	graph: Graph,
+	dots: Dot[],
 	view: View,
-	paint: Paint
-) {
+	paint: Paint,
+	first: string | undefined
+): Box[] {
 	context.font = `${NAME_SIZE}px ${paint.font}`;
 	context.textAlign = 'center';
 	context.textBaseline = 'top';
@@ -117,7 +143,7 @@ function drawNames(
 	context.strokeStyle = paint.halo;
 	context.fillStyle = paint.text;
 	const taken: Box[] = [];
-	for (const dot of byImportance(graph.dots)) {
+	for (const dot of byImportance(dots, first)) {
 		const x = dot.x * view.k + view.x;
 		const top = (dot.y + dot.radius) * view.k + view.y + 4;
 		if (x < 0 || x > size.width || top < 0 || top > size.height) continue;
@@ -128,6 +154,31 @@ function drawNames(
 		taken.push(box);
 		context.strokeText(name, x, top);
 		context.fillText(name, x, top);
+	}
+	return taken;
+}
+
+/** The words for each connection of the item in focus, halfway along its line, where they fit. */
+function drawConnections(
+	context: CanvasRenderingContext2D,
+	graph: Graph,
+	view: View,
+	paint: Paint,
+	focus: Focus,
+	taken: Box[]
+) {
+	context.font = `italic ${NAME_SIZE - 1}px ${paint.font}`;
+	for (const line of graph.lines) {
+		if (!touches(line, focus.id)) continue;
+		const x = ((line.source.x + line.target.x) / 2) * view.k + view.x;
+		const top = ((line.source.y + line.target.y) / 2) * view.k + view.y - NAME_LINE / 2;
+		const words = shortName(focus.nameOf(line));
+		const half = context.measureText(words).width / 2 + 2;
+		const box = { left: x - half, right: x + half, top, bottom: top + NAME_LINE };
+		if (taken.some((other) => overlaps(box, other))) continue;
+		taken.push(box);
+		context.strokeText(words, x, top);
+		context.fillText(words, x, top);
 	}
 }
 

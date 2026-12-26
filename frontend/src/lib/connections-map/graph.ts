@@ -202,6 +202,12 @@ export function fitView(box: Box | null, width: number, height: number, room = 4
 	};
 }
 
+/** The view with a dot in the middle, close enough to read what is around it. */
+export function viewOf(dot: Dot, view: View, width: number, height: number): View {
+	const k = Math.max(view.k, 1);
+	return { k, x: width / 2 - dot.x * k, y: height / 2 - dot.y * k };
+}
+
 /** The dot under a point of the canvas, with `slack` pixels to spare for a finger. */
 export function dotAt(dots: Dot[], view: View, x: number, y: number, slack = 4): Dot | null {
 	let best: Dot | null = null;
@@ -216,10 +222,11 @@ export function dotAt(dots: Dot[], view: View, x: number, y: number, slack = 4):
 	return best;
 }
 
-/** The dots to name first: the start, then the ones with the most connections. */
-export function byImportance(dots: Dot[]): Dot[] {
+/** The dots to name first: `first`, the start, then the ones with the most connections. */
+export function byImportance(dots: Dot[], first?: string): Dot[] {
 	return [...dots].sort(
 		(a, b) =>
+			Number(b.id === first) - Number(a.id === first) ||
 			Number(b.item.steps === 0) - Number(a.item.steps === 0) ||
 			b.item.connections - a.item.connections
 	);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ConnectionsMapResponse } from '$lib/api/client';
-import { overlaps } from '$lib/connections-map/draw';
+import { overlaps, touches } from '$lib/connections-map/draw';
 import {
 	arrowsOf,
 	boxOf,
@@ -15,10 +15,15 @@ import {
 	settlingSteps,
 	shortName,
 	startingHeat,
-	stepFor
+	stepFor,
+	viewOf
 } from '$lib/connections-map/graph';
 import {
+	connectionsHere,
+	connectionsLine,
 	leftOutLine,
+	lineName,
+	readingsOf,
 	readSteps,
 	shownLine,
 	stepsLabel,
@@ -164,6 +169,56 @@ describe('the view', () => {
 		const box = { left: 0, top: 0, right: 10, bottom: 10 };
 		expect(overlaps(box, { left: 9, top: 9, right: 20, bottom: 20 })).toBe(true);
 		expect(overlaps(box, { left: 10, top: 0, right: 20, bottom: 10 })).toBe(false);
+	});
+});
+
+describe('an item picked out', () => {
+	const types = [
+		{ slug: 'by', label: 'Directed by', reverse_label: 'Directed', directional: true },
+		{ slug: 'near', label: 'Near', directional: false }
+	];
+	const map = mapOf('abc', [
+		['a', 'b'],
+		['c', 'a'],
+		['b', 'a', 'near']
+	]);
+
+	it('reads its connections from its own side', () => {
+		const told = readingsOf('a', map, types).map((r) => [r.label, r.items.map((i) => i.name)]);
+		expect(told).toEqual([
+			['Directed by', ['B']],
+			['Directed', ['C']],
+			['Near', ['B']]
+		]);
+		expect(readingsOf('c', mapOf('abc', []), types)).toEqual([]);
+	});
+
+	it('names a line from the end asked for', () => {
+		const [line, other] = buildGraph(map).lines;
+		expect(lineName(line, 'a', types)).toBe('Directed by, Near');
+		expect(lineName(line, 'b', types)).toBe('Directed, Near');
+		expect([touches(line, 'a'), touches(other, 'b')]).toEqual([true, false]);
+	});
+
+	it('is brought to the middle, close enough to read', () => {
+		const { dots } = buildGraph(map);
+		Object.assign(dots[0], { x: 50, y: -20 });
+		expect(viewOf(dots[0], { k: 0.2, x: 0, y: 0 }, 400, 300)).toEqual({ k: 1, x: 150, y: 170 });
+		expect(viewOf(dots[0], { k: 2, x: 0, y: 0 }, 400, 300).k).toBe(2);
+	});
+
+	it('is named before anything else', () => {
+		expect(byImportance(buildGraph(map).dots, 'c')[0].id).toBe('c');
+	});
+
+	it('says how many of its connections are not on the map', () => {
+		expect(connectionsLine(1, 1)).toBe('1 connection');
+		expect(connectionsLine(12, 3)).toBe('12 connections, 3 shown here');
+		expect([...connectionsHere(map.connections)]).toEqual([
+			['a', 3],
+			['b', 2],
+			['c', 1]
+		]);
 	});
 });
 
