@@ -1,11 +1,21 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { MapItemResponse, NodeTypeResponse, TimelineEventResponse } from '$lib/api/client';
+	import NodeSummary from '$lib/components/node-summary.svelte';
 	import TypeIcon from '$lib/components/type-icon.svelte';
 	import type { EdgeTypeResponse } from '$lib/api/client';
 	import { formatPartialDate } from '$lib/format-date';
+	import type { AttributesSchema } from '$lib/schema-types';
 	import { appearanceOf } from '$lib/type-inheritance';
-	import { eventKey, eventWords, periodName, underHeadings } from './words';
+	import {
+		eventKey,
+		eventWords,
+		kindKey,
+		moreLine,
+		periodName,
+		readFrom,
+		underHeadings
+	} from './words';
 
 	// Dated events in the order given, each under the year or month it is in.
 	let {
@@ -27,9 +37,16 @@
 	} = $props();
 
 	const groups = $derived(underHeadings(events, within));
+
+	/** The fields of what holds the date, to show its values as its cards do. */
+	function schemaOf(event: TimelineEventResponse): AttributesSchema | null {
+		const { on, type } = event.field;
+		const held = (on === 'item' ? itemTypes : relationships).find((t) => t.slug === type);
+		return ((held?.effective_schema ?? held?.attributes_schema) as AttributesSchema) ?? null;
+	}
 </script>
 
-{#snippet link(item: MapItemResponse)}
+{#snippet link(item: Pick<MapItemResponse, 'id' | 'name'>)}
 	<a
 		href={resolve('/items/[id]', { id: item.id })}
 		class="font-medium [overflow-wrap:anywhere] underline-offset-4 hover:underline"
@@ -84,6 +101,27 @@
 									{words.detail}
 								</p>
 							{/if}
+							{#if event.connections.length > 0}
+								<p class="text-muted-foreground" data-testid="event-connections">
+									{#each event.connections as joined, n (kindKey(joined))}
+										{const more = $derived(moreLine(joined.items.length, joined.total))}
+										{#if n > 0}<span aria-hidden="true" class="mx-1">·</span>{/if}
+										<span>
+											{`${readFrom(joined.type, joined.outgoing, relationships)} `}
+											{#each joined.items as named, m (named.id)}
+												{m > 0 ? ', ' : ''}{@render link(named)}
+											{/each}
+											{more ? ` ${more}` : ''}
+										</span>
+									{/each}
+								</p>
+							{/if}
+							<NodeSummary
+								attributes={event.attributes}
+								schema={schemaOf(event)}
+								surface={event.field.on === 'item' ? 'list' : 'connection'}
+								wrap
+							/>
 						</div>
 					</li>
 				{/each}

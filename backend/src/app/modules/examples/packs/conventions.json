@@ -530,6 +530,9 @@
                 "key": "signed_on"
               },
               {
+                "key": "position"
+              },
+              {
                 "key": "authenticated"
               }
             ]
