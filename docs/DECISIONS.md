@@ -3537,7 +3537,8 @@ A bad import had to be tidied up by hand (#237). Everything an import does now n
 
 The connections map (#752) needs every item around one, whatever the connection's type or direction, and the connections among them. Listing one item's connections at a time would take a request for each item.
 
-- **`POST /nodes/connections`** answers with items and connections. With `start`, it goes up to three steps from it; without, it shows what a filter finds. Neither is refused: a whole library is not something this draws.
+- **`POST /nodes/connections`** answers with items and connections. With `start`, it goes up to three steps from it; without, it shows what a filter finds.
+- **With neither, everything (2026-12-26).** This was refused at first, since a whole library is a tangle, but having to search before seeing anything was worse. It takes the 500 most connected items, which are the ones a map says most about, and the page says that it did.
 - **A step at a time, not a recursive query.** Each step asks for the items one connection from the last ones, without those already found, and only as many as there is room for. So what is left out at the limit is always the furthest away, and one very connected item cannot make the database walk thousands of routes. The existing `reach` follows one connection type one way, to any depth, which is a different question.
 - **The filter decides what may be shown, and gone through.** An item it leaves out ends that branch, or the map would show two items with nothing between them. The start is always shown.
 - **At most 500 items and 2,000 connections,** with `truncated` when there were more. The connections that lead from the start to each item are kept first, so that every item drawn is joined to something.

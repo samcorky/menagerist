@@ -3485,7 +3485,7 @@
           "Nodes"
         ],
         "summary": "Map Connections",
-        "description": "Find items and the connections between them, for a connections map.\n\nWith `start`, the items up to `steps` connections away from it, whichever way\nround the connections run, that `query` matches; without, every item it matches.\n`query` is as for `POST /nodes/search`. At most `limit` items come back, the\nnearest first, and `truncated` says when there were more.\n\n**Requires permission:** `graph:item:read`",
+        "description": "Find items and the connections between them, for a connections map.\n\nWith `start`, the items up to `steps` connections away from it, whichever way\nround the connections run, that `query` matches; without, every item it matches,\nor with no condition either, all of them, the most connected first.\n`query` is as for `POST /nodes/search`. At most `limit` items come back, the\nnearest first, and `truncated` says when there were more.\n\n**Requires permission:** `graph:item:read`",
         "operationId": "map_connections",
         "security": [
           {
@@ -3568,7 +3568,7 @@
                   "type": "about:blank",
                   "title": "InvalidQueryError",
                   "status": 400,
-                  "detail": "Choose an item to start from, or a filter.",
+                  "detail": "The steps must be 1 to 3.",
                   "instance": "https://menagerist.example/api/v1/nodes/connections"
                 }
               }
@@ -60237,7 +60237,7 @@
               }
             ],
             "title": "Start",
-            "description": "The item to start from. Without one, `query` needs a condition."
+            "description": "The item to start from. Without one, every item `query` matches."
           },
           "steps": {
             "type": "integer",

@@ -839,7 +839,7 @@ class ConnectionsMapRequest(RequestModel):
 
     start: uuid.UUID | None = Field(
         default=None,
-        description="The item to start from. Without one, `query` needs a condition.",
+        description="The item to start from. Without one, every item `query` matches.",
     )
     steps: int = Field(
         default=1,

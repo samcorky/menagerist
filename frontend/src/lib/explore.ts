@@ -1,8 +1,8 @@
 import type { NodeTypeResponse } from '$lib/api/client';
 import type { ConnectionLookups } from '$lib/query/connection-lookups.svelte';
 import type { Catalogue } from '$lib/query/fields';
-import { FILTER_PARAM } from '$lib/query/items-page';
-import type { Query } from '$lib/query/types';
+import { FILTER_PARAM, withFilter } from '$lib/query/items-page';
+import type { Condition, Query } from '$lib/query/types';
 import type { typeNames } from '$lib/type-names';
 
 /** What a view of Explore is to show, from the search, item type and filters above it. */
@@ -27,4 +27,14 @@ export function sharedParams(params: URLSearchParams): string {
 		if (value) kept.set(name, value);
 	}
 	return kept.toString();
+}
+
+/** The address of a view of Explore that shows one collection, whichever kind it is. */
+export function onlyCollection(id: string): string {
+	const inIt: Condition = { kind: 'collection', mode: 'any', in: [id] };
+	return withFilter(new URLSearchParams(), {
+		v: 1,
+		where: { op: 'and', children: [inIt] },
+		sort: []
+	}).toString();
 }

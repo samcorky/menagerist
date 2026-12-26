@@ -43,6 +43,8 @@ MAX_STEPS: Final = 3
 class MapConnectionsQuery:
     """What to show: around `start`, or with none, the items the query matches.
 
+    With no start and no condition that is everything, the most connected first.
+
     `relationships` keeps connections of those types and their subtypes; `None` keeps
     all. The query (a condition tree as JSON) also says which items may be shown
     around a start.
@@ -106,8 +108,7 @@ class MapConnections(
         """Return the items and their connections.
 
         Raises:
-            InvalidQueryError: For a malformed query, steps or limit out of range, or
-                neither a start nor a condition.
+            InvalidQueryError: For a malformed query, or steps or limit out of range.
             NodeNotFoundError: If the start is not one of the caller's live items.
         """
         _check(query)
@@ -123,9 +124,11 @@ class MapConnections(
         elif resolved.query.where is not None:
             steps, more = await self._matching(query.limit, resolved, scope)
         else:
-            raise InvalidQueryError(
-                "Choose an item to start from, or a filter.", path="where"
+            ids = await self._repos.nodes.most_connected(
+                scope=scope, limit=query.limit + 1, relationships=relationships
             )
+            steps = dict.fromkeys(ids[: query.limit])
+            more = len(ids) > query.limit
         items = await self._items(steps, scope)
         edges, cut = await self._joining(items, scope, relationships)
         logger.debug("connections mapped", items=len(items), connections=len(edges))

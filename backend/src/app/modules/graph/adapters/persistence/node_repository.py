@@ -27,6 +27,7 @@ from sqlalchemy.dialects.postgresql import (
     aggregate_order_by,
     insert,
 )
+from sqlalchemy.orm import aliased
 
 from app.modules.graph.adapters.persistence.aggregate_sql import (
     CONNECTIONS,
@@ -94,6 +95,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy import ColumnElement, CompoundSelect, Result, Select
     from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.orm import InstrumentedAttribute
     from sqlalchemy.sql import Executable
 
     from app.modules.graph.domain.aggregate import (
@@ -187,26 +189,28 @@ def _of_field(field: PointField | None) -> tuple[ColumnElement[bool], ...]:
 
 
 def _ends(
-    node_ids: collections.abc.Collection[uuid.UUID],
+    node_ids: collections.abc.Collection[uuid.UUID] | None,
     scope: ContentFilter,
     relationships: collections.abc.Collection[str] | None,
 ) -> CompoundSelect[tuple[uuid.UUID, uuid.UUID]]:
     """Each live edge at the items, once from each end that is one of them.
 
-    Two selects, not one with an `or`, so each can use its own index.
+    `None` is every item. Two selects, not one with an `or`, so each can use its own
+    index.
     """
-    wanted = cast(list(node_ids), ARRAY(UUID))
+
+    def wanted(end: InstrumentedAttribute[uuid.UUID]) -> ColumnElement[bool]:
+        if node_ids is None:
+            return true()
+        return end == any_(cast(list(node_ids), ARRAY(UUID)))
+
     live = and_(EdgeModel.deleted_at.is_(None), owned_by(EdgeModel, scope.user_id))
     if relationships is not None:
         live = and_(live, EdgeModel.type.in_(relationships))
     source, target = EdgeModel.source_id, EdgeModel.target_id
     return union_all(
-        select(source.label("near"), target.label("far")).where(
-            live, source == any_(wanted)
-        ),
-        select(target.label("near"), source.label("far")).where(
-            live, target == any_(wanted)
-        ),
+        select(source.label("near"), target.label("far")).where(live, wanted(source)),
+        select(target.label("near"), source.label("far")).where(live, wanted(target)),
     )
 
 
@@ -548,6 +552,32 @@ class SqlAlchemyNodeRepository:
         )
         rows = (await self._session.execute(stmt)).tuples()
         return dict(rows.all())
+
+    async def most_connected(
+        self,
+        *,
+        scope: ContentFilter,
+        limit: int,
+        relationships: collections.abc.Collection[str] | None = None,
+    ) -> builtins.list[uuid.UUID]:
+        """Ids of live items, the most connected first (ties by id), up to `limit`."""
+        ends = _ends(None, scope, relationships).subquery()
+        far = aliased(NodeModel)
+        counts = (
+            select(ends.c.near, func.count().label("found"))
+            .join(far, far.id == ends.c.far)
+            .where(far.deleted_at.is_(None), owned_by(far, scope.user_id))
+            .group_by(ends.c.near)
+            .subquery()
+        )
+        stmt = (
+            select(NodeModel.id)
+            .outerjoin(counts, counts.c.near == NodeModel.id)
+            .where(_in_scope(scope))
+            .order_by(func.coalesce(counts.c.found, 0).desc(), NodeModel.id)
+            .limit(limit)
+        )
+        return list((await self._session.execute(stmt)).scalars())
 
     async def map_points(
         self,

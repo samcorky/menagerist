@@ -8,6 +8,7 @@
 	import IconButton from '$lib/components/icon-button.svelte';
 	import { colourClasses, TYPE_COLOUR_KEYS } from '$lib/type-appearance';
 	import TypeIcon from '$lib/components/type-icon.svelte';
+	import { SOLID } from './controls';
 	import type { Display } from './display';
 	import { drawMap, type Paint } from './draw';
 	import {
@@ -404,16 +405,20 @@
 		onpointerleave={() => (hovered = null)}
 		onclick={click}
 	></canvas>
-	<div class="absolute right-3 bottom-3 flex flex-col gap-1.5">
-		<IconButton label="Zoom in" variant="outline" onclick={() => zoomBy(1.4)}>
-			<Plus aria-hidden="true" />
-		</IconButton>
-		<IconButton label="Zoom out" variant="outline" onclick={() => zoomBy(1 / 1.4)}>
-			<Minus aria-hidden="true" />
-		</IconButton>
-		<IconButton label="Show everything" variant="outline" onclick={showAll}>
-			<Maximize aria-hidden="true" />
-		</IconButton>
+	<!-- Under the page's own controls, clear of its Back to top button in the bottom corner. No
+	     words on touch either: they would cover the picture. -->
+	<div class="absolute top-13 right-2 z-10 flex flex-col gap-1.5 pointer-coarse:top-15">
+		{#each [{ label: 'Zoom in', icon: Plus, act: () => zoomBy(1.4) }, { label: 'Zoom out', icon: Minus, act: () => zoomBy(1 / 1.4) }, { label: 'Show everything', icon: Maximize, act: showAll }] as control (control.label)}
+			<IconButton
+				label={control.label}
+				labelOnTouch={false}
+				variant="outline"
+				class={SOLID}
+				onclick={control.act}
+			>
+				<control.icon aria-hidden="true" />
+			</IconButton>
+		{/each}
 	</div>
 	{@render children?.()}
 	<div bind:this={iconBox} class="hidden" aria-hidden="true">

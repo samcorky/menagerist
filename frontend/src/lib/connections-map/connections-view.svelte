@@ -17,6 +17,7 @@
 	import type { ExploreShown } from '$lib/explore';
 	import { appearanceOf } from '$lib/type-inheritance';
 	import ConnectionsCanvas from './connections-canvas.svelte';
+	import { SOLID } from './controls';
 	import ConnectionsList from './connections-list.svelte';
 	import { buildGraph, joinedOnly, type Dot, type Graph, type Line } from './graph';
 	import { readDisplay, writeDisplay, type Display } from './display';
@@ -25,7 +26,7 @@
 	import { leftOutLine, lineName, readingsOf, readSteps, shownLine, typeCounts } from './words';
 
 	// Reads the items and connections the address asks for, and shows them: around one item, or
-	// those a filter finds. With neither there is nothing to draw, as a whole library is a tangle.
+	// those a filter finds, or with neither, everything.
 	let { shown }: { shown: ExploreShown } = $props();
 
 	const params = $derived(page.url.searchParams);
@@ -33,7 +34,6 @@
 
 	// As one string, so the map is read again only when what is asked for changes.
 	const asked = $derived.by(() => {
-		if (!start && !shown.narrowed) return null;
 		const relationship = params.get('connection');
 		return JSON.stringify({
 			start,
@@ -60,11 +60,6 @@
 	$effect(() => {
 		const body = asked;
 		problem = null;
-		if (body === null) {
-			found = null;
-			loading = false;
-			return;
-		}
 		let stale = false;
 		loading = true;
 		void read(JSON.parse(body) as ConnectionsMapRequest).then((answer) => {
@@ -247,10 +242,10 @@
 	>
 		<!-- Beside the card, or above it where there is no room beside. -->
 		<div
-			class="absolute top-2 right-2 flex w-80 max-w-[calc(100%-1rem)] items-center justify-end gap-2"
+			class="absolute top-2 right-2 z-10 flex w-80 max-w-[calc(100%-1rem)] items-center justify-end gap-2"
 		>
 			<Combobox.Root
-				class="h-9 min-w-0 flex-1"
+				class={[SOLID, 'h-9 min-w-0 flex-1 border']}
 				aria-label="Find on the map"
 				items={findable}
 				bind:ref={finder}
@@ -284,16 +279,16 @@
 		{/each}
 	</ul>
 	{#if result.truncated}
-		<p class="text-sm text-muted-foreground">{leftOutLine(start !== null)}</p>
+		<p class="text-sm text-muted-foreground">{leftOutLine(start !== null, shown.narrowed)}</p>
 	{/if}
 {:else if loading}
 	<p class="flex items-center gap-2 text-muted-foreground" role="status">
 		<Spinner class="size-4" aria-hidden="true" /> Finding connections…
 	</p>
 {:else if result}
-	<p class="text-muted-foreground" role="status">Nothing matches. Try another filter.</p>
-{:else if !problem}
-	<p class="text-muted-foreground">
-		Choose an item to start from, or search and filter to see how those items connect.
+	<p class="text-muted-foreground" role="status">
+		{shown.narrowed
+			? 'Nothing matches. Try another filter.'
+			: 'Your items and how they connect will be here once you add some.'}
 	</p>
 {/if}

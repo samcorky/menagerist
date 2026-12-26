@@ -6,6 +6,7 @@
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
 	import * as Popover from '$lib/components/ui/popover/index.js';
+	import { SOLID } from './controls';
 	import { DISPLAY, LEAST, MOST, NAMES, type Display } from './display';
 
 	// How the connections map is drawn.
@@ -36,7 +37,7 @@
 <Popover.Root>
 	<Popover.Trigger>
 		{#snippet child({ props })}
-			<Button {...props} variant="outline" class="pointer-coarse:h-11">
+			<Button {...props} variant="outline" class="{SOLID} pointer-coarse:h-11">
 				<Settings2 aria-hidden="true" />
 				Display
 			</Button>

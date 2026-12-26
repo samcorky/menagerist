@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { leavingPage } from '$lib/leaving-page';
 	import { readViewMode, writeViewMode, type ViewMode } from '$lib/view-mode';
+	import { onlyCollection } from '$lib/explore';
 	import ViewToggle from '$lib/components/view-toggle.svelte';
 	import ItemsMap from '$lib/field-types/location/ItemsMap.svelte';
 	import { mapSource } from '$lib/field-types/location/map-source';
@@ -25,7 +26,8 @@
 		TriangleAlert,
 		SearchX,
 		Trash2,
-		X
+		X,
+		Waypoints
 	} from '@lucide/svelte';
 	import ShareIcon from '$lib/components/share-icon.svelte';
 	import { tick, untrack } from 'svelte';
@@ -1465,8 +1467,15 @@
 						Select
 					</Button>
 				{/if}
-				{#if !unreadable}
+				{#if collection && !unreadable}
 					<ViewToggle mode={mapMode ? 'map' : viewMode} maps={!!tiles} onchange={chooseView} />
+					<IconButton
+						label="See on the connections map"
+						labelOnTouch={false}
+						href={resolve(`/explore/connections?${onlyCollection(collection.id)}`)}
+					>
+						<Waypoints aria-hidden="true" />
+					</IconButton>
 				{/if}
 			</div>
 		</div>

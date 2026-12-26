@@ -357,6 +357,20 @@ class NodeRepository(Protocol):
         """How many live connections to live items each item has; none is left out."""
         ...
 
+    async def most_connected(
+        self,
+        *,
+        scope: ContentFilter,
+        limit: int,
+        relationships: collections.abc.Collection[str] | None = None,
+    ) -> builtins.list[uuid.UUID]:
+        """Ids of live items, the most connected first (ties by id), up to `limit`.
+
+        Items with no connections come last. `relationships` counts connections of
+        those types only; `None` counts all.
+        """
+        ...
+
     async def count_by_type(
         self,
         *,

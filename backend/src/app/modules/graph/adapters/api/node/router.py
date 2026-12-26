@@ -410,9 +410,7 @@ async def map_nodes(
     dependencies=[Depends(rate_limited(RateLimitBucket.SEARCH))],
     responses={
         **RATE_LIMITED_RESPONSE,
-        **error_response(
-            InvalidQueryError, detail="Choose an item to start from, or a filter."
-        ),
+        **error_response(InvalidQueryError, detail="The steps must be 1 to 3."),
         **error_response(
             NodeNotFoundError,
             detail="Node 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10 not found",
@@ -427,7 +425,8 @@ async def map_connections(
     """Find items and the connections between them, for a connections map.
 
     With `start`, the items up to `steps` connections away from it, whichever way
-    round the connections run, that `query` matches; without, every item it matches.
+    round the connections run, that `query` matches; without, every item it matches,
+    or with no condition either, all of them, the most connected first.
     `query` is as for `POST /nodes/search`. At most `limit` items come back, the
     nearest first, and `truncated` says when there were more.
     """

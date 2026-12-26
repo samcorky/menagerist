@@ -220,13 +220,27 @@ async def test_a_connection_type_that_has_gone_is_said(world: World) -> None:
     assert "no longer exists" in warning.message
 
 
-@pytest.mark.parametrize("options", [{"steps": 0}, {"steps": 4}, {"limit": 0}, {}])
+@pytest.mark.parametrize("options", [{"steps": 0}, {"steps": 4}, {"limit": 0}])
 async def test_what_cannot_be_drawn_is_refused(
     world: World, options: dict[str, Any]
 ) -> None:
-    """The last has neither a start nor a filter: that is the whole library."""
+    """Steps or a limit out of range."""
     with pytest.raises(InvalidQueryError):
         await world.map(**options)
+
+
+async def test_with_nothing_asked_for_everything_is_shown(world: World) -> None:
+    """The most connected are kept when there is more than fits."""
+    a, b, c, _alone = await world.items("a", "b", "c", "alone")
+    joined = [await world.join(c, a), await world.join(c, b, "with")]
+    found = await world.map()
+    assert _names(found) == {"c": None, "a": None, "b": None, "alone": None}
+    assert {e.id for e in found.connections} == {e.id for e in joined}
+    assert not found.truncated
+
+    few = await world.map(limit=2)
+    assert _names(few) == {"c": None, "a": None}
+    assert few.truncated
 
 
 async def test_an_unknown_start_is_not_found(world: World) -> None:
