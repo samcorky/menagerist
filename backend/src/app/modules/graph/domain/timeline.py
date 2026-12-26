@@ -111,13 +111,9 @@ def is_date(value: object) -> bool:
 
 def period_of(value: str, scale: TimelineScale) -> str:
     """The start of the period `value` is in."""
-    match scale:
-        case TimelineScale.DECADE:
-            return f"{value[:3]}0"
-        case TimelineScale.YEAR:
-            return value[:4]
-        case TimelineScale.MONTH:
-            return value[:7]
+    if scale is TimelineScale.DECADE:
+        return f"{value[:3]}0"
+    return value[:4] if scale is TimelineScale.YEAR else value[:7]
 
 
 def count_periods(values: Iterable[str], scale: TimelineScale) -> list[PeriodCount]:
