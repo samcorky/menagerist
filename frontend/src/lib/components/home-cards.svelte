@@ -102,7 +102,7 @@
 </script>
 
 {#each cards as card (card.id)}
-	{@const ways = canMoveCard(cards, card.id)}
+	{const ways = $derived(canMoveCard(cards, card.id))}
 	<HomeCardView
 		{card}
 		canMoveUp={ways.up}

@@ -632,8 +632,8 @@
 	{:else if rows.length > 0}
 		<Command.Group {heading}>
 			{#each rows as item (item.ref)}
-				{@const sub = subtitle(item)}
-				{@const look = appearanceOf(item.group, types)}
+				{const sub = $derived(subtitle(item))}
+				{const look = $derived(appearanceOf(item.group, types))}
 				<Command.Item
 					disabled={isStale(key)}
 					value={`item:${item.ref}`}
@@ -986,7 +986,7 @@
 			{#if recents.opened.length > 0}
 				<Command.Group heading="Recently opened">
 					{#each recents.opened as row (row.kind + row.ref)}
-						{@const look = appearanceOf(row.type ?? '', types)}
+						{const look = $derived(appearanceOf(row.type ?? '', types))}
 						<Command.Item
 							value={`recent-open:${row.kind}:${row.ref}`}
 							class="pointer-coarse:min-h-11"

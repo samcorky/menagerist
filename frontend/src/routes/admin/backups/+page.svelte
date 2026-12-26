@@ -210,7 +210,7 @@
 {/snippet}
 
 {#snippet backupActions(backup: BackupResponse, compact: boolean)}
-	{@const height = compact ? 'h-9' : 'pointer-coarse:h-11'}
+	{const height = $derived(compact ? 'h-9' : 'pointer-coarse:h-11')}
 	<Button href={downloadUrl(backup.id)} download variant="default" class={height}>
 		<Download class="size-4" aria-hidden="true" />Download
 	</Button>

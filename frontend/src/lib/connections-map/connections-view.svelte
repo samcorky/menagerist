@@ -264,7 +264,7 @@
 	</ConnectionsCanvas>
 	<ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label="Item types on the map">
 		{#each typeCounts(result.items) as { type, count } (type)}
-			{@const look = appearanceOf(type, shown.types)}
+			{const look = $derived(appearanceOf(type, shown.types))}
 			<li class="flex items-center gap-1.5">
 				<TypeIcon icon={look.icon} colour={display.colour ? look.colour : null} />
 				{type ? shown.names.short(type) : 'No item type'}

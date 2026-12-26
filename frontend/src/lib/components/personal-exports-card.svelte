@@ -156,7 +156,7 @@
 		skeletons={1}
 	>
 		{#snippet row(item)}
-			{@const created = formatDateTime(item.created_at)}
+			{const created = $derived(formatDateTime(item.created_at))}
 			<Table.Row>
 				<Table.Cell class="font-medium" title={created.utc}>{created.local}</Table.Cell>
 				<Table.Cell class="text-muted-foreground">{formatExportSize(item.size)}</Table.Cell>
@@ -183,7 +183,7 @@
 			</Table.Row>
 		{/snippet}
 		{#snippet card(item)}
-			{@const created = formatDateTime(item.created_at)}
+			{const created = $derived(formatDateTime(item.created_at))}
 			<Card.Root>
 				<Card.Content
 					class="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between"

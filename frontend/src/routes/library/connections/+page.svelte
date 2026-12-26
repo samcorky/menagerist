@@ -445,8 +445,8 @@
 <!-- What the connection is: its name with which way it runs, how the other end reads it, and the
 	details its type highlights. -->
 {#snippet connection(edge: EdgeResponse)}
-	{@const type = typesBySlug.get(edge.type)}
-	{@const back = type?.reverse_label ?? null}
+	{const type = $derived(typesBySlug.get(edge.type))}
+	{const back = $derived(type?.reverse_label ?? null)}
 	<span class="block min-w-0">
 		<span class="flex items-center gap-1.5 font-medium">
 			{type ? familyLabel(type, types) : edge.type}
@@ -504,8 +504,8 @@
 {/snippet}
 
 {#snippet end(id: string)}
-	{@const item = items[id]}
-	{@const look = typeLook(item?.type, itemTypes)}
+	{const item = $derived(items[id])}
+	{const look = $derived(typeLook(item?.type, itemTypes))}
 	<a
 		href={resolve('/items/[id]', { id })}
 		class="flex min-w-0 items-center gap-2.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"

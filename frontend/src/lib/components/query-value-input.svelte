@@ -237,7 +237,7 @@
 )}
 	<div role="group" aria-label={ariaLabel} class="flex flex-wrap gap-2">
 		{#each [...selected.filter((s) => !options.includes(s)), ...options] as option (option)}
-			{@const active = selected.includes(option)}
+			{const active = $derived(selected.includes(option))}
 			<button
 				type="button"
 				aria-pressed={active}
@@ -255,7 +255,7 @@
 {/snippet}
 
 {#snippet dateOperand(operand: unknown, ariaLabel: string, set: SetOperand, f?: FieldInfo)}
-	{@const mode = isRel(operand) ? relativeParts(operand).mode : 'date'}
+	{const mode = $derived(isRel(operand) ? relativeParts(operand).mode : 'date')}
 	<div class="flex min-w-0 flex-wrap items-center gap-2">
 		{#if mode !== 'date'}
 			<Input
@@ -281,7 +281,7 @@
 			{/each}
 		</NativeSelect.Root>
 		{#if mode === 'date'}
-			{@const Widget = f ? coreForProp(f.prop)?.InputWidget : undefined}
+			{const Widget = $derived(f ? coreForProp(f.prop)?.InputWidget : undefined)}
 			<div class="min-w-40 flex-1">
 				{#if f && f.kind === 'partialdate' && Widget}
 					<Widget
@@ -307,7 +307,7 @@
 	{#if f.kind === 'date' || f.kind === 'partialdate'}
 		{@render dateOperand(operand, ariaLabel, set, f)}
 	{:else}
-		{@const Widget = coreForProp(f.prop)?.InputWidget}
+		{const Widget = $derived(coreForProp(f.prop)?.InputWidget)}
 		{#if Widget}
 			<div class="flex min-w-0 flex-1">
 				<Widget
@@ -369,7 +369,7 @@
 		/>
 	{:else if condition.kind === 'date'}
 		{#if condition.op === 'between'}
-			{@const [from, to] = rangeOf(condition.value)}
+			{const [from, to] = $derived(rangeOf(condition.value))}
 			{@render dateOperand(from, `${label} from`, (o, d) => setEnd(0, o, d))}
 			<span class="text-sm text-muted-foreground">and</span>
 			{@render dateOperand(to, `${label} to`, (o, d) => setEnd(1, o, d))}
@@ -458,7 +458,7 @@
 	{:else if condition.kind === 'collection'}
 		<div role="group" aria-label={label} class="flex flex-wrap gap-2">
 			{#each chosenCollections as id (id)}
-				{@const collectionName = collectionLabel(view.collections, id)}
+				{const collectionName = $derived(collectionLabel(view.collections, id))}
 				<span
 					class="flex max-w-full min-w-0 items-center rounded-full border border-input bg-secondary pl-3 text-sm text-secondary-foreground"
 				>
@@ -514,7 +514,7 @@
 		{/if}
 	{:else if field && condition.kind === 'field'}
 		{#if shape === 'range'}
-			{@const [from, to] = rangeOf(condition.value)}
+			{const [from, to] = $derived(rangeOf(condition.value))}
 			{@render operandInput(field, from, `${label} from`, (o, d) => setEnd(0, o, d))}
 			<span class="text-sm text-muted-foreground">and</span>
 			{@render operandInput(field, to, `${label} to`, (o, d) => setEnd(1, o, d))}
@@ -525,7 +525,7 @@
 		{:else if shape === 'area'}
 			<AreaInput value={condition.value} {label} onchange={(v) => setValue(v, false)} />
 		{:else if shape === 'multi'}
-			{@const selected = stringList(condition.value)}
+			{const selected = $derived(stringList(condition.value))}
 			{@render chips(fieldOptions(field), selected, label, (o) => toggleListValue(selected, o))}
 		{:else if shape === 'list'}
 			<Input
@@ -561,7 +561,7 @@
 			{/if}
 		{/if}
 		{#if canRef}
-			{@const comparing = isRef(condition.value)}
+			{const comparing = $derived(isRef(condition.value))}
 			<Button
 				variant="outline"
 				size="sm"

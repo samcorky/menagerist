@@ -432,8 +432,8 @@
 </script>
 
 {#snippet actions(job: JobResponse, inTable: boolean)}
-	{@const active = activeRun(job)}
-	{@const size = inTable ? 'h-9 w-full px-3' : 'pointer-coarse:h-11 flex-1'}
+	{const active = $derived(activeRun(job))}
+	{const size = $derived(inTable ? 'h-9 w-full px-3' : 'pointer-coarse:h-11 flex-1')}
 	<div
 		class={inTable ? 'grid grid-cols-[6.5rem_9rem_9rem] justify-end gap-1' : 'flex flex-wrap gap-2'}
 	>
@@ -489,7 +489,7 @@
 {/snippet}
 
 {#snippet lastRun(job: JobResponse)}
-	{@const live = activeRun(job)}
+	{const live = $derived(activeRun(job))}
 	{#if live?.progress}
 		<div class="mb-2 space-y-1">
 			<ProgressBar compact percent={percentOf(live.progress)} label={`Progress of ${job.title}`} />
@@ -497,7 +497,7 @@
 		</div>
 	{/if}
 	{#if job.last_run}
-		{@const stopped = runProgressText(job.last_run)}
+		{const stopped = $derived(runProgressText(job.last_run))}
 		<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
 			<Badge variant={badgeVariant(job.last_run.status)}>
 				{runStatusLabel(job.last_run.status)}
@@ -513,13 +513,13 @@
 {/snippet}
 
 {#snippet scheduleEditor(job: JobResponse)}
-	{@const setting = scheduleSetting(job)}
-	{@const widget = setting ? scheduleWidget(setting) : null}
+	{const setting = $derived(scheduleSetting(job))}
+	{const widget = $derived(setting ? scheduleWidget(setting) : null)}
 	{#if setting && widget}
-		{@const Input = widget.core.InputWidget}
-		{@const isSaving = saving === setting.key}
+		{const Input = $derived(widget.core.InputWidget)}
+		{const isSaving = $derived(saving === setting.key)}
 		<div class="space-y-3">
-			<div class:opacity-60={isSaving}>
+			<div class={isSaving ? 'opacity-60' : undefined}>
 				<Input
 					value={drafts[setting.key]}
 					onChange={(value) => {
@@ -569,9 +569,9 @@
 {/snippet}
 
 {#snippet detail(job: JobResponse)}
-	{@const panel = panels[job.job_key]}
+	{const panel = $derived(panels[job.job_key])}
 	{#if panel === 'runs'}
-		{@const hist = history[job.job_key]}
+		{const hist = $derived(history[job.job_key])}
 		{#if hist?.error}
 			<Alert.Root variant="destructive">
 				<Alert.Description>{hist.error}</Alert.Description>
@@ -591,7 +591,7 @@
 		{:else if hist.runs}
 			<ul class="divide-y rounded-lg border bg-card" aria-label={`Recent runs of ${job.title}`}>
 				{#each hist.runs as run (run.id)}
-					{@const duration = runDuration(run)}
+					{const duration = $derived(runDuration(run))}
 					<li class="flex flex-col gap-1 px-3 py-2 text-sm">
 						<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 							<Badge variant={badgeVariant(run.status)}>{runStatusLabel(run.status)}</Badge>
@@ -664,8 +664,8 @@
 >
 	<ResponsiveDialog.Content title={`Run "${optioning?.title ?? ''}" now`} size="sm">
 		{#if optioning}
-			{@const job = optioning}
-			{@const fixed = describeRequirements(job)}
+			{const job = $derived(optioning)}
+			{const fixed = $derived(describeRequirements(job))}
 			<ResponsiveDialog.Description>
 				{job.description}
 				{#if fixed}
@@ -765,7 +765,7 @@
 				})}
 			>
 				{#snippet row(job)}
-					{@const setting = scheduleSetting(job)}
+					{const setting = $derived(scheduleSetting(job))}
 					<Table.Row id={jobId(job.job_key)} tabindex={-1} class={markClass(job)}>
 						<Table.Head scope="row" class="h-auto max-w-xs px-4 py-3 align-top whitespace-normal">
 							<div class="font-medium">{job.title}</div>
@@ -792,7 +792,7 @@
 					{/if}
 				{/snippet}
 				{#snippet card(job)}
-					{@const setting = scheduleSetting(job)}
+					{const setting = $derived(scheduleSetting(job))}
 					<Card.Root class={markClass(job)}>
 						<Card.Content class="flex flex-col gap-3 p-4">
 							<div class="space-y-0.5">

@@ -138,7 +138,7 @@
 							<h3 class="text-sm font-medium">{group.label}</h3>
 							<ul class="space-y-1">
 								{#each group.entries as entry (entry.id)}
-									{@const note = entryNote(entry)}
+									{const note = $derived(entryNote(entry))}
 									<li class="flex items-center gap-2 rounded-md border border-input p-2">
 										<div class="min-w-0 flex-1">
 											<p class="truncate text-sm font-medium">{entry.title}</p>

@@ -45,7 +45,7 @@
 		<Table.Header class="bg-muted/40">
 			<Table.Row class="hover:bg-transparent">
 				{#each columns as column (column.label)}
-					{@const key = onsort ? column.sortKey : undefined}
+					{const key = $derived(onsort ? column.sortKey : undefined)}
 					<Table.Head
 						scope="col"
 						aria-sort={key ? ariaSort(sort, key) : undefined}

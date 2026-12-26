@@ -1148,17 +1148,19 @@
 
 {#snippet viewFields()}
 	{#snippet attrField(key: string, prop: JsonSchemaProperty)}
-		{@const computed = computedByKey.get(key)}
+		{const computed = $derived(computedByKey.get(key))}
 		<!-- A computed field has no stored value: the server works it out, and says when it cannot. -->
-		{@const progress = fieldProgress(prop, fieldValueOf)}
-		{@const rawValue = computed
-			? computed.value === null
-				? undefined
-				: computed
-			: attributeRows.find((r) => r.key === key)?.value}
+		{const progress = $derived(fieldProgress(prop, fieldValueOf))}
+		{const rawValue = $derived(
+			computed
+				? computed.value === null
+					? undefined
+					: computed
+				: attributeRows.find((r) => r.key === key)?.value
+		)}
 		{#if (rawValue !== undefined || progress) && readPropMeta(prop).hide_in_view !== true}
-			{@const desc = coreForProp(prop)}
-			{@const ViewWidget = desc?.ViewWidget}
+			{const desc = $derived(coreForProp(prop))}
+			{const ViewWidget = $derived(desc?.ViewWidget)}
 			<!-- A location carries a map, which on a phone needs the whole width. -->
 			<div
 				class="flex gap-2 {desc?.kind === 'location'
@@ -1220,10 +1222,14 @@
 {/snippet}
 
 {#snippet connectionGroup(group: (typeof connectionGroups)[number], level: 'h3' | 'h4')}
-	{@const addable = edgeChoices.find(
-		(c) => c.typeSlug === group.slug && (!group.directed || c.reverse !== group.outgoing)
+	{const addable = $derived(
+		edgeChoices.find(
+			(c) => c.typeSlug === group.slug && (!group.directed || c.reverse !== group.outgoing)
+		)
 	)}
-	{@const shown = expandedGroups.has(group.key) ? group.edges : group.edges.slice(0, GROUP_PREVIEW)}
+	{const shown = $derived(
+		expandedGroups.has(group.key) ? group.edges : group.edges.slice(0, GROUP_PREVIEW)
+	)}
 	<section class="space-y-2" aria-labelledby="group-{group.key}">
 		<div class="flex items-center justify-between gap-2">
 			<svelte:element this={level} id="group-{group.key}" class="text-sm font-medium">
@@ -1247,8 +1253,8 @@
 			class="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] sm:overflow-visible sm:px-0"
 		>
 			{#each shown as edge (edge.id)}
-				{@const et = edgeTypesById.get(edge.type)}
-				{@const other = nodesById.get(otherNodeId(edge))}
+				{const et = $derived(edgeTypesById.get(edge.type))}
+				{const other = $derived(nodesById.get(otherNodeId(edge)))}
 				<li class="flex sm:min-w-0">
 					<ConnectionCard
 						repeated={edges.some(
@@ -1739,7 +1745,7 @@
 								{#if selectedTargets.length > 0}
 									<ul class="flex flex-wrap gap-1.5">
 										{#each selectedTargets as target (target.id)}
-											{@const look = itemTypeLook(target.type, nodeTypes)}
+											{const look = $derived(itemTypeLook(target.type, nodeTypes))}
 											<li>
 												<Badge variant="secondary" class="pr-1">
 													{#if look}

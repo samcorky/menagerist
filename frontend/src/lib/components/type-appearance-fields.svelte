@@ -187,7 +187,7 @@
 				class="mt-2 grid max-h-56 grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))] gap-1 overflow-y-auto overscroll-contain"
 			>
 				{#each results as name, index (name)}
-					{@const Glyph = TYPE_ICONS[name]}
+					{const Glyph = $derived(TYPE_ICONS[name])}
 					<button
 						type="button"
 						aria-label={name}

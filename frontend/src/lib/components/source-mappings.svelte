@@ -32,7 +32,7 @@
 	</summary>
 	<ul aria-label="Saved mappings for {sourceName}" class="space-y-2 pt-1">
 		{#each entries as [sourceField, target] (sourceField)}
-			{@const name = sourceFieldName(sourceField)}
+			{const name = $derived(sourceFieldName(sourceField))}
 			<li class="flex flex-wrap items-center gap-x-2 gap-y-1">
 				<span class="min-w-24 basis-full break-words sm:grow sm:basis-0">{name}</span>
 				<ArrowRight

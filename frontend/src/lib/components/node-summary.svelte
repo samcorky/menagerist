@@ -37,7 +37,7 @@
 		]}
 	>
 		{#each items as item (item.key)}
-			{@const Widget = coreForProp(item.prop)?.SummaryWidget}
+			{const Widget = $derived(coreForProp(item.prop)?.SummaryWidget)}
 			<Tooltip.Root>
 				<Tooltip.Trigger>
 					{#snippet child({ props })}

@@ -37,7 +37,7 @@
 
 <!-- Items already matched to the record: a warning, never a block, as two copies are normal. -->
 {#snippet owned(match: CaptureMatch)}
-	{@const ids = match.record.item_ids}
+	{const ids = $derived(match.record.item_ids)}
 	{#if ids.length > 0}
 		<p class="text-xs">
 			You may already own this.
@@ -96,7 +96,7 @@
 		{/if}
 	</div>
 {:else if matcher.chosen}
-	{@const match = matcher.chosen}
+	{const match = $derived(matcher.chosen)}
 	<div class="space-y-1 rounded-lg border border-border p-3" role="status">
 		<div class="flex items-start justify-between gap-2">
 			<div class="min-w-0">

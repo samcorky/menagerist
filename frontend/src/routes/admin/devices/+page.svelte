@@ -220,12 +220,14 @@
 			skeletonClass="h-16"
 		>
 			{#snippet row(session)}
-				{@const described = describeDevice({
-					userAgent: session.user_agent,
-					platform: session.client_platform,
-					mobile: session.client_mobile,
-					displayMode: session.display_mode
-				})}
+				{const described = $derived(
+					describeDevice({
+						userAgent: session.user_agent,
+						platform: session.client_platform,
+						mobile: session.client_mobile,
+						displayMode: session.display_mode
+					})
+				)}
 				<Table.Row>
 					<Table.Cell class="font-medium">
 						<div class="flex items-center gap-2">

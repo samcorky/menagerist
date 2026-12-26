@@ -248,7 +248,7 @@
 	{:then cover}
 		{#if cover?.thumb}
 			{#if hiRes && cover.full !== cover.thumb}
-				{@const sized = cover.width !== undefined && cover.height !== undefined}
+				{const sized = $derived(cover.width !== undefined && cover.height !== undefined)}
 				<div class="grid {cls}">
 					{#if !thumbLoaded}
 						{@render waiting(true, sized)}

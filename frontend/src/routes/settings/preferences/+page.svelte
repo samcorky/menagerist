@@ -198,8 +198,8 @@
 				</h2>
 				<ul class="divide-y rounded-xl border bg-card">
 					{#each activeGroup.items as item (item.key)}
-						{@const widget = widgetFor(item)}
-						{@const busy = saving.includes(item.key)}
+						{const widget = $derived(widgetFor(item))}
+						{const busy = $derived(saving.includes(item.key))}
 						<li
 							class="grid gap-x-8 gap-y-2 px-4 py-3 transition-colors duration-700 motion-reduce:transition-none lg:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] {highlighted ===
 							item.key
@@ -232,10 +232,9 @@
 							</div>
 							<div class="flex items-center gap-2">
 								{#if widget}
-									{@const Input = widget.core.InputWidget}
+									{const Input = $derived(widget.core.InputWidget)}
 									<fieldset
-										class="flex min-w-0 flex-1"
-										class:opacity-60={busy}
+										class={['flex min-w-0 flex-1', busy && 'opacity-60']}
 										disabled={offline || busy}
 									>
 										<Input

@@ -53,7 +53,7 @@
 {:else}
 	<div role="group" aria-label={ariaLabel} class="flex flex-wrap gap-2">
 		{#each entries as entry (entry.value)}
-			{@const active = selected.includes(entry.value)}
+			{const active = $derived(selected.includes(entry.value))}
 			<button
 				type="button"
 				aria-pressed={active}

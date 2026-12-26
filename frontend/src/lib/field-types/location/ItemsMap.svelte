@@ -378,7 +378,7 @@
 				</div>
 				<ul>
 					{#each picked.items as item (item.id)}
-						{@const detail = details[item.id]}
+						{const detail = $derived(details[item.id])}
 						<li>
 							<a
 								href={resolve('/items/[id]', { id: item.id })}

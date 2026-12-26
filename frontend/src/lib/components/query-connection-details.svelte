@@ -62,12 +62,12 @@
 		<p class="text-sm font-medium">Where the connection…</p>
 		<ul class="flex flex-col gap-2">
 			{#each rows as row, index (index)}
-				{@const label = `${name}, connection detail ${index + 1}`}
+				{const label = $derived(`${name}, connection detail ${index + 1}`)}
 				<li class="flex flex-wrap items-start gap-2">
 					{#if isGroup(row) || row.kind !== 'field'}
 						<p class="flex-1 text-sm text-muted-foreground">A combined rule, kept as saved.</p>
 					{:else}
-						{@const field = fieldOf(row, catalogue)}
+						{const field = $derived(fieldOf(row, catalogue))}
 						<NativeSelect.Root
 							class="min-w-0 flex-1 basis-36 sm:max-w-48 [&_select]:h-9"
 							aria-label="{label}, field"

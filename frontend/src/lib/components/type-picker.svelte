@@ -113,7 +113,7 @@
 	{:else if item.value.startsWith(CREATE_PREFIX)}
 		<Plus class="size-4 shrink-0 text-muted-foreground" />
 	{:else}
-		{@const look = appearanceOf(item.value, types)}
+		{const look = $derived(appearanceOf(item.value, types))}
 		<TypeIcon icon={look.icon} colour={look.colour} class="size-4 text-base" />
 	{/if}
 {/snippet}

@@ -463,10 +463,10 @@
 			</Card.Content>
 		</Card.Root>
 	{:else if readiness}
-		{@const displayStatus = databaseUnreachable ? 'fail' : (detail?.status ?? readiness)}
-		{@const isPass = displayStatus === 'pass'}
-		{@const isWarning = displayStatus === 'warn'}
-		{@const StatusIcon = statusIcon(displayStatus)}
+		{const displayStatus = $derived(databaseUnreachable ? 'fail' : (detail?.status ?? readiness))}
+		{const isPass = $derived(displayStatus === 'pass')}
+		{const isWarning = $derived(displayStatus === 'warn')}
+		{const StatusIcon = $derived(statusIcon(displayStatus))}
 		<Card.Root
 			class={isPass
 				? 'border-emerald-500/30 bg-emerald-500/5 shadow-sm'
@@ -548,15 +548,15 @@
 			</div>
 		{/if}
 
-		{@const hasSide = (showDetail && browserCheck) || buildInfo?.release || buildInfo}
+		{const hasSide = $derived((showDetail && browserCheck) || buildInfo?.release || buildInfo)}
 		<div class={['grid items-start gap-4', hasSide && '2xl:grid-cols-[minmax(0,1fr)_22rem]']}>
 			<div class="gap-4 xl:columns-2">
 				{#each groups as [groupKey, checks] (groupKey)}
-					{@const anchorIds = checkAnchorIds(groupKey, checks)}
-					{@const GroupIcon = groupIcon(groupKey)}
-					{@const groupHealth = groupStatus(checks)}
-					{@const GroupStatusIcon = statusIcon(groupHealth)}
-					{@const isOpen = openGroups.get(groupKey) ?? false}
+					{const anchorIds = $derived(checkAnchorIds(groupKey, checks))}
+					{const GroupIcon = $derived(groupIcon(groupKey))}
+					{const groupHealth = $derived(groupStatus(checks))}
+					{const GroupStatusIcon = $derived(statusIcon(groupHealth))}
+					{const isOpen = $derived(openGroups.get(groupKey) ?? false)}
 					<Card.Root
 						class="mb-4 break-inside-avoid overflow-hidden border-border/70 bg-card shadow-sm"
 					>
@@ -619,8 +619,8 @@
 							<Collapsible.Content>
 								<Card.Content class="space-y-3 p-4">
 									{#each checks as { label, obs }, index (`${label}-${index}`)}
-										{@const MetricIcon = metricIcon(label)}
-										{@const MetricStatusIcon = statusIcon(obs.status)}
+										{const MetricIcon = $derived(metricIcon(label))}
+										{const MetricStatusIcon = $derived(statusIcon(obs.status))}
 										<div
 											id={anchorIds[index]}
 											tabindex="-1"
@@ -654,7 +654,7 @@
 														{obs.output}
 													</p>
 													{#if obs.status !== 'pass'}
-														{@const link = relatedLink(obs.links, window.location.origin)}
+														{const link = $derived(relatedLink(obs.links, window.location.origin))}
 														{#if link}
 															<!-- eslint-disable svelte/no-navigation-without-resolve -- an in-app path is resolved here, an external address is not an app route -->
 															<a
@@ -695,7 +695,7 @@
 			</div>
 			<div class="flex flex-col gap-4">
 				{#if showDetail && browserCheck}
-					{@const check = browserCheck}
+					{const check = $derived(browserCheck)}
 					<Card.Root
 						class="overflow-hidden border-border/70 bg-card shadow-sm"
 						data-testid="browser-check"
@@ -712,7 +712,7 @@
 									<Card.Title class="text-base">Browser check</Card.Title>
 								</div>
 								{#if check.state === 'pass' || check.state === 'warn' || check.state === 'fail'}
-									{@const BrowserStatusIcon = statusIcon(check.state)}
+									{const BrowserStatusIcon = $derived(statusIcon(check.state))}
 									<Badge class={statusTone(check.state)}>
 										<BrowserStatusIcon class="size-3" />
 										{statusLabel(check.state)}

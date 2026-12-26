@@ -17,7 +17,7 @@
 	forgetWithType={(params) => (params.get('date')?.startsWith('item/') ? ['date'] : [])}
 >
 	{#snippet children(shown)}
-		{@const choices = timelineChoices(shown.params)}
+		{const choices = $derived(timelineChoices(shown.params))}
 		<Timeline
 			query={shown.query}
 			itemTypes={shown.types}

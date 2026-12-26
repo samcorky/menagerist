@@ -286,7 +286,7 @@
 					alsoMatched={other_items ?? 0}
 				>
 					{#snippet action({ describedby })}
-						{@const label = choiceWord}
+						{const label = $derived(choiceWord)}
 						<button
 							type="button"
 							class="shrink-0 rounded-md border px-3 py-1.5 text-sm font-medium after:absolute after:inset-0 focus-visible:outline-2 disabled:opacity-60 pointer-coarse:min-h-11"

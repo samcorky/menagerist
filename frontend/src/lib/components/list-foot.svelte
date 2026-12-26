@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Attachment } from 'svelte/attachments';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Spinner } from '$lib/components/ui/spinner/index.js';
 	import { RefreshCw } from '@lucide/svelte';
@@ -58,36 +59,35 @@
 		state === 'loading' ? 'Loading more…' : state === 'end' ? ending : ''
 	);
 
-	// `busy` is only there so the action hears when a page has arrived (see `update`).
-	function sentinel(node: HTMLElement, busy: boolean) {
-		let observer: IntersectionObserver | undefined;
-		void busy;
+	/**
+	 * Loads the next page when the foot comes near, while none is being read. Set up again when
+	 * a page has arrived: the foot may still be inside the margin (a tall window, or a short
+	 * page), and an observer only reports a change, so this looks again and keeps filling.
+	 */
+	function sentinel(busy: boolean): Attachment<HTMLElement> {
+		return (node) => {
+			if (busy) return;
+			let observer: IntersectionObserver | undefined;
 
-		// The margin follows the viewport, so a tall window loads further ahead than a phone.
-		// The scrolling container is the root, or the margin would not reach past its edge.
-		function observe() {
-			observer?.disconnect();
-			observer = new IntersectionObserver(
-				(entries) => {
-					if (entries[0].isIntersecting) onload();
-				},
-				{ root: scrollParent(node), rootMargin: loadAheadMargin(window.innerHeight) }
-			);
-			observer.observe(node);
-		}
+			// The margin follows the viewport, so a tall window loads further ahead than a phone.
+			// The scrolling container is the root, or the margin would not reach past its edge.
+			function observe() {
+				observer?.disconnect();
+				observer = new IntersectionObserver(
+					(entries) => {
+						if (entries[0].isIntersecting) onload();
+					},
+					{ root: scrollParent(node), rootMargin: loadAheadMargin(window.innerHeight) }
+				);
+				observer.observe(node);
+			}
 
-		observe();
-		window.addEventListener('resize', observe);
-		return {
-			// A page arrived and the foot may still be inside the margin (a tall window, or a
-			// short page): an observer only reports a change, so look again and keep filling.
-			update(next: boolean) {
-				if (!next) observe();
-			},
-			destroy() {
+			observe();
+			window.addEventListener('resize', observe);
+			return () => {
 				window.removeEventListener('resize', observe);
 				observer?.disconnect();
-			}
+			};
 		};
 	}
 </script>
@@ -96,7 +96,7 @@
 	{#if hasMore && !failed}
 		<!-- Only the sentinel is hidden from the reader; the live region below speaks for it. -->
 		<div
-			use:sentinel={loading}
+			{@attach sentinel(loading)}
 			data-testid="list-foot-sentinel"
 			aria-hidden="true"
 			class="flex justify-center"

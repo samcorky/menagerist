@@ -258,7 +258,7 @@
 				<p class="text-sm text-muted-foreground">The source doesn't link anything to this.</p>
 			{/if}
 			{#each groups as { group, offers, ways, creatable, fields, hasDetail, unseen, saved } (group.key)}
-				{@const shown = opened.has(group.key) ? offers : offers.slice(0, MOST_SHOWN)}
+				{const shown = $derived(opened.has(group.key) ? offers : offers.slice(0, MOST_SHOWN))}
 				<section aria-label={group.label} class="space-y-2">
 					<div class="flex flex-wrap items-center justify-between gap-2">
 						<h3 class="font-medium">{group.label}</h3>
@@ -280,7 +280,7 @@
 					</div>
 					<ul class="divide-y rounded-md border">
 						{#each shown as offer (offer.record.external_id)}
-							{@const name = `${id}-${group.key}-${offer.record.external_id}`}
+							{const name = $derived(`${id}-${group.key}-${offer.record.external_id}`)}
 							<li class="flex items-center gap-3 px-3 py-2 pointer-coarse:min-h-11">
 								<Checkbox
 									id={name}

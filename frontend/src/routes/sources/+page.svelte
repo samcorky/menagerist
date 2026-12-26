@@ -383,7 +383,7 @@
 		{:else}
 			<div class="flex flex-col gap-6">
 				{#each groups as group (`${group.provider}:${group.kind}`)}
-					{@const note = groupNote(group)}
+					{const note = $derived(groupNote(group))}
 					<section aria-label={groupHeading(group)} class="flex flex-col gap-2">
 						<h2 class="text-sm font-medium text-muted-foreground">{groupHeading(group)}</h2>
 						{#if note}

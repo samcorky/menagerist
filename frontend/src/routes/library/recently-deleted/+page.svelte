@@ -432,7 +432,7 @@
 				</Table.Row>
 			{/snippet}
 			{#snippet card(row)}
-				{@const type = deletedItemType(row.type, labels)}
+				{const type = $derived(deletedItemType(row.type, labels))}
 				<Card.Root>
 					<Card.Content
 						class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"

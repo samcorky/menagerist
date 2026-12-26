@@ -600,9 +600,9 @@
 		{#if shown.length > 0}
 			<ul class="divide-y rounded-xl border bg-card">
 				{#each inFamilyOrder(shown) as cat (cat.id)}
-					{@const subtypeCount = family.filter((c) => c.parent === cat.slug).length}
-					{@const look = appearanceOf(cat.slug, family)}
-					{@const underParent = !!cat.parent && shown.some((c) => c.slug === cat.parent)}
+					{const subtypeCount = $derived(family.filter((c) => c.parent === cat.slug).length)}
+					{const look = $derived(appearanceOf(cat.slug, family))}
+					{const underParent = $derived(!!cat.parent && shown.some((c) => c.slug === cat.parent))}
 					<li
 						class="flex items-center gap-2 px-3 py-2 sm:gap-3 {underParent
 							? 'bg-muted/20 pl-6 sm:pl-10'

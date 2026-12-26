@@ -28,8 +28,8 @@
 	{#if snapshot && snapshot.phases.length > 0}
 		<ol class="space-y-1.5 text-sm" aria-label="Steps">
 			{#each snapshot.phases as phase (phase.key)}
-				{@const mark = phaseMark(phase)}
-				{@const counted = phaseCounts(phase)}
+				{const mark = $derived(phaseMark(phase))}
+				{const counted = $derived(phaseCounts(phase))}
 				<li class="flex items-center gap-2" aria-current={mark === 'current' ? 'step' : undefined}>
 					{#if mark === 'done'}
 						<Check class="size-4 shrink-0 text-primary" aria-hidden="true" />
