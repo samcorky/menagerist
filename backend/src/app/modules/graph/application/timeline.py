@@ -2,26 +2,30 @@
 
 import uuid
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date  # noqa: TC003
 from typing import TYPE_CHECKING, Any, ClassVar, Final
 
 import structlog
 
-from app.modules.graph.application.field_kinds import kind_of
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.prepare_query import prepare_query, utc_today
-from app.modules.graph.application.schema_meta import archived_keys
+from app.modules.graph.application.schema_meta import (
+    COMPUTED,
+    NAMESPACE,
+    archived_keys,
+    property_value_type,
+)
 from app.modules.graph.application.type_catalogue import (
     load_edge_types,
     load_node_types,
 )
 from app.modules.graph.application.type_families import type_views
 from app.modules.graph.domain.errors import NodeNotFoundError
+from app.modules.graph.domain.expression import ValueType
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.query import InvalidQueryError, QueryWarning
 from app.modules.graph.domain.timeline import (
-    DATE_KINDS,
     DatedValue,
     DateField,
     DateOn,
@@ -39,6 +43,7 @@ from app.shared_kernel.access import Access, Content
 from app.shared_kernel.actor import Actor  # noqa: TC001
 from app.shared_kernel.cqrs import QueryHandler
 from app.shared_kernel.paging import Cursor, InvalidCursorError, SortOrder
+from app.shared_kernel.stored_query_limits import value_problem
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -139,6 +144,7 @@ class UndatedPage:
     nodes: list[Node]
     covers: dict[uuid.UUID, str]
     next: uuid.UUID | None
+    warnings: list[QueryWarning]
 
 
 def _date_fields_of(
@@ -147,13 +153,35 @@ def _date_fields_of(
     """The live date fields of each type, a column of a table included."""
     for slug, schema in schemas.items():
         for key, prop in _live_properties(schema):
-            if kind_of(prop) in DATE_KINDS:
-                yield DateField(on=on, type=slug, key=key)
+            label = _title(prop, key)
+            if _holds_a_date(prop):
+                yield DateField(on=on, type=slug, key=key, label=label)
             rows = prop.get("items")
             if isinstance(rows, dict):
                 for sub_key, column in _live_properties(rows):
-                    if kind_of(column) in DATE_KINDS:
-                        yield DateField(on=on, type=slug, key=key, sub_key=sub_key)
+                    if _holds_a_date(column):
+                        yield DateField(
+                            on=on,
+                            type=slug,
+                            key=key,
+                            sub_key=sub_key,
+                            label=f"{label}: {_title(column, sub_key)}",
+                        )
+
+
+def _title(prop: Mapping[str, Any], key: str) -> str:
+    title = prop.get("title")
+    return title if isinstance(title, str) and title.strip() else key
+
+
+def _holds_a_date(prop: dict[str, Any]) -> bool:
+    """Whether a field's own values are dates; a computed one has none stored."""
+    meta = prop.get(NAMESPACE)
+    computed = isinstance(meta, dict) and meta.get("kind") == COMPUTED
+    return not computed and property_value_type(prop) in (
+        ValueType.DATE,
+        ValueType.PARTIAL_DATE,
+    )
 
 
 def _live_properties(
@@ -194,8 +222,8 @@ class _TimelineRead[Q: WhoseDates, R](QueryHandler[GraphRepos, Q, R]):
 
     async def _of(
         self, query: WhoseDates, scope: ContentFilter
-    ) -> tuple[TimelineOf, list[QueryWarning]]:
-        """Resolve whose dates are asked for.
+    ) -> tuple[TimelineOf, tuple[DateField, ...], list[QueryWarning]]:
+        """Resolve whose dates are asked for, and every field there is to choose from.
 
         Raises:
             InvalidQueryError: For a malformed query.
@@ -212,21 +240,28 @@ class _TimelineRead[Q: WhoseDates, R](QueryHandler[GraphRepos, Q, R]):
         items, _ = type_views(await load_node_types(self._repos, scope))
         connections, _ = type_views(await load_edge_types(self._repos, scope))
         chosen = query.field
-        fields = tuple(
-            f
-            for f in (
-                *_date_fields_of(DateOn.ITEM, items),
-                *_date_fields_of(DateOn.CONNECTION, connections),
-            )
-            if chosen is None
-            or (f.on, f.key, f.sub_key) == (chosen.on, chosen.key, chosen.sub_key)
+        every = (
+            *_date_fields_of(DateOn.ITEM, items),
+            *_date_fields_of(DateOn.CONNECTION, connections),
         )
-        return TimelineOf(
-            fields=fields,
-            resolved=resolved,
-            about=query.about,
-            connected=query.connected,
-        ), warnings
+        extra_keys: frozenset[str] | None = None
+        fields = every
+        if chosen is not None:
+            wanted = (chosen.on, chosen.key, chosen.sub_key)
+            fields = tuple(f for f in every if (f.on, f.key, f.sub_key) == wanted)
+            own = chosen.on is DateOn.ITEM and not chosen.sub_key
+            extra_keys = frozenset({chosen.key} if own else ())
+        return (
+            TimelineOf(
+                fields=fields,
+                resolved=resolved,
+                about=query.about,
+                connected=query.connected,
+                extra_keys=extra_keys,
+            ),
+            every,
+            warnings,
+        )
 
     async def _shown(
         self, ids: Iterable[uuid.UUID | None], actor: Actor, scope: ContentFilter
@@ -273,7 +308,7 @@ class ListTimeline(_TimelineRead[ListTimelineQuery, TimelinePage]):
         order = SortOrder.DESC if query.newest_first else SortOrder.ASC
         after = _resume(query.after, order)
         scope = self.scope(actor)
-        of, warnings = await self._of(query, scope)
+        of, fields, warnings = await self._of(query, scope)
         found = await self._timeline.events(
             of,
             scope=scope,
@@ -299,7 +334,7 @@ class ListTimeline(_TimelineRead[ListTimelineQuery, TimelinePage]):
         )
         logger.debug("timeline listed", events=len(events))
         return TimelinePage(
-            events=events,
+            events=[_labelled(e, fields, shown.nodes) for e in events],
             items=shown,
             next=_position(events[-1], order) if more else None,
             warnings=warnings,
@@ -319,14 +354,14 @@ class SummariseTimeline(_TimelineRead[SummariseTimelineQuery, TimelineSummary]):
             NodeNotFoundError: If `about` is not one of the caller's live items.
         """
         scope = self.scope(actor)
-        of, warnings = await self._of(query, scope)
+        of, fields, warnings = await self._of(query, scope)
         periods = await self._timeline.counts(of, scope=scope, scale=query.scale)
         undated = await self._timeline.undated(of, scope=scope, limit=UNDATED_CAP + 1)
         return TimelineSummary(
             periods=periods,
             undated=min(len(undated), UNDATED_CAP),
             undated_capped=len(undated) > UNDATED_CAP,
-            fields=list(of.fields),
+            fields=list(fields),
             warnings=warnings,
         )
 
@@ -345,7 +380,7 @@ class ListUndated(_TimelineRead[ListUndatedQuery, UndatedPage]):
                 f"The limit must be 1 to {MAX_EVENTS}.", path="limit"
             )
         scope = self.scope(actor)
-        of, _ = await self._of(query, scope)
+        of, _, warnings = await self._of(query, scope)
         ids = await self._timeline.undated(
             of, scope=scope, limit=query.limit + 1, after=query.after
         )
@@ -355,7 +390,21 @@ class ListUndated(_TimelineRead[ListUndatedQuery, UndatedPage]):
             nodes=[shown.nodes[i] for i in page if i in shown.nodes],
             covers=shown.covers,
             next=page[-1] if len(ids) > query.limit else None,
+            warnings=warnings,
         )
+
+
+def _labelled(
+    event: DatedValue, fields: Iterable[DateField], nodes: Mapping[uuid.UUID, Node]
+) -> DatedValue:
+    """The event with what its field is called: by its type, or by the item alone."""
+    named = next((f for f in fields if f == event.field), None)
+    if named is None:
+        node = nodes.get(event.holder_id)
+        properties = ((node and node.extra_schema) or {}).get("properties", {})
+        label = _title(properties.get(event.field.key, {}), event.field.key)
+        named = replace(event.field, label=label)
+    return replace(event, field=named)
 
 
 def _position(event: DatedValue, order: SortOrder) -> Cursor:
@@ -367,6 +416,11 @@ def _position(event: DatedValue, order: SortOrder) -> Cursor:
     )
 
 
+def _is_storable(text: str) -> bool:
+    """Whether Postgres would take `text`: valid UTF-8 with no NUL."""
+    return value_problem(text, "It") is None
+
+
 def _resume(after: Cursor | None, order: SortOrder) -> DatedValue | None:
     """The event a cursor stands for: only what orders it matters."""
     if after is None:
@@ -374,7 +428,7 @@ def _resume(after: Cursor | None, order: SortOrder) -> DatedValue | None:
     if after.sort != _CURSOR_KEYS or after.order != (order, order):
         raise InvalidCursorError("The page cursor is from a different sort or order.")
     match after.values:
-        case (str(value), str(place)) if is_date(value):
+        case (str(value), str(place)) if is_date(value) and _is_storable(place):
             key, _, rest = place.partition("/")
             sub_key, _, position = rest.rpartition(":")
             if position.isascii() and position.isdigit() and len(position) <= 9:

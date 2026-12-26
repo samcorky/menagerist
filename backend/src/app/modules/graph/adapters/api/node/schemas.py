@@ -1169,6 +1169,7 @@ _TIMELINE_EVENT_EXAMPLE: dict[str, Any] = {
         "type": "signed-by",
         "key": "signed_on",
         "sub_key": "",
+        "label": "Signed on",
     },
     "position": 0,
     "item": {
@@ -1198,11 +1199,18 @@ class TimelineDateFieldResponse(BaseModel):
     type: str = Field(description="The slug of the item type or connection type.")
     key: str = Field(description="The field's key.")
     sub_key: str = Field(description="The column, for a table's; otherwise empty.")
+    label: str = Field(description="What the field is called.")
 
     @classmethod
     def from_domain(cls, field: DateField) -> TimelineDateFieldResponse:
         """Build a response from a `DateField`."""
-        return cls(on=field.on, type=field.type, key=field.key, sub_key=field.sub_key)
+        return cls(
+            on=field.on,
+            type=field.type,
+            key=field.key,
+            sub_key=field.sub_key,
+            label=field.label or field.key,
+        )
 
 
 class TimelineEventResponse(BaseModel):
@@ -1331,7 +1339,8 @@ class TimelineSummaryResponse(BaseModel):
         description="True when `undated` is a lower bound, not the exact count."
     )
     fields: list[TimelineDateFieldResponse] = Field(
-        description="The date fields there are to choose from."
+        description="The date fields types have, to choose from. An item's own beyond "
+        + "its type's are counted but not listed."
     )
     warnings: list[QueryWarningResponse] = Field(
         description="Parts of the query that no longer apply."
@@ -1364,6 +1373,7 @@ class UndatedResponse(BaseModel):
                 {
                     "items": [_TIMELINE_EVENT_EXAMPLE["item"]],
                     "next_cursor": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+                    "warnings": [],
                 }
             ]
         }
@@ -1374,12 +1384,23 @@ class UndatedResponse(BaseModel):
         description="Pass as `cursor` for the next page; null on the last."
     )
 
+    warnings: list[QueryWarningResponse] = Field(
+        description="Parts of the query that no longer apply."
+    )
+
     @classmethod
     def from_result(cls, page: UndatedPage) -> UndatedResponse:
         """Build a response from an `UndatedPage`."""
         shown = ShownItems(nodes={n.id: n for n in page.nodes}, covers=page.covers)
         items = (_shown_item(shown, node.id) for node in page.nodes)
-        return cls(items=[i for i in items if i is not None], next_cursor=page.next)
+        return cls(
+            items=[i for i in items if i is not None],
+            next_cursor=page.next,
+            warnings=[
+                QueryWarningResponse(path=w.path, message=w.message)
+                for w in page.warnings
+            ],
+        )
 
 
 class MapGroupResponse(BaseModel):

@@ -3540,6 +3540,7 @@
                       "date": "2023-05",
                       "field": {
                         "key": "signed_on",
+                        "label": "Signed on",
                         "on": "connection",
                         "sub_key": "",
                         "type": "signed-by"
@@ -3817,6 +3818,7 @@
                   "fields": [
                     {
                       "key": "signed_on",
+                      "label": "Signed on",
                       "on": "connection",
                       "sub_key": "",
                       "type": "signed-by"
@@ -4093,7 +4095,8 @@
                       "type": "poster"
                     }
                   ],
-                  "next_cursor": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b"
+                  "next_cursor": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+                  "warnings": []
                 }
               }
             }
@@ -77018,6 +77021,11 @@
             "type": "string",
             "title": "Sub Key",
             "description": "The column, for a table's; otherwise empty."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "What the field is called."
           }
         },
         "type": "object",
@@ -77025,13 +77033,15 @@
           "on",
           "type",
           "key",
-          "sub_key"
+          "sub_key",
+          "label"
         ],
         "title": "TimelineDateFieldResponse",
         "description": "The field a date is in.",
         "examples": [
           {
             "key": "signed_on",
+            "label": "Signed on",
             "on": "connection",
             "sub_key": "",
             "type": "signed-by"
@@ -77100,6 +77110,7 @@
             "date": "2023-05",
             "field": {
               "key": "signed_on",
+              "label": "Signed on",
               "on": "connection",
               "sub_key": "",
               "type": "signed-by"
@@ -77335,6 +77346,7 @@
                 "date": "2023-05",
                 "field": {
                   "key": "signed_on",
+                  "label": "Signed on",
                   "on": "connection",
                   "sub_key": "",
                   "type": "signed-by"
@@ -77452,7 +77464,7 @@
             },
             "type": "array",
             "title": "Fields",
-            "description": "The date fields there are to choose from."
+            "description": "The date fields types have, to choose from. An item's own beyond its type's are counted but not listed."
           },
           "warnings": {
             "items": {
@@ -77478,6 +77490,7 @@
             "fields": [
               {
                 "key": "signed_on",
+                "label": "Signed on",
                 "on": "connection",
                 "sub_key": "",
                 "type": "signed-by"
@@ -77833,12 +77846,21 @@
             ],
             "title": "Next Cursor",
             "description": "Pass as `cursor` for the next page; null on the last."
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/QueryWarningResponse"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Parts of the query that no longer apply."
           }
         },
         "type": "object",
         "required": [
           "items",
-          "next_cursor"
+          "next_cursor",
+          "warnings"
         ],
         "title": "UndatedResponse",
         "description": "A page of the matching items that have no date.",
@@ -77851,7 +77873,8 @@
                 "type": "poster"
               }
             ],
-            "next_cursor": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b"
+            "next_cursor": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+            "warnings": []
           }
         ]
       },

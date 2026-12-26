@@ -26,8 +26,11 @@ from app.modules.graph.adapters.persistence.models import EdgeModel, NodeModel
 from app.modules.graph.adapters.persistence.query_env import QueryEnv
 from app.modules.graph.adapters.persistence.query_sql import compile_where
 from app.modules.graph.adapters.persistence.reach_sql import execute_walk
+from app.modules.graph.adapters.persistence.search_sql import prepare_for_text
+from app.modules.graph.application.schema_meta import NAMESPACE
 from app.modules.graph.domain.query import ConnectionCondition, walk_conditions
 from app.modules.graph.domain.timeline import (
+    DATE_KINDS,
     DatedValue,
     DateField,
     DateOn,
@@ -154,6 +157,58 @@ def _dated(
     ]
 
 
+def _beyond_type(
+    holders: Select[Any], of: TimelineOf, nothing: ColumnElement[Any]
+) -> Select[*tuple[Any, ...]]:
+    """Read each date in the fields that one item has beyond its type's."""
+    properties = NodeModel.extra_schema["properties"]
+    extra = (
+        func.jsonb_each(
+            case(
+                (func.jsonb_typeof(properties) == "object", properties),
+                else_=cast(literal("{}", Text), JSONB),
+            )
+        )
+        .table_valued(column("key", Text), column("value", JSONB), name="extra")
+        .render_derived()
+    )
+    meta = extra.c.value[NAMESPACE]
+    value = NodeModel.attributes[extra.c.key]
+    text = value.astext.collate(_C)
+    item_type = func.coalesce(NodeModel.type, "")
+    # One the type has as well is read with the type's.
+    typed = [
+        (f.type, f.key) for f in of.fields if f.on is DateOn.ITEM and not f.sub_key
+    ]
+    wanted = [
+        NodeModel.extra_schema.is_not(None),
+        meta["kind"].astext.in_(sorted(DATE_KINDS)),
+        func.coalesce(meta["archived"].astext, "false") != "true",
+        func.jsonb_typeof(value) == "string",
+        text.regexp_match(PARTIAL_DATE_PATTERN),
+    ]
+    if typed:
+        wanted.append(tuple_(item_type, extra.c.key).not_in(typed))
+    if of.extra_keys is not None:
+        wanted.append(extra.c.key.in_(sorted(of.extra_keys)))
+    return (
+        holders.join(extra, literal(True))
+        .where(*wanted)
+        .with_only_columns(
+            literal(DateOn.ITEM.value, Text).label("on"),
+            NodeModel.id.label("holder"),
+            item_type.label("type"),
+            extra.c.key.label("key"),
+            literal("", Text).label("sub_key"),
+            literal(0, Integer).label("position"),
+            text.label("value"),
+            nothing.label("source"),
+            nothing.label("target"),
+            maintain_column_froms=True,
+        )
+    )
+
+
 class SqlAlchemyTimelineRepository:
     """Postgres-backed `TimelineRepository`, reading dates from the rows that hold them.
 
@@ -247,6 +302,8 @@ class SqlAlchemyTimelineRepository:
                 (EdgeModel.source_id, EdgeModel.target_id),
             ),
         ]
+        if of.extra_keys is None or of.extra_keys:
+            reads.append(_beyond_type(items, of, nothing))
         return union_all(*reads).cte("dates") if reads else None
 
     async def _run(self, stmt: Executable, of: TimelineOf) -> Result[Any]:
@@ -254,8 +311,10 @@ class SqlAlchemyTimelineRepository:
 
         A query that follows several hops runs under the walk time limit.
         """
-        for setting in ("plan_cache_mode = force_custom_plan", "jit = off"):
-            await self._session.execute(text_clause(f"SET LOCAL {setting}"))
+        await prepare_for_text(self._session)
+        await self._session.execute(
+            text_clause("SET LOCAL plan_cache_mode = force_custom_plan")
+        )
         if any(
             isinstance(condition, ConnectionCondition) and condition.depth > 1
             for _, condition in walk_conditions(of.resolved.query.where)
@@ -289,7 +348,9 @@ class SqlAlchemyTimelineRepository:
         keys = (value, dates.c.holder, place)
         stmt = select(dates)
         if span.start is not None:
-            stmt = stmt.where(value >= span.start)
+            # A year or a month counts as its first day.
+            first_day = value + func.substr("-01-01", func.length(value) - 3)
+            stmt = stmt.where(first_day.collate(_C) >= span.start)
         if span.end is not None:
             stmt = stmt.where(func.left(value, len(span.end)).collate(_C) <= span.end)
         if after is not None:

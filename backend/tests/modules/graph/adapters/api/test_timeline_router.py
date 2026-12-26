@@ -102,6 +102,7 @@ def test_a_poster_is_shown_gaining_its_signatures(shelf: Shelf) -> None:
         "type": "signed-by",
         "key": "signed_on",
         "sub_key": "",
+        "label": "signed_on",
     }
     newest = shelf.ask(about=shelf.poster)["events"]
     assert [e["date"] for e in newest] == ["2023-05-01", "2019-10", "1979"]

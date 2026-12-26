@@ -31,6 +31,7 @@ from app.modules.graph.domain.timeline import DateOn, Span, TimelineScale
 from app.modules.graph.ports.item_covers import CoverThumbnail
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
+from app.shared_kernel.field_shapes import PARTIAL_DATE_PATTERN
 from app.shared_kernel.paging import Cursor, InvalidCursorError, SortOrder
 
 if TYPE_CHECKING:
@@ -53,12 +54,19 @@ FILM: dict[str, Any] = {
             "type": "array",
             "items": {
                 "type": "object",
-                "properties": {"on": _date("date"), "where": {"type": "string"}},
+                "properties": {
+                    "on": {**_date("date"), "title": "On"},
+                    "where": {"type": "string"},
+                },
             },
+            "title": "Shown",
         },
     },
 }
-SIGNED: dict[str, Any] = {"type": "object", "properties": {"signed_on": _date()}}
+SIGNED: dict[str, Any] = {
+    "type": "object",
+    "properties": {"signed_on": {**_date(), "title": "Signed on"}},
+}
 
 
 class _Covers:
@@ -189,6 +197,67 @@ async def test_one_field_can_be_chosen(world: World) -> None:
     assert await only(DateOn.ITEM, "signed_on") == []
 
 
+async def test_the_fields_to_choose_from_are_all_there_whichever_is(
+    world: World,
+) -> None:
+    """With what people call them, a table's by both names."""
+    chosen = ChosenField(on=DateOn.CONNECTION, key="signed_on")
+    fields = (await world.summary(field=chosen)).fields
+    assert {f.label for f in fields if f.type != "short"} == {
+        "released",
+        "Shown: On",
+        "Signed on",
+    }
+
+
+async def test_an_event_says_what_its_date_is_called(world: World) -> None:
+    """By the type, or by the item for a field that it alone has."""
+    own = {
+        "type": "object",
+        "properties": {
+            "restored": {
+                "type": "string",
+                "title": "Restored",
+                "x-menagerist": {"kind": "date"},
+            }
+        },
+    }
+    poster = Node.create(
+        owner_id=ME.id,
+        name="Poster",
+        attributes={"restored": "2020-05-01"},
+        extra_schema=own,
+    )
+    await world.repos.nodes.add(poster)
+    await world.signed(poster, await world.item("Ridley"), "2001")
+
+    async def labels(**options: Any) -> list[str]:  # noqa: ANN401
+        page = await world.list(about=poster.id, **options)
+        return [event.field.label for event in page.events]
+
+    assert await labels() == ["Signed on", "Restored"]
+    only = ChosenField(on=DateOn.ITEM, key="restored")
+    assert await labels(field=only) == ["Restored"]
+
+
+async def test_a_date_field_is_known_by_its_shape_too(world: World) -> None:
+    """One made through the API may not say its kind; a computed one is not stored."""
+    shapes = {
+        "type": "object",
+        "properties": {
+            "made": {"type": "string", "pattern": PARTIAL_DATE_PATTERN},
+            "worked_out": {"x-menagerist": {"kind": "computed", "result": "date"}},
+        },
+    }
+    await world.repos.node_types.add(
+        NodeType.create(
+            owner_id=ME.id, slug="mug", label="Mug", attributes_schema=shapes
+        )
+    )
+    await world.item("Mug", "mug", made="1999", worked_out="2000")
+    assert _dates(await world.list()) == ["1999"]
+
+
 async def test_an_event_names_its_items_with_their_covers(world: World) -> None:
     """Both ends of a connection, on the page they are on."""
     poster, person = await world.item("Poster"), await world.item("Ridley")
@@ -234,6 +303,7 @@ async def test_pages_follow_one_another(world: World, newest_first: bool) -> Non
         (("value", "place"), ("1979", "released/:9999999999")),
         (("value", "place"), (1979, "released/:000000")),
         (("name", "place"), ("1979", "released/:000000")),
+        (("value", "place"), ("1979", "a\x00/:000000")),
     ],
 )
 async def test_a_cursor_from_elsewhere_is_refused(
@@ -312,6 +382,7 @@ async def test_a_condition_that_no_longer_applies_is_said(world: World) -> None:
     query = {"v": 1, "where": {"op": "and", "children": [gone]}}
     assert (await world.list(query=query)).warnings
     assert (await world.summary(query=query)).warnings
+    assert (await world.undated(query=query)).warnings
 
 
 async def test_a_bundle_without_a_timeline_says_so(world: World) -> None:

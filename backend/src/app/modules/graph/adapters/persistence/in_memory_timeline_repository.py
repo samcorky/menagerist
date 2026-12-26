@@ -1,6 +1,8 @@
 from typing import TYPE_CHECKING, Any
 
+from app.modules.graph.application.schema_meta import NAMESPACE
 from app.modules.graph.domain.timeline import (
+    DATE_KINDS,
     DatedValue,
     DateField,
     DateOn,
@@ -19,6 +21,7 @@ if TYPE_CHECKING:
     from app.modules.graph.adapters.persistence.in_memory_node_repository import (
         InMemoryNodeRepository,
     )
+    from app.modules.graph.domain.node import Node
     from app.modules.graph.ports.timeline_repository import TimelineOf
     from app.shared_kernel.content_filter import ContentFilter
 
@@ -34,6 +37,24 @@ def _held(
         for position, row in enumerate(value, start=1):
             if isinstance(row, dict):
                 yield position, row.get(field.sub_key)
+
+
+def _beyond_type(item: Node, of: TimelineOf) -> Iterator[DateField]:
+    """The date fields that one item has beyond its type's."""
+    properties = (item.extra_schema or {}).get("properties")
+    if not isinstance(properties, dict):
+        return
+    for key, prop in properties.items():
+        meta = prop.get(NAMESPACE) if isinstance(prop, dict) else None
+        field = DateField(on=DateOn.ITEM, type=item.type or "", key=key)
+        if (
+            isinstance(meta, dict)
+            and meta.get("kind") in DATE_KINDS
+            and meta.get("archived") is not True
+            and field not in of.fields
+            and (of.extra_keys is None or key in of.extra_keys)
+        ):
+            yield field
 
 
 class InMemoryTimelineRepository:
@@ -59,8 +80,9 @@ class InMemoryTimelineRepository:
             *((DateOn.CONNECTION, edge) for edge in edges.values()),
         ]
         for on, holder in holders:
-            for field in of.fields:
-                if (field.on, field.type) != (on, holder.type):
+            extra = _beyond_type(holder, of) if on is DateOn.ITEM else ()
+            for field in (*of.fields, *extra):
+                if (field.on, field.type) != (on, holder.type or ""):
                     continue
                 for position, value in _held(holder.attributes, field):
                     if is_date(value):

@@ -2,7 +2,7 @@
 
 import re
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING, Final
 
@@ -33,12 +33,17 @@ class TimelineScale(StrEnum):
 
 @dataclass(frozen=True, kw_only=True)
 class DateField:
-    """A field that holds a date: a type's own, or a column of one of its tables."""
+    """A field that holds a date: a type's own, or a column of one of its tables.
+
+    A field that one item has beyond its type's has that item's type, or none.
+    """
 
     on: DateOn
     type: str
     key: str
     sub_key: str = ""
+    # What people call it. Not part of which field it is.
+    label: str = field(default="", compare=False)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -77,7 +82,7 @@ class Span:
 
     def holds(self, value: str) -> bool:
         """Whether `value` is inside; one less exact than an end counts as its start."""
-        return (self.start is None or value >= self.start) and (
+        return (self.start is None or first_day_of(value) >= self.start) and (
             self.end is None or value[: len(self.end)] <= self.end
         )
 
@@ -92,6 +97,11 @@ class PeriodCount:
 
     start: str
     count: int
+
+
+def first_day_of(value: str) -> str:
+    """The first day of a year or a month; a day as it is."""
+    return value + "-01-01"[len(value) - 4 :]
 
 
 def is_date(value: object) -> bool:

@@ -15,7 +15,6 @@ from sqlalchemy import (
     not_,
     or_,
     select,
-    text,
     true,
     union_all,
     update,
@@ -62,6 +61,7 @@ from app.modules.graph.adapters.persistence.related_sql import related_sql
 from app.modules.graph.adapters.persistence.search_sql import (
     has_matching_row,
     like_pattern,
+    prepare_for_text,
     search_clause,
     unaccent_ilike,
 )
@@ -85,7 +85,6 @@ from app.platform.keyset import SortColumn, keyset_page, text_column, timestamp_
 from app.platform.orm_mixins import claim_rows, owned_by
 from app.platform.text_search import contains_any
 from app.shared_kernel.paging import Page, parse_text
-from app.shared_kernel.text import FUZZY_THRESHOLD
 
 if TYPE_CHECKING:
     import builtins
@@ -238,17 +237,9 @@ def _has_deep_connection(resolved: ResolvedQuery) -> bool:
 
 
 async def _jit_off_for_text(session: AsyncSession, *, has_text: bool) -> None:
-    """Prepare the transaction for a text search.
-
-    Turns JIT off: it over-compiles plans holding the `jsonb_path_query` subplan, about
-    0.8 s extra at 100k items, while the query itself runs in 60 to 130 ms. And sets how
-    close a name must be to count as a typo of the text (`fuzzy_name_match` reads it).
-    """
+    """Prepare the transaction for a text search, if it is one."""
     if has_text:
-        await session.execute(text("SET LOCAL jit = off"))
-        await session.execute(
-            text(f"SET LOCAL pg_trgm.word_similarity_threshold = {FUZZY_THRESHOLD}")
-        )
+        await prepare_for_text(session)
 
 
 class SqlAlchemyNodeRepository:

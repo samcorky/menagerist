@@ -25,12 +25,16 @@ class TimelineOf:
     an item at either end. With `about` it is one item's: its own and those of its
     connections, where `resolved` says which connected items count. `connected` adds the
     dates of those items themselves.
+
+    An item can have date fields of its own beyond its type's (`Node.extra_schema`).
+    `extra_keys` keeps to the ones called that; `None` counts them all.
     """
 
     fields: tuple[DateField, ...]
     resolved: ResolvedQuery
     about: uuid.UUID | None = None
     connected: bool = False
+    extra_keys: frozenset[str] | None = None
 
 
 class TimelineRepository(Protocol):

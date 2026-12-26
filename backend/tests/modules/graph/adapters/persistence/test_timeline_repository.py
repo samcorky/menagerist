@@ -214,6 +214,9 @@ async def test_a_span_takes_in_both_its_ends(repos: GraphRepos) -> None:
     assert await within("1979", "1980") == ["1979", "1979-06", "1980-12-31"]
     assert await within(None, "1979-06") == ["1978-12-31", "1979", "1979-06"]
     assert await within("1980-12-31", None) == ["1980-12-31", "1981"]
+    # Between days, a year or a month counts as its first one.
+    assert await within("1979-01-01", "1979-12-31") == ["1979", "1979-06"]
+    assert await within("1979-01-02", "1979-12-31") == ["1979-06"]
 
 
 async def test_a_search_keeps_its_items_and_their_connections(
@@ -236,6 +239,70 @@ async def test_a_search_keeps_its_items_and_their_connections(
     only = _of("alien", fields=(SIGNED,))
     assert _values(await _events(repos, only)) == ["2001", "2002"]
     assert await _events(repos, _of(fields=())) == []
+
+
+async def test_a_search_with_a_typo_finds_as_much_as_elsewhere(
+    repos: GraphRepos,
+) -> None:
+    """How close a name has to be is a setting, which each search has to make."""
+    await _item(repos, "Sigourney Weaver", released="1979")
+    assert _values(await _events(repos, _of("sigorney"))) == ["1979"]
+
+
+async def test_an_items_own_date_fields_count(repos: GraphRepos) -> None:
+    """Those it has beyond its type's, whatever its type, unless another is chosen."""
+
+    def fields(**kinds: Any) -> dict[str, Any]:  # noqa: ANN401
+        return {
+            "type": "object",
+            "properties": {
+                key: {"type": "string", "x-menagerist": meta}
+                for key, meta in kinds.items()
+            },
+        }
+
+    restored = {"kind": "partialdate"}
+    for name, kind, extra, attributes in (
+        ("typed", "film", fields(restored=restored), {"restored": "2020-05"}),
+        ("untyped", None, fields(restored={"kind": "date"}), {"restored": "2021"}),
+        ("both", "film", fields(released=restored), {"released": "1979"}),
+        ("text", "film", fields(note={"kind": "text"}), {"note": "1950"}),
+        (
+            "removed",
+            "film",
+            fields(gone={"kind": "date", "archived": True}),
+            {"gone": "1951"},
+        ),
+        ("odd", "film", {"properties": []}, {"restored": "1952"}),
+    ):
+        node = Node.create(
+            owner_id=OWNER,
+            name=name,
+            type=kind,
+            attributes=attributes,
+            extra_schema=extra,
+        )
+        await repos.nodes.add(node)
+
+    events = await _events(repos)
+    assert [(e.value, e.field.type, e.field.key) for e in events] == [
+        ("1979", "film", "released"),
+        ("2020-05", "film", "restored"),
+        ("2021", "", "restored"),
+    ]
+    only = _of(fields=(), extra_keys=frozenset({"restored"}))
+    assert _values(await _events(repos, only)) == ["2020-05", "2021"]
+    assert await _events(repos, _of(fields=(), extra_keys=frozenset())) == []
+    assert (
+        await _timeline(repos).counts(
+            _of(fields=(), extra_keys=frozenset()),
+            scope=SCOPE,
+            scale=TimelineScale.YEAR,
+        )
+        == []
+    )
+    none = _of(fields=(), extra_keys=frozenset())
+    assert len(await _timeline(repos).undated(none, scope=SCOPE, limit=9)) == 6
 
 
 async def test_deleted_and_foreign_things_have_no_dates(repos: GraphRepos) -> None:
