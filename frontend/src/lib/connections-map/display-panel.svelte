@@ -97,9 +97,11 @@
 		<Button
 			variant="ghost"
 			size="sm"
-			class="pointer-coarse:h-11"
-			disabled={usual}
-			onclick={() => onchange({ ...DISPLAY })}
+			class="aria-disabled:opacity-50 pointer-coarse:h-11"
+			aria-disabled={usual}
+			onclick={() => {
+				if (!usual) onchange({ ...DISPLAY });
+			}}
 		>
 			Reset
 		</Button>

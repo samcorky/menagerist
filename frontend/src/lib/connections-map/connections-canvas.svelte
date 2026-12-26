@@ -358,6 +358,8 @@
 			hovered = null;
 			following = true;
 			centred = null;
+			// What is new comes in as the item still picked out has it, instead of fading there.
+			if (selected !== null) shadeFor(graph, selected, Infinity);
 			layOut(graph.fresh);
 		});
 	});

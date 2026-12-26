@@ -73,8 +73,9 @@ export function drawMap(
 	const strength = { zoomed: nameStrength(view.k), always: 1, picked: 0 }[style.display.names];
 	// The start, and whatever is picked out with its neighbours, are named however far away.
 	const strengthOf = (dot: Dot) => {
+		if (dot.item.steps === 0) return 1;
 		if (focus) return dot.id === focus.id || near?.has(dot.id) ? 1 : 0;
-		return dot.item.steps === 0 ? 1 : strength;
+		return strength;
 	};
 	const taken = drawNames(context, size, graph.dots, view, paint, strengthOf, focus?.id);
 	context.globalAlpha = 1;

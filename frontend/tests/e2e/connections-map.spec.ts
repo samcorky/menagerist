@@ -303,11 +303,17 @@ test('explore: how the connections map is drawn is chosen, and remembered', asyn
 
 	await page.reload();
 	await expect(line).toHaveText('7 items · 6 connections · 1 on their own hidden');
+	// Looks only: the list still has them all.
+	await page.getByRole('button', { name: 'List', exact: true }).click();
+	await expect(line).toHaveText('8 items · 6 connections');
+	await expect(page.getByRole('link', { name: `Alone ${word}` })).toBeVisible();
+	await page.getByRole('button', { name: 'Picture' }).click();
 	await page.getByRole('button', { name: 'Display' }).click();
 	await expect(panel.getByRole('checkbox', { name: 'Icons' })).toBeChecked();
 	await expect(panel.getByRole('checkbox', { name: 'Arrows' })).not.toBeChecked();
 	await expect(panel.getByRole('slider', { name: 'Spacing' })).toHaveValue('2');
-	await panel.getByRole('button', { name: 'Reset' }).click();
+	await panel.getByRole('button', { name: 'Reset' }).press('Enter');
+	await expect(panel.getByRole('button', { name: 'Reset' })).toBeFocused();
 	await expect(line).toHaveText('8 items · 6 connections');
 	await expect(panel.getByRole('checkbox', { name: 'Icons' })).not.toBeChecked();
 	await panel.getByRole('checkbox', { name: 'Icons' }).click();

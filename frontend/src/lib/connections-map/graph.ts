@@ -73,13 +73,16 @@ export function radiusFor(connections: number, { bySize, size, icons }: Sizes = 
 	return (plain + (icons ? 4 : 0)) * size;
 }
 
-/** The map without the items joined to nothing else on it, except the one it starts from. */
+/**
+ * The map without the items joined to nothing else on it, except the one it starts from. The same
+ * map when there are none, so that nothing is drawn anew for no reason.
+ */
 export function joinedOnly<Shown extends Pick<ConnectionsMapResponse, 'items' | 'connections'>>(
-	map: Shown,
-	start: string | null
+	map: Shown
 ): Shown {
 	const joined = new Set(map.connections.flatMap((c) => [c.source_id, c.target_id]));
-	return { ...map, items: map.items.filter((item) => item.id === start || joined.has(item.id)) };
+	const items = map.items.filter((item) => item.steps === 0 || joined.has(item.id));
+	return items.length === map.items.length ? map : { ...map, items };
 }
 
 /**

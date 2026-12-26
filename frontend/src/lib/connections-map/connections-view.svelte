@@ -52,7 +52,7 @@
 	// What was found, and what of it is shown.
 	let found = $state.raw<ConnectionsMapResponse | null>(null);
 	const alone = $derived(display.alone);
-	const result = $derived(found && !alone ? joinedOnly(found, start) : found);
+	const result = $derived(found && !alone ? joinedOnly(found) : found);
 	const hidden = $derived((found?.items.length ?? 0) - (result?.items.length ?? 0));
 	let loading = $state(false);
 	let problem = $state<string | null>(null);
@@ -203,7 +203,7 @@
 {#if graph && result}
 	<div class="flex items-center gap-2">
 		<p class="flex items-center gap-2 text-sm text-muted-foreground" role="status">
-			{shownLine(result, hidden)}
+			{asList && found ? shownLine(found) : shownLine(result, hidden)}
 			{#if loading}<Spinner class="size-4" aria-hidden="true" />{/if}
 		</p>
 		<div class="ml-auto flex shrink-0 gap-1.5" role="group" aria-label="Show as">
@@ -227,8 +227,9 @@
 			</Button>
 		</div>
 	</div>
-	{#if asList}
-		<ConnectionsList map={result} {shown} {start} onstart={startFrom} />
+	<!-- The list has every item: what the picture leaves out is a matter of looks. -->
+	{#if asList && found}
+		<ConnectionsList map={found} {shown} {start} onstart={startFrom} />
 	{/if}
 	<!-- Hidden rather than taken away, so that it is where it was left. -->
 	<ConnectionsCanvas

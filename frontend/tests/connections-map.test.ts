@@ -240,11 +240,10 @@ describe('how it is drawn', () => {
 
 	it('leaves out items joined to nothing here, but never the start', () => {
 		const map = mapOf('abcd', [['b', 'c']]);
-		expect(joinedOnly(map, 'a').items.map((i) => i.id)).toEqual(['a', 'b', 'c']);
-		expect(joinedOnly(map, null).items.map((i) => i.id)).toEqual(['b', 'c']);
-		expect(shownLine(joinedOnly(map, null), 2)).toBe(
-			'2 items · 1 connection · 2 on their own hidden'
-		);
+		expect(joinedOnly(map).items.map((i) => i.id)).toEqual(['a', 'b', 'c']);
+		expect(shownLine(joinedOnly(map), 1)).toBe('3 items · 1 connection · 1 on their own hidden');
+		const whole = mapOf('ab', [['a', 'b']]);
+		expect(joinedOnly(whole)).toBe(whole);
 	});
 
 	it('fades what has nothing to do with the item in focus, over several frames', () => {
