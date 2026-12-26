@@ -4,7 +4,7 @@
 
 # Menagerist
 
-*(meh-NAH-juh-rist)*
+_(meh-NAH-juh-rist)_
 
 A self-hostable platform for organising the things you care about.
 
@@ -90,16 +90,16 @@ The full list of field kinds is in [docs/field-types.md](docs/field-types.md#bui
 
 ## Filling items in from outside sources
 
-| Source | What it covers | What it needs |
-|---|---|---|
-| [Open Library](https://openlibrary.org/) | Books and their authors, including by ISBN | Nothing |
-| [Wikidata](https://www.wikidata.org/) | Films, TV series, books and people: dates, credits, genres, and the ids other databases use | Nothing |
-| [VIAF](https://viaf.org/) | People and organisations as libraries name them: dates, occupations, and the ids other databases use | Nothing |
-| [MusicBrainz](https://musicbrainz.org/) | Albums, their releases (label, format, barcode, track list) and artists | Nothing |
-| [TMDB](https://www.themoviedb.org/) | Films, TV series, seasons and episodes, people and film collections | Your own free access token; personal, non-commercial use only |
-| [IGDB](https://www.igdb.com/) | Video games, platforms and companies, with covers and logos | Your own free Twitch application |
-| [Discogs](https://www.discogs.com/) | Records and CDs: pressings (label, catalogue number, format, barcode, track list), albums, artists and labels | Your own free personal access token |
-| [TVmaze](https://www.tvmaze.com/) | Television: series, seasons, episodes and people | None |
+| Source                                   | What it covers                                                                                                | What it needs                                                 |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| [Open Library](https://openlibrary.org/) | Books and their authors, including by ISBN                                                                    | Nothing                                                       |
+| [Wikidata](https://www.wikidata.org/)    | Films, TV series, books and people: dates, credits, genres, and the ids other databases use                   | Nothing                                                       |
+| [VIAF](https://viaf.org/)                | People and organisations as libraries name them: dates, occupations, and the ids other databases use          | Nothing                                                       |
+| [MusicBrainz](https://musicbrainz.org/)  | Albums, their releases (label, format, barcode, track list) and artists                                       | Nothing                                                       |
+| [TMDB](https://www.themoviedb.org/)      | Films, TV series, seasons and episodes, people and film collections                                           | Your own free access token; personal, non-commercial use only |
+| [IGDB](https://www.igdb.com/)            | Video games, platforms and companies, with covers and logos                                                   | Your own free Twitch application                              |
+| [Discogs](https://www.discogs.com/)      | Records and CDs: pressings (label, catalogue number, format, barcode, track list), albums, artists and labels | Your own free personal access token                           |
+| [TVmaze](https://www.tvmaze.com/)        | Television: series, seasons, episodes and people                                                              | None                                                          |
 
 Every source is **off** until an administrator turns it on, and nothing contacts one while it is off. Setting each up, what is sent to it and its terms are in [docs/DEPLOYING.md](docs/DEPLOYING.md#enrichment-sources).
 
@@ -116,7 +116,7 @@ The **Sources** page searches everything your sources offer and shows what you a
 Scripts and other tools can use Menagerist without your password through a personal access token.
 
 1. Sign in, open Settings, then Account, and choose **New token** under Personal access tokens.
-2. Name it, enter your password and pick what it may do: **Read only**, **Read and write**, or per-area access under Advanced. Choose an expiry (default 90 days, maximum 365).
+2. Name it, enter your password and pick what it may do: **Read only**, **Read and write**, or per-area access under Advanced. Administrators can also pick **Metrics only**, for [Prometheus](docs/DEPLOYING.md#prometheus-metrics). Choose an expiry (default 90 days, maximum 365).
 3. Copy the token when it is shown. It appears only once.
 
 Send it in a header:
@@ -131,11 +131,11 @@ A token carries only the permissions you give it, never more than you hold, and 
 
 ## Stack
 
-| Layer | Technology |
-|---|---|
-| Backend | Python / FastAPI / SQLAlchemy / Alembic / PostgreSQL |
-| Frontend | SvelteKit / TypeScript / Tailwind CSS |
-| Container | Docker / distroless image |
+| Layer     | Technology                                           |
+| --------- | ---------------------------------------------------- |
+| Backend   | Python / FastAPI / SQLAlchemy / Alembic / PostgreSQL |
+| Frontend  | SvelteKit / TypeScript / Tailwind CSS                |
+| Container | Docker / distroless image                            |
 
 ---
 
@@ -147,37 +147,36 @@ Want to run your own changes instead of the published image, or help develop Men
 
 ## Documentation
 
-| Document | Contents |
-|---|---|
-| [docs/item-types.md](docs/item-types.md) | Item types, parent types and subtypes, and when to use one instead of a choice field or a smart collection |
-| [docs/DEPLOYING.md](docs/DEPLOYING.md) | Updating, rolling back, image tags, host folders, database sizing, local overrides |
-| [docs/REVERSE-PROXY.md](docs/REVERSE-PROXY.md) | What a reverse proxy must do, with Caddy and Traefik examples |
-| [docs/settings.md](docs/settings.md) | Every environment variable: type, default, allowed values (generated; see also [.env.example](.env.example)) |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Dev setup, commands, testing and releases |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System topology and data model |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Significant technical decisions and rationale |
-| [backend/README.md](backend/README.md) | Backend architecture and conventions |
-| [frontend/README.md](frontend/README.md) | Frontend stack and dev workflow |
-| [frontend/DESIGN_GUIDELINES.md](frontend/DESIGN_GUIDELINES.md) | Frontend UX/UI rules |
-| [SECURITY.md](.github/SECURITY.md) | Reporting a vulnerability |
-| [CODE_OF_CONDUCT.md](.github/CODE_OF_CONDUCT.md) | How we expect people to behave, and how to report a problem |
-| [ACCESSIBILITY.md](docs/ACCESSIBILITY.md) | What the interface aims for, known gaps and how to report a barrier |
+| Document                                                       | Contents                                                                                                     |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| [docs/item-types.md](docs/item-types.md)                       | Item types, parent types and subtypes, and when to use one instead of a choice field or a smart collection   |
+| [docs/DEPLOYING.md](docs/DEPLOYING.md)                         | Updating, rolling back, image tags, host folders, database sizing, local overrides                           |
+| [docs/REVERSE-PROXY.md](docs/REVERSE-PROXY.md)                 | What a reverse proxy must do, with Caddy and Traefik examples                                                |
+| [docs/settings.md](docs/settings.md)                           | Every environment variable: type, default, allowed values (generated; see also [.env.example](.env.example)) |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                             | Dev setup, commands, testing and releases                                                                    |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)                   | System topology and data model                                                                               |
+| [docs/DECISIONS.md](docs/DECISIONS.md)                         | Significant technical decisions and rationale                                                                |
+| [backend/README.md](backend/README.md)                         | Backend architecture and conventions                                                                         |
+| [frontend/README.md](frontend/README.md)                       | Frontend stack and dev workflow                                                                              |
+| [frontend/DESIGN_GUIDELINES.md](frontend/DESIGN_GUIDELINES.md) | Frontend UX/UI rules                                                                                         |
+| [SECURITY.md](.github/SECURITY.md)                             | Reporting a vulnerability                                                                                    |
+| [CODE_OF_CONDUCT.md](.github/CODE_OF_CONDUCT.md)               | How we expect people to behave, and how to report a problem                                                  |
+| [ACCESSIBILITY.md](docs/ACCESSIBILITY.md)                      | What the interface aims for, known gaps and how to report a barrier                                          |
 
 ---
 
 ## Why Menagerist?
 
-Inspired by the idea of a *menagerie* - a curated collection of things. Rather than forcing everything into predefined categories, Menagerist is designed to be general-purpose and adaptable.
+Inspired by the idea of a _menagerie_ - a curated collection of things. Rather than forcing everything into predefined categories, Menagerist is designed to be general-purpose and adaptable.
 
 > **Your collection, your structure.**
 
-A subtle nod to *Star Trek: The Original Series - The Menagerie*.
+A subtle nod to _Star Trek: The Original Series - The Menagerie_.
 
 [release-badge]: https://img.shields.io/github/v/release/samcorky/menagerist?include_prereleases&logo=github&color=green
 [ci-badge]: https://img.shields.io/github/actions/workflow/status/samcorky/menagerist/ci.yml?branch=main&logo=githubactions&label=CI
 [coverage-badge]: https://codecov.io/github/samcorky/menagerist/graph/badge.svg
 [license-badge]: https://img.shields.io/github/license/samcorky/menagerist
-
 [release-link]: https://github.com/samcorky/menagerist/releases
 [ci-link]: https://github.com/samcorky/menagerist/actions/workflows/ci.yml
 [coverage-link]: https://codecov.io/github/samcorky/menagerist

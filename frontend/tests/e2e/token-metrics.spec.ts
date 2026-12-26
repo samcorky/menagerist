@@ -24,6 +24,9 @@ test('an administrator can give a token read access to the metrics', async ({
 		await expect(metrics.getByRole('option')).toHaveText(['No access', 'Read']);
 		await dialog.getByRole('radio', { name: 'Metrics only' }).check();
 		await expect(metrics).toHaveValue('read');
+		await expect(dialog.getByRole('radio', { name: 'Metrics only' })).toHaveAccessibleDescription(
+			/can't read your collection/
+		);
 		const others = ['Items', 'Item types', 'Collections', 'Media', 'Presets'];
 		for (const area of [...others, 'Example packs', 'Catalogue', 'Files']) {
 			await expect(dialog.getByLabel(`${area} access`, { exact: true })).toHaveValue('none');

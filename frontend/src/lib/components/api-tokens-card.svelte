@@ -502,14 +502,18 @@
 								class="size-4 accent-primary"
 								value={key}
 								checked={preset === key}
+								aria-describedby={key === 'metrics' && preset === key
+									? 'token-metrics-hint'
+									: undefined}
 								onchange={() => choosePreset(key)}
 							/>
 							<span class="text-sm">{TOKEN_PRESETS[key]}</span>
 						</label>
 					{/each}
 					{#if preset === 'metrics'}
-						<p class="text-xs text-muted-foreground">
-							For a monitoring system such as Prometheus. It can't read your collection.
+						<p id="token-metrics-hint" class="text-xs text-muted-foreground">
+							For a monitoring system such as Prometheus. It can't read your collection. Metrics are
+							off until this server's settings turn them on.
 						</p>
 					{:else if preset === null}
 						<p class="text-xs text-muted-foreground">Custom access, set under Advanced.</p>
