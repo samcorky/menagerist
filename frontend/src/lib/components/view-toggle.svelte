@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { LayoutGrid, List, MapIcon } from '@lucide/svelte';
+	import { CalendarDays, LayoutGrid, List, MapIcon } from '@lucide/svelte';
 	import type { ViewMode } from '$lib/view-mode';
 
-	// The choice of list, grid or map, on the pages that list items.
+	// The choice of list, grid, map or timeline, on the pages that list items.
 	let {
 		mode,
 		maps,
@@ -18,7 +18,8 @@
 		[
 			{ mode: 'list' as const, label: 'List view', icon: List },
 			{ mode: 'grid' as const, label: 'Grid view', icon: LayoutGrid },
-			{ mode: 'map' as const, label: 'Map view', icon: MapIcon }
+			{ mode: 'map' as const, label: 'Map view', icon: MapIcon },
+			{ mode: 'timeline' as const, label: 'Timeline view', icon: CalendarDays }
 		].filter((choice) => maps || choice.mode !== 'map')
 	);
 </script>

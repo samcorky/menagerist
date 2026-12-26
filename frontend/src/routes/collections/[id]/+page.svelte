@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { leavingPage } from '$lib/leaving-page';
 	import { readViewMode, writeViewMode, type ViewMode } from '$lib/view-mode';
+	import KeptTimeline from '$lib/timeline/kept-timeline.svelte';
 	import ViewToggle from '$lib/components/view-toggle.svelte';
 	import ItemsMap from '$lib/field-types/location/ItemsMap.svelte';
 	import { mapSource } from '$lib/field-types/location/map-source';
@@ -250,6 +251,9 @@
 	let tiles = $state<MapTilesResponse | null>();
 	void mapSource().then((found) => (tiles = found));
 	const mapMode = $derived(viewMode === 'map' && tiles !== null);
+	const timelineMode = $derived(viewMode === 'timeline');
+	// Those two show what matches their own way; these are for the rows of a list.
+	const listMode = $derived(!mapMode && !timelineMode);
 	let exampleCollectionIds = $state<ReadonlySet<string>>(new Set());
 	let exampleItemIds = $state<ReadonlySet<string>>(new Set());
 	let exampleFilter = $state<ExampleFilter>(readExampleFilter());
@@ -555,7 +559,7 @@
 
 	function chooseView(mode: ViewMode) {
 		// The map has nothing to tick.
-		if (mode === 'map') selection.exit();
+		if (mode === 'map' || mode === 'timeline') selection.exit();
 		viewMode = mode;
 	}
 
@@ -1402,7 +1406,7 @@
 						{/if}
 					</Button>
 				{/if}
-				{#if !unreadable && !mapMode}
+				{#if !unreadable && listMode}
 					<NativeSelect.Root
 						size="sm"
 						class="shrink-0 max-sm:[&_select[data-size]]:h-11"
@@ -1446,7 +1450,7 @@
 						{/each}
 					</NativeSelect.Root>
 				{/if}
-				{#if showExampleFilter && !mapMode}
+				{#if showExampleFilter && listMode}
 					<NativeSelect.Root
 						size="sm"
 						class="max-sm:[&_select[data-size]]:h-11"
@@ -1461,7 +1465,7 @@
 						{/each}
 					</NativeSelect.Root>
 				{/if}
-				{#if canSelect && rows.length > 0 && !mapMode}
+				{#if canSelect && rows.length > 0 && listMode}
 					<Button
 						variant={selection.active ? 'secondary' : 'outline'}
 						size="sm"
@@ -1584,6 +1588,14 @@
 				revision={collection.item_count}
 				nothing="Nothing in this collection has a place yet"
 				class="h-[calc(100dvh-29rem)] min-h-72 sm:h-[calc(100dvh-20rem)]"
+			/>
+		{:else if timelineMode && collection && !unreadable}
+			<KeptTimeline
+				query={mapQuery}
+				{itemTypes}
+				narrowed={q !== '' || selectedType !== '' || adhocCount > 0}
+				memory="collection:{collection.id}"
+				revision={collection.item_count}
 			/>
 		{:else}
 			{#if loadingDisplay.show && shownItems.length === 0}

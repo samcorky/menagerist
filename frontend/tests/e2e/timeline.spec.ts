@@ -1,0 +1,150 @@
+import type { APIRequestContext, Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { ownedData, uniqueName } from './helpers';
+
+const { makeItem, makeCollection, addToCollection, cleanUp } = ownedData();
+let made: string[] = [];
+test.afterEach(async ({ request }) => {
+	await cleanUp(request);
+	for (const address of made) await request.delete(address);
+	made = [];
+});
+
+const SHOTS = process.env.SHOTS_DIR;
+const DATE = { type: 'string', 'x-menagerist': { kind: 'partialdate' } };
+
+/** The page on desktop and on a phone, for a pull request. */
+async function shoot(page: Page, name: string, at?: string) {
+	if (!SHOTS) return;
+	const scroll = async () => {
+		if (at) await page.getByTestId(at).scrollIntoViewIfNeeded();
+	};
+	await scroll();
+	await page.waitForTimeout(500);
+	await page.screenshot({ path: `${SHOTS}/${name}-desktop.png` });
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.waitForTimeout(500);
+	await scroll();
+	await page.screenshot({ path: `${SHOTS}/${name}-phone.png` });
+	await page.setViewportSize({ width: 1280, height: 720 });
+}
+
+/** A poster printed in 1979 and signed by two people, each on a date of its own. */
+async function signedPoster(request: APIRequestContext, word: string) {
+	const slug = uniqueName('poster').toLowerCase().replaceAll(' ', '-');
+	const create = async (route: string, data: object) => {
+		const response = await request.post(`/api/v1/${route}`, { data });
+		expect(response.status(), await response.text()).toBe(201);
+		const { id } = (await response.json()) as { id: string };
+		return id;
+	};
+	const type = await create('node-types', {
+		slug,
+		label: 'Poster',
+		icon: 'image',
+		colour: 'blue',
+		attributes_schema: {
+			type: 'object',
+			properties: { printed: { ...DATE, title: 'Printed' } }
+		}
+	});
+	const signature = await create('edge-types', {
+		slug: `signed-${slug}`,
+		label: 'Signed by',
+		reverse_label: 'Signed',
+		attributes_schema: {
+			type: 'object',
+			properties: { signed_on: { ...DATE, title: 'Signed on' } }
+		}
+	});
+	made.push(`/api/v1/node-types/${type}`, `/api/v1/edge-types/${signature}`);
+	const poster = await makeItem(request, `Alien poster ${word}`, slug);
+	const printed = await request.patch(`/api/v1/nodes/${poster.id}`, {
+		data: { attributes: { printed: '1979' } }
+	});
+	expect(printed.ok(), await printed.text()).toBeTruthy();
+	const people: Record<string, string> = {};
+	for (const [name, when] of [
+		['Sigourney Weaver', '2023-05-01'],
+		['Ridley Scott', '2019-10-12']
+	]) {
+		people[name] = (await makeItem(request, `${name} ${word}`)).id;
+		await create('edges', {
+			source_id: poster.id,
+			target_id: people[name],
+			type: `signed-${slug}`,
+			attributes: { signed_on: when }
+		});
+	}
+	return { poster: poster.id, people, slug };
+}
+
+test('timeline: a poster is seen gaining its signatures', async ({ page, request }) => {
+	const word = `ink${Date.now()}`;
+	const { poster, people } = await signedPoster(request, word);
+
+	await page.goto(`/items/${poster}`);
+	const card = page.getByTestId('item-timeline');
+	const events = card.getByRole('listitem');
+	await expect(events).toHaveText([
+		/^\s*Printed\s*$/,
+		new RegExp(`Signed by\\s+Ridley Scott ${word}\\s+(12 October|October 12,) 2019\\s+· Signed on`),
+		new RegExp(`Signed by\\s+Sigourney Weaver ${word}\\s+(1 May|May 1,) 2023\\s+· Signed on`)
+	]);
+	await expect(card.getByRole('heading', { level: 3 })).toHaveText(['1979', '2019', '2023']);
+	await shoot(page, 'item', 'item-timeline');
+	await card.getByRole('button', { name: 'Oldest first' }).click();
+	await expect(events.first()).toContainText('Sigourney Weaver');
+
+	// From the person's side it is what they signed.
+	await page.goto(`/items/${people['Ridley Scott']}`);
+	await expect(events).toHaveText([/Signed\s+Alien poster/]);
+});
+
+test('timeline: a view of the items and of a collection, that goes to a period', async ({
+	page,
+	request
+}) => {
+	const word = `ink${Date.now()}`;
+	const { poster, people } = await signedPoster(request, word);
+	const shelf = await makeCollection(request, `Shelf ${word}`);
+	await addToCollection(request, shelf.id, [poster]);
+	const plain = await makeItem(request, `Undated ${word}`);
+
+	await page.goto(`/items?q=${word}`);
+	await page.getByRole('button', { name: 'Timeline view' }).click();
+	const line = page.getByRole('status').filter({ hasText: /^\s*\d+ dates?( in .+)?\s*$/ });
+	await expect(line).toHaveText('3 dates');
+	const events = page.locator('ol').getByRole('listitem');
+	await expect(events.first()).toContainText('Sigourney Weaver');
+	await shoot(page, 'items');
+
+	// Decade, year, month, and back; nothing is lost on the way to an item and back.
+	const chart = page.getByRole('list', { name: 'Dates by period' });
+	await chart.getByRole('button', { name: '2010s: 1 date' }).click();
+	await expect(line).toHaveText('1 date in the 2010s');
+	await chart.getByRole('button', { name: '2019: 1 date' }).click();
+	await chart.getByRole('button', { name: 'October 2019: 1 date' }).click();
+	await expect(line).toHaveText('1 date in October 2019');
+	await events.getByRole('link', { name: `Ridley Scott ${word}` }).click();
+	await expect(page).toHaveURL(new RegExp(`/items/${people['Ridley Scott']}`));
+	await page.goBack();
+	await expect(line).toHaveText('1 date in October 2019');
+	await page.getByRole('navigation', { name: 'Period' }).getByText('All dates').click();
+	await expect(line).toHaveText('3 dates');
+
+	// One kind of date, the other way round, and what has none.
+	await page.getByRole('combobox', { name: 'Which dates' }).selectOption('Printed');
+	await expect(line).toHaveText('1 date');
+	await page.getByRole('combobox', { name: 'Which dates' }).selectOption('Every date');
+	await page.getByRole('button', { name: 'Newest first' }).click();
+	await expect(events.first()).toContainText('Printed');
+	await page.getByRole('button', { name: '1 item has no date' }).click();
+	const dialog = page.getByRole('dialog', { name: 'No date' });
+	await dialog.getByRole('link', { name: `Undated ${word}` }).click();
+	await expect(page).toHaveURL(new RegExp(`/items/${plain.id}`));
+
+	await page.goto(`/collections/${shelf.id}`);
+	await page.getByRole('button', { name: 'Timeline view' }).click();
+	await expect(line).toHaveText('3 dates');
+});
