@@ -157,3 +157,52 @@ async def test_an_undo_is_recorded_with_what_it_puts_back() -> None:
 
     (entry,) = await repos.history.list_for_item(node.id, scope=ContentFilter.of(ALICE))
     assert (entry.cause, entry.run_id, entry.undoes) == (ChangeCause.UNDO, run, undone)
+
+
+async def _edited_after(change: MediaChange) -> tuple[bool, bool]:
+    """Whether recording `change` marked its item, and the far end, as worked on."""
+    repos = build_in_memory_graph_repos()
+    node = Node.create(owner_id=ALICE, name="Item", type=None)
+    other = Node.create(owner_id=ALICE, name="Other", type=None)
+    await repos.nodes.add(node)
+    await repos.nodes.add(other)
+    target = node.id
+    if change.target_type is AttachmentTarget.EDGE:
+        edge = Edge.create(
+            owner_id=ALICE, source_id=node.id, target_id=other.id, type="by"
+        )
+        await repos.edges.add(edge)
+        target = edge.id
+    await GraphItemHistory(repos).record(
+        replace(change, target_id=target), SYSTEM_ACTOR
+    )
+    scope = ContentFilter.everyone()
+    read = await repos.nodes.get(node.id, scope=scope)
+    far = await repos.nodes.get(other.id, scope=scope)
+    assert read is not None
+    assert far is not None
+    return read.edited_at is not None, far.edited_at is not None
+
+
+async def test_a_picture_the_person_adds_counts_as_working_on_the_item() -> None:
+    """So the item comes up where they left off, as an edit to its fields does."""
+    change = _change(AttachmentTarget.NODE, uuid.uuid7(), MediaAction.ADDED)
+
+    assert await _edited_after(change) == (True, False)
+
+
+async def test_a_cover_set_by_a_run_over_many_items_does_not() -> None:
+    """A bulk or scheduled change is not the person working on the item."""
+    change = replace(
+        _change(AttachmentTarget.NODE, uuid.uuid7(), MediaAction.UPDATED),
+        origin=Origin(cause="enrichment", run_id=uuid.uuid7()),
+    )
+
+    assert await _edited_after(change) == (False, False)
+
+
+async def test_a_file_on_a_connection_marks_neither_end() -> None:
+    """As a connection's own details do not."""
+    change = _change(AttachmentTarget.EDGE, uuid.uuid7(), MediaAction.ADDED)
+
+    assert await _edited_after(change) == (False, False)
