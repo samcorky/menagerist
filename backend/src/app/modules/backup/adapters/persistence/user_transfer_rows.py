@@ -25,6 +25,7 @@ OWNED_TABLES = frozenset(
         "enrichment_type_sources",
         "areas",
         "saved_views",
+        "saved_mappings",
     }
 )
 # Content tables whose soft-deleted rows an export leaves out and an import skips.
@@ -58,6 +59,7 @@ USER_TABLES = (
     "enrichment_type_sources",
     "areas",
     "saved_views",
+    "saved_mappings",
 )
 # Tables an archive made before they existed may lack; importing it adds no rows.
 OPTIONAL_TABLES = frozenset(
@@ -69,6 +71,7 @@ OPTIONAL_TABLES = frozenset(
         "enrichment_type_sources",
         "areas",
         "saved_views",
+        "saved_mappings",
     }
 )
 MAX_ROW_BYTES = 16 * 1024 * 1024

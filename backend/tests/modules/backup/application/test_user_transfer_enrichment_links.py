@@ -39,6 +39,7 @@ LATER_TABLES = {
     "data/enrichment_type_sources.ndjson",
     "data/areas.ndjson",
     "data/saved_views.ndjson",
+    "data/saved_mappings.ndjson",
 }
 
 

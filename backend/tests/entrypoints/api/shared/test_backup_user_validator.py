@@ -8,6 +8,13 @@ from app.modules.backup.domain.errors import CorruptBackupError
 NESTED: dict[str, object] = {}
 for _ in range(400):
     NESTED = {"where": NESTED}
+_MAP: dict[str, object] = {
+    "mapping": [{"column": "Title", "target": "name", "extra": None}],
+    "connections": [],
+    "list_separator": ",",
+    "day_month_order": "day_first",
+    "key_field": None,
+}
 
 
 @pytest.mark.parametrize(
@@ -64,6 +71,23 @@ for _ in range(400):
             "saved_views",
             {"name": "A", "slug": "a", "kind": "map", "setup": {"filter": NESTED}},
         ),
+        ("saved_mappings", {"name": "A", "item_type": "album", "settings": []}),
+        ("saved_mappings", {"name": "A", "item_type": "album", "settings": {}}),
+        ("saved_mappings", {"name": " ", "item_type": "album", "settings": _MAP}),
+        ("saved_mappings", {"name": " A", "item_type": "album", "settings": _MAP}),
+        ("saved_mappings", {"name": "A", "item_type": 3, "settings": _MAP}),
+        (
+            "saved_mappings",
+            {"name": "A", "item_type": "album", "settings": {"mapping": []}},
+        ),
+        (
+            "saved_mappings",
+            {
+                "name": "A",
+                "item_type": "album",
+                "settings": {"mapping": [{"column": 3, "target": "name"}]},
+            },
+        ),
     ],
 )
 async def test_rejects_invalid_user_rows(table: str, row: dict[str, object]) -> None:
@@ -96,6 +120,7 @@ async def test_rejects_invalid_user_rows(table: str, row: dict[str, object]) -> 
         ("media_assets", {"status": "orphaned", "filename": "original.pdf"}),
         ("nodes", {"extra_schema": None}),
         ("collections", {}),
+        ("saved_mappings", {"name": "A", "item_type": "album", "settings": _MAP}),
     ],
 )
 async def test_accepts_valid_user_rows(table: str, row: dict[str, object]) -> None:

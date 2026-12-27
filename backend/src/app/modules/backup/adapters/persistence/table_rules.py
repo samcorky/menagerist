@@ -25,6 +25,7 @@ TABLE_RULES = {
             "collection_members",
             "collection_favourites",
             "saved_views",
+            "saved_mappings",
             "media_assets",
             "media_attachments",
             "node_types",

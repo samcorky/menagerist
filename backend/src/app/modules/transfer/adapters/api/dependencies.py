@@ -46,6 +46,13 @@ from app.modules.transfer.application.item_import import (
     InspectItemImport,
     PlanItemImport,
 )
+from app.modules.transfer.application.saved_mappings import (
+    CreateSavedMapping,
+    DeleteSavedMapping,
+    GetSavedMapping,
+    ListSavedMappings,
+    UpdateSavedMapping,
+)
 from app.modules.transfer.application.stored_imports import (
     DeleteItemImport,
     GetItemImport,
@@ -328,3 +335,38 @@ def get_export_bundle_archive_use_case(
         max_bytes=get_transfer_settings().max_file_size,
         writer=ZipArchiveWriter(),
     )
+
+
+def get_list_saved_mappings_use_case(
+    repos: Annotated[TransferRepos, Depends(get_transfer_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+) -> ListSavedMappings:
+    return ListSavedMappings(repos, guard)
+
+
+def get_get_saved_mapping_use_case(
+    repos: Annotated[TransferRepos, Depends(get_transfer_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+) -> GetSavedMapping:
+    return GetSavedMapping(repos, guard)
+
+
+def get_create_saved_mapping_use_case(
+    uow: Annotated[TransferUnitOfWork, Depends(get_transfer_uow)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+) -> CreateSavedMapping:
+    return CreateSavedMapping(uow, guard)
+
+
+def get_update_saved_mapping_use_case(
+    uow: Annotated[TransferUnitOfWork, Depends(get_transfer_uow)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+) -> UpdateSavedMapping:
+    return UpdateSavedMapping(uow, guard)
+
+
+def get_delete_saved_mapping_use_case(
+    uow: Annotated[TransferUnitOfWork, Depends(get_transfer_uow)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+) -> DeleteSavedMapping:
+    return DeleteSavedMapping(uow, guard)

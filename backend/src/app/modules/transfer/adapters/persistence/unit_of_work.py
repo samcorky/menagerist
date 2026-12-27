@@ -3,6 +3,9 @@ from typing import TYPE_CHECKING
 from app.modules.transfer.adapters.persistence.import_repository import (
     SqlAlchemyItemImportRepository,
 )
+from app.modules.transfer.adapters.persistence.mapping_repository import (
+    SqlAlchemySavedMappingRepository,
+)
 from app.modules.transfer.adapters.persistence.source_link_repository import (
     SqlAlchemySourceLinkRepository,
 )
@@ -21,6 +24,7 @@ def build_transfer_repos(session: AsyncSession) -> TransferRepos:
     return TransferRepos(
         links=SqlAlchemySourceLinkRepository(session),
         imports=SqlAlchemyItemImportRepository(session),
+        mappings=SqlAlchemySavedMappingRepository(session),
     )
 
 

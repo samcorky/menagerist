@@ -112,7 +112,7 @@ from app.modules.settings.adapters.persistence.models import SettingValueModel
 from app.modules.transfer.adapters.persistence.in_memory_run_repository import (
     InMemoryRunRepository,
 )
-from app.modules.transfer.adapters.persistence.models import RunModel
+from app.modules.transfer.adapters.persistence.models import RunModel, SavedMappingModel
 from app.modules.transfer.adapters.persistence.run_repository import (
     SqlAlchemyRunRepository,
 )
@@ -407,9 +407,10 @@ OWNED_MODELS = (
     RunModel,
     PresetModel,
 )
-# Their `owner_id` is NOT NULL (every collection and saved view has an owner from
-# the start), so they declare their own column instead of the nullable mixin.
-OWNER_COLUMN_WITHOUT_MIXIN = (CollectionModel, ViewModel)
+# Their `owner_id` is NOT NULL (every collection, saved view and saved mapping has
+# an owner from the start), so they declare their own column instead of the
+# nullable mixin.
+OWNER_COLUMN_WITHOUT_MIXIN = (CollectionModel, ViewModel, SavedMappingModel)
 # Derived from an item or a connection and only ever used to pick among those the query
 # has already scoped; its repository writes their own owner.
 OWNER_COPIED_FROM_ITEM = (NodePointModel, EdgePointModel)

@@ -303,6 +303,7 @@ CANARIES = (
 # ---- the explicit allow-list: routes that are not per-person content ----
 
 _IMPORT_FILES = "private owner namespace; router test checks foreign files return 404"
+_MAPPINGS = "private owner namespace; router test checks foreign mappings return 404"
 PUBLIC = "public: no content, no session"
 OWN_SESSION = "acts on the caller's own session or account"
 VOCABULARY = "shared vocabulary: every member reads and edits item/relationship types"
@@ -519,6 +520,11 @@ ALLOWED: dict[Route, str] = {
         "POST",
         "/api/v1/imports/items/{file_id}/bundle/run",
     ): _IMPORT_FILES,
+    ("POST", "/api/v1/imports/mappings"): CREATES_OWN,
+    ("GET", "/api/v1/imports/mappings"): _MAPPINGS,
+    ("GET", "/api/v1/imports/mappings/{mapping_id}"): _MAPPINGS,
+    ("PATCH", "/api/v1/imports/mappings/{mapping_id}"): _MAPPINGS,
+    ("DELETE", "/api/v1/imports/mappings/{mapping_id}"): _MAPPINGS,
     ("GET", "/api/health"): PUBLIC,
     ("GET", "/api/health/ready"): PUBLIC,
     ("GET", "/api/v1/system/version"): PUBLIC,
