@@ -135,10 +135,11 @@ def test_a_check_says_what_it_queued_and_what_it_left() -> None:
 
 def test_a_check_that_queued_nothing_says_why() -> None:
     """Plural wording, and no date when nothing is waiting on the window."""
-    check = ScheduledCheck(checked_lately=1, held_over=2, turned_off=2)
+    check = ScheduledCheck(checked_lately=1, in_a_run=3, held_over=2, turned_off=2)
 
     assert enrichment_jobs.check_summary(check).message == (
         "Queued no runs; 1 item was checked within 6 days; "
+        + "3 items are already in a run not yet worked; "
         + "2 items wait for the next pass; 2 people have the check turned off."
     )
 

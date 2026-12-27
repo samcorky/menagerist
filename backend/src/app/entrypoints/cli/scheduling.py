@@ -356,7 +356,15 @@ async def run_registered_job(
         guard,
         catalogue.registry,
         GraphJobInputValidator(),
-    ).handle(RunJobNowCommand(job_key=job_key, now=datetime.now(UTC)), SYSTEM_ACTOR)
+    ).handle(
+        # A run by hand must have what the job requires of one, as Run now sends.
+        RunJobNowCommand(
+            job_key=job_key,
+            now=datetime.now(UTC),
+            arguments=dict(job.run_now_requires),
+        ),
+        SYSTEM_ACTOR,
+    )
     worker_id = f"cli-{uuid7()}"
     with worker_log_context(worker_id):
         return await _drive_run(

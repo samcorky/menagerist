@@ -243,6 +243,9 @@ def check_summary(check: ScheduledCheck) -> JobResult:
         lately = _count(check.checked_lately, "item was", "items were")
         due = f", next due on {check.next_due:%Y-%m-%d}" if check.next_due else ""
         parts.append(f"{lately} checked within {days} days{due}")
+    if check.in_a_run:
+        held = _count(check.in_a_run, "item is", "items are")
+        parts.append(f"{held} already in a run not yet worked")
     if check.held_over:
         waiting = _count(check.held_over, "item waits", "items wait")
         parts.append(f"{waiting} for the next pass")
@@ -257,6 +260,7 @@ def check_summary(check: ScheduledCheck) -> JobResult:
             "scan_people": check.scans.people,
             "scan_items": check.scans.items,
             "checked_lately": check.checked_lately,
+            "in_a_run": check.in_a_run,
             "held_over": check.held_over,
             "turned_off": check.turned_off,
         },

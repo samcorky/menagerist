@@ -98,7 +98,16 @@ class _World:
     async def checked(
         self, owner: uuid.UUID, items: list[uuid.UUID], kind: RunKind = RunKind.FILL
     ) -> None:
-        await self.repos.runs.add(EnrichmentRun.create(owner, kind, items, grants=None))
+        """A run of `kind` over the items, over now."""
+        run = EnrichmentRun.create(owner, kind, items, grants=None)
+        run.cancel(datetime.now(UTC))
+        await self.repos.runs.add(run)
+
+    async def waiting(self, owner: uuid.UUID, items: list[uuid.UUID]) -> None:
+        """A fill run over the items, queued and not yet worked."""
+        await self.repos.runs.add(
+            EnrichmentRun.create(owner, RunKind.FILL, items, grants=None)
+        )
 
     async def typed(
         self,
@@ -483,3 +492,35 @@ async def test_runs_the_pass_queues_are_marked_as_scheduled(world: _World) -> No
     runs = [*await world.runs(), *await world.scans()]
     assert runs
     assert all(run.scheduled for run in runs)
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_items_a_run_still_holds_are_not_queued_again_even_by_hand(
+    world: _World,
+) -> None:
+    """Pressing Run now twice does not ask the sources twice."""
+    held, free = await world.link(ALICE), await world.link(ALICE)
+    await world.waiting(ALICE, held)
+
+    await world.schedule(every_item=True)
+
+    (queued,) = [run for run in await world.runs() if run.scheduled]
+    assert queued.item_ids == tuple(free)
+    assert world.check.in_a_run == 1
+
+
+async def test_items_checked_least_lately_go_first_so_a_pass_by_hand_moves_on(
+    world: _World,
+) -> None:
+    """Items past a run's limit are first in the next pass."""
+    items = await world.link(ALICE, 3)
+    with time_machine.travel(NOW - timedelta(days=2), tick=False):
+        await world.checked(ALICE, items[:1])
+    with time_machine.travel(NOW - timedelta(days=1), tick=False):
+        await world.checked(ALICE, items[1:2])
+
+    with time_machine.travel(NOW, tick=False):
+        await world.schedule(every_item=True)
+
+    newest = max(await world.runs(), key=lambda run: run.created_at)
+    assert newest.item_ids == (items[2], items[0], items[1])

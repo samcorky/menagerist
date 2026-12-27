@@ -33,6 +33,7 @@ if TYPE_CHECKING:
 # that runs more often than this does not check the same items again. A day under a
 # week, so a weekly schedule that is a little late one time still finds them due.
 CHECKED_WITHIN: Final = timedelta(days=6)
+_NEVER: Final = datetime.min.replace(tzinfo=UTC)
 
 
 @dataclass(kw_only=True)
@@ -59,7 +60,8 @@ class ScheduledCheck:
     """What a pass queued, and what it left and why.
 
     `checked_lately` counts the items a fill run covered within `CHECKED_WITHIN`, and
-    `next_due` is when the first of them is due again. `held_over` counts the items
+    `next_due` is when the first of them is due again; `in_a_run` the items a fill run
+    not yet worked already holds. `held_over` counts the items
     past a run's limit, left for the next pass; `turned_off` the people who had items
     due but have turned the check off.
     """
@@ -68,6 +70,7 @@ class ScheduledCheck:
     scans: QueuedRuns = QueuedRuns()
     checked_lately: int = 0
     next_due: datetime | None = None
+    in_a_run: int = 0
     held_over: int = 0
     turned_off: int = 0
 
@@ -84,6 +87,8 @@ class _Due:
     items: dict[uuid.UUID, list[uuid.UUID]]
     # When each item left out for being checked lately was last checked.
     lately: dict[tuple[uuid.UUID, uuid.UUID], datetime]
+    # Items left out because a run not yet worked holds them.
+    in_a_run: set[tuple[uuid.UUID, uuid.UUID]]
     turned_off: set[uuid.UUID]
 
 
@@ -152,6 +157,7 @@ class ScheduleFillRuns(
                 if fill_due.lately
                 else None
             ),
+            in_a_run=len(fill_due.in_a_run),
             held_over=sum(
                 max(len(items) - MAX_RUN_ITEMS, 0) for items in fill_due.items.values()
             ),
@@ -169,28 +175,30 @@ class ScheduleFillRuns(
         candidates: list[tuple[uuid.UUID, uuid.UUID]],
         every_item: bool,
     ) -> _Due:
-        """Each person's items a run of `kind` has not covered lately.
+        """Each person's items a run of `kind` has not covered lately, oldest first.
 
-        With `every_item` none is left for being covered lately. People who have
-        opted out are left out.
+        An item a run of `kind` not yet worked holds is always left out, so pressing Run
+        now twice does not ask the sources twice. One covered within `CHECKED_WITHIN` is
+        left out unless `every_item`. The rest go least lately checked first, so items
+        past a run's limit come first in the next pass. People who have opted out are
+        left out.
         """
-        checked: dict[tuple[uuid.UUID, uuid.UUID], datetime] = {}
-        if not every_item:
-            since = datetime.now(UTC) - CHECKED_WITHIN
-            for run in await repos.runs.list_for_owner(scope=ContentFilter.everyone()):
-                if run.kind is kind and run.owner_id and run.created_at >= since:
-                    for item_id in run.item_ids:
-                        key = (run.owner_id, item_id)
-                        last = checked.get(key, run.created_at)
-                        checked[key] = max(last, run.created_at)
+        last, held = await _history(repos, kind)
+        since = datetime.now(UTC) - CHECKED_WITHIN
         due: dict[uuid.UUID, list[uuid.UUID]] = {}
         lately: dict[tuple[uuid.UUID, uuid.UUID], datetime] = {}
+        in_a_run: set[tuple[uuid.UUID, uuid.UUID]] = set()
         for owner_id, item_id in candidates:
             key = (owner_id, item_id)
-            if key in checked:
-                lately[key] = checked[key]
+            if key in held:
+                in_a_run.add(key)
+            elif not every_item and last.get(key, _NEVER) >= since:
+                lately[key] = last[key]
             else:
                 due.setdefault(owner_id, []).append(item_id)
+        for owner_id, items in due.items():
+            # Stable, so items never checked keep their order: linked ones first.
+            items.sort(key=lambda item_id: last.get((owner_id, item_id), _NEVER))
         people = {owner_id for owner_id, _ in candidates}
         wanted = {
             owner_id
@@ -200,6 +208,7 @@ class ScheduleFillRuns(
         return _Due(
             items={o: items for o, items in due.items() if o in wanted},
             lately={key: at for key, at in lately.items() if key[0] in wanted},
+            in_a_run={key for key in in_a_run if key[0] in wanted},
             turned_off={o for o in due if o not in wanted},
         )
 
@@ -231,3 +240,25 @@ def _queued(due: _Due) -> QueuedRuns:
         people=len(due.items),
         items=sum(min(len(items), MAX_RUN_ITEMS) for items in due.items.values()),
     )
+
+
+async def _history(
+    repos: EnrichmentRepos, kind: RunKind
+) -> tuple[
+    dict[tuple[uuid.UUID, uuid.UUID], datetime], set[tuple[uuid.UUID, uuid.UUID]]
+]:
+    """When each person's item was last in a run of `kind`, and which a run holds.
+
+    A run holds its items until it is over: queuing them again would ask twice.
+    """
+    last: dict[tuple[uuid.UUID, uuid.UUID], datetime] = {}
+    held: set[tuple[uuid.UUID, uuid.UUID]] = set()
+    for run in await repos.runs.list_for_owner(scope=ContentFilter.everyone()):
+        if run.kind is not kind or not run.owner_id:
+            continue
+        for item_id in run.item_ids:
+            key = (run.owner_id, item_id)
+            last[key] = max(last.get(key, run.created_at), run.created_at)
+            if not run.is_over:
+                held.add(key)
+    return last, held
