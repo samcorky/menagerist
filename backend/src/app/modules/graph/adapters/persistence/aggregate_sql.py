@@ -266,7 +266,7 @@ def _related_rows(group: ResolvedGroup, scope: ContentFilter) -> Any:  # noqa: A
     )
 
 
-def _group_rows(group: ResolvedGroup, scope: ContentFilter | None) -> Any:  # noqa: ANN401
+def group_rows(group: ResolvedGroup, scope: ContentFilter | None) -> Any:  # noqa: ANN401
     """A lateral join: one row per distinct key of each item, with the key as `gkey`."""
     if group.group.by == "related":
         assert scope is not None
@@ -294,7 +294,7 @@ def statement(
     lead: list[_Expr] = []
     rows = None
     if group is not None:
-        rows = _group_rows(group, scope)
+        rows = group_rows(group, scope)
         lead = [rows.c.gkey]
 
     def build(*columns: _Expr) -> Select[Any]:
@@ -346,7 +346,7 @@ def connection_pairs(
     """
     edge = PAIR_EDGE
     by_type = group.group.by == "connection"
-    rows = None if by_type else _group_rows(group, scope)
+    rows = None if by_type else group_rows(group, scope)
     key = edge.c.type if rows is None else rows.c.gkey
     joined = (
         select(edge.c.id.label("eid"), key.label("gkey"))
@@ -404,7 +404,7 @@ def outside(
     group: ResolvedGroup, shown: Collection[str | None], scope: ContentFilter
 ) -> Select[Any]:
     """The ids of the items in a group that is not among the `shown` keys."""
-    rows = _group_rows(group, scope)
+    rows = group_rows(group, scope)
     named = [key for key in shown if key is not None]
     hidden = or_(
         and_(rows.c.gkey.is_(None), true() if None not in shown else false()),

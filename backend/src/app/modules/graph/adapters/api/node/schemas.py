@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any, Literal, cast
+from typing import TYPE_CHECKING, Annotated, Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -17,8 +17,10 @@ from app.modules.graph.application.map_connections import MAX_ITEMS, MAX_STEPS
 from app.modules.graph.application.tag_nodes import TagNodesCommand
 from app.modules.graph.application.timeline import (
     MAX_EVENTS,
+    MAX_LANES,
     ChosenField,
     ListTimelineConnectionsQuery,
+    ListTimelineLanesQuery,
     ListTimelineQuery,
     ListUndatedQuery,
     ShownItems,
@@ -40,6 +42,8 @@ from app.modules.graph.domain.timeline import (
     ConnectionKind,
     DateField,
     DateOn,
+    Lane,
+    LaneFilter,
     Span,
     TimelineScale,
 )
@@ -60,6 +64,7 @@ if TYPE_CHECKING:
     from app.modules.graph.application.search_node_counts import SearchCount
     from app.modules.graph.application.search_nodes import SearchNodesResult
     from app.modules.graph.application.timeline import (
+        TimelineLanes,
         TimelinePage,
         TimelineSummary,
         UndatedPage,
@@ -1053,6 +1058,89 @@ class TimelineFieldSchema(BaseModel):
     )
 
 
+class TimelineLanesSchema(BaseModel):
+    """What splits a timeline into lanes, and which lanes' events to keep."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [
+                {"by": "related", "relationship": "signed-by", "direction": "out"},
+                {"by": "type", "only": ["poster"], "beyond": None},
+                {
+                    "by": "field",
+                    "type": "gig",
+                    "key": "venue",
+                    "part": "city",
+                    "beyond": ["Bristol", "Cardiff"],
+                },
+            ]
+        },
+    )
+
+    by: Literal["field", "related", "tag", "type"] = Field(
+        description="`field` for a text, choice, multiple-choice, yes/no or location "
+        + "field (named with `type` and `key`, or `origin`), `related` for the item "
+        + "at the other end of a `relationship`, `type` for the item type, `tag` for "
+        + "the tags. An event is in the lanes of the item it is on, or of the items at "
+        + "both ends of its connection; a connection of the `relationship` itself is "
+        + "in the lane of the item at its far end alone."
+    )
+    type: str | None = Field(
+        None, description="With `by` of field: the item type.", max_length=200
+    )
+    key: str | None = Field(
+        None,
+        description="With `by` of field: the field named by its key.",
+        max_length=200,
+    )
+    origin: str | None = Field(
+        None,
+        description="With `by` of field: the saved field, instead of `type`.",
+        max_length=200,
+    )
+    relationship: str | None = Field(
+        None,
+        description="With `by` of related: the slug of the relationship.",
+        max_length=200,
+    )
+    direction: Literal["out", "in", "any"] | None = Field(
+        None,
+        description="With `by` of related: `out` for the items an item points to, "
+        + "`in` for those pointing to it, `any` (the default) for either.",
+    )
+    part: Literal["city", "country", "region"] | None = Field(
+        None,
+        description="With `by` of a location field: the part of the address that "
+        + "names a lane.",
+    )
+    only: list[Annotated[str, Field(max_length=200)] | None] | None = Field(
+        None,
+        description="Keep the events in these lanes, by key; null among them for the "
+        + "events in no lane. Null for every lane's.",
+        max_length=MAX_LANES,
+    )
+    beyond: list[Annotated[str, Field(max_length=200)]] | None = Field(
+        None,
+        description="Keep too the events in a lane that is not one of these, as an "
+        + "Everything else lane would.",
+        max_length=MAX_LANES,
+    )
+
+    def grouping(self) -> dict[str, Any]:
+        """What splits the timeline, as a grouping is written."""
+        return self.model_dump(exclude_none=True, exclude={"only", "beyond"})
+
+    def keep(self) -> LaneFilter | None:
+        """Which lanes' events to keep; None for every lane's."""
+        if self.only is None and self.beyond is None:
+            return None
+        return LaneFilter(
+            keys=frozenset(self.only or ()),
+            beyond=None if self.beyond is None else frozenset(self.beyond),
+        )
+
+
 _TIMELINE_QUERY_EXAMPLE: dict[str, Any] = {
     "query": {"v": 1, "where": None, "sort": []},
     "about": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
@@ -1082,6 +1170,11 @@ class _TimelineRequest(RequestModel):
     field: TimelineFieldSchema | None = Field(
         default=None, description="Only this field's dates; every date if null."
     )
+    lanes: TimelineLanesSchema | None = Field(
+        default=None,
+        description="Split the events into lanes, and keep some lanes' events. Not "
+        + "for the items with no date.",
+    )
 
     def _whose(self) -> dict[str, Any]:
         """The arguments every timeline query shares."""
@@ -1090,6 +1183,8 @@ class _TimelineRequest(RequestModel):
             "about": self.about,
             "connected": self.connected,
             "field": ChosenField(**self.field.model_dump()) if self.field else None,
+            "lanes": None if self.lanes is None else self.lanes.grouping(),
+            "keep": None if self.lanes is None else self.lanes.keep(),
         }
 
 
@@ -1190,6 +1285,43 @@ class TimelineConnectionsRequest(_TimelineRequest):
         return ListTimelineConnectionsQuery(**self._whose())
 
 
+class TimelineLanesRequest(_TimelineRequest):
+    """Request body for the lanes a timeline splits into."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "query": {"v": 1},
+                    "lanes": {
+                        "by": "related",
+                        "relationship": "signed-by",
+                        "direction": "out",
+                    },
+                    "limit": 100,
+                }
+            ]
+        }
+    )
+
+    lanes: TimelineLanesSchema = Field(
+        description="What splits the timeline into lanes. `only` and `beyond` are "
+        + "not read: every lane is counted."
+    )
+    limit: int = Field(
+        default=100,
+        description="The most lanes, the busiest first, beside the lane of events "
+        + "in no other, which is always listed.",
+        ge=1,
+        le=MAX_LANES,
+        strict=True,
+    )
+
+    def to_query(self) -> ListTimelineLanesQuery:
+        """Convert this request into a `ListTimelineLanesQuery`."""
+        return ListTimelineLanesQuery(**self._whose(), limit=self.limit)
+
+
 class TimelineSummaryRequest(_TimelineRequest):
     """Request body for how many events each period has."""
 
@@ -1250,6 +1382,7 @@ _TIMELINE_EVENT_EXAMPLE: dict[str, Any] = {
     "connection_id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5d",
     "attributes": {"inscription": "Stay frosty"},
     "connections": [],
+    "lanes": [],
 }
 _TIMELINE_CONNECTED_EXAMPLE: dict[str, Any] = {
     "type": "at",
@@ -1330,6 +1463,97 @@ class TimelineConnectedResponse(BaseModel):
     total: int = Field(description="How many there are.")
 
 
+class TimelineLaneResponse(BaseModel):
+    """One lane an event is in."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {"key": "poster", "label": None},
+            ]
+        }
+    )
+
+    key: str | None = Field(
+        description="What names it: a value, a type or tag slug, or a related item's "
+        + "id. Null for the events in no other lane."
+    )
+    label: str | None = Field(
+        default=None, description="A related item's name; otherwise null."
+    )
+
+    @classmethod
+    def from_domain(cls, lane: Lane) -> TimelineLaneResponse:
+        """Build a response from a `Lane`."""
+        return cls(key=lane.key, label=lane.label)
+
+
+_TIMELINE_LANE_EXAMPLE: dict[str, Any] = {
+    "key": "poster",
+    "label": None,
+    "count": 7,
+    "first": "1982",
+    "last": "2023-11",
+}
+
+
+class TimelineLaneCountResponse(TimelineLaneResponse):
+    """One lane, with how many events it has and when."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [_TIMELINE_LANE_EXAMPLE]})
+
+    count: int = Field(description="How many events it has.")
+    first: str = Field(description="The earliest of their dates.")
+    last: str = Field(description="The latest of their dates.")
+
+
+class TimelineLanesResponse(BaseModel):
+    """The lanes a timeline splits into, the busiest first."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "lanes": [_TIMELINE_LANE_EXAMPLE],
+                    "more": 0,
+                    "warnings": [],
+                }
+            ]
+        }
+    )
+
+    lanes: list[TimelineLaneCountResponse] = Field(
+        description="Those with any events; the lane of events in no other comes last."
+    )
+    more: int = Field(
+        description="How many more lanes with a key there are than were listed."
+    )
+    warnings: list[QueryWarningResponse] = Field(
+        description="Parts of the query that no longer apply."
+    )
+
+    @classmethod
+    def from_result(cls, found: TimelineLanes) -> TimelineLanesResponse:
+        """Build a response from `TimelineLanes`."""
+        return cls(
+            lanes=[
+                TimelineLaneCountResponse(
+                    key=one.lane.key,
+                    label=one.lane.label,
+                    count=one.count,
+                    first=one.first,
+                    last=one.last,
+                )
+                for one in found.lanes
+            ],
+            more=found.more,
+            warnings=[
+                QueryWarningResponse(path=w.path, message=w.message)
+                for w in found.warnings
+            ],
+        )
+
+
 class TimelineEventResponse(BaseModel):
     """One date, and the item or the two connected items it is about."""
 
@@ -1362,6 +1586,9 @@ class TimelineEventResponse(BaseModel):
     connections: list[TimelineConnectedResponse] = Field(
         description="What an item is connected to, in the ways asked for; none for "
         + "a date on a connection or of the item the timeline is about."
+    )
+    lanes: list[TimelineLaneResponse] = Field(
+        description="With `lanes`, the lanes it is in, by name; otherwise none.",
     )
 
 
@@ -1425,6 +1652,9 @@ class TimelineResponse(BaseModel):
                             total=one.total,
                         )
                         for one in details.connections
+                    ],
+                    lanes=[
+                        TimelineLaneResponse.from_domain(lane) for lane in event.lanes
                     ],
                 )
             )

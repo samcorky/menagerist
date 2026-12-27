@@ -55,6 +55,7 @@ from app.modules.graph.adapters.api.dependencies import (
     get_list_node_history_use_case,
     get_list_nodes_use_case,
     get_list_timeline_connections_use_case,
+    get_list_timeline_lanes_use_case,
     get_list_timeline_use_case,
     get_list_undated_use_case,
     get_map_connections_use_case,
@@ -103,6 +104,8 @@ from app.modules.graph.adapters.api.node.schemas import (
     TimelineConnectionKind,
     TimelineConnectionsRequest,
     TimelineConnectionsResponse,
+    TimelineLanesRequest,
+    TimelineLanesResponse,
     TimelineRequest,
     TimelineResponse,
     TimelineSummaryRequest,
@@ -185,6 +188,7 @@ from app.modules.graph.application.tag_nodes import TagNodes
 from app.modules.graph.application.timeline import (
     ListTimeline,
     ListTimelineConnections,
+    ListTimelineLanes,
     ListUndated,
     SummariseTimeline,
 )
@@ -500,6 +504,28 @@ async def list_timeline_connections(
     kinds = await use_case.handle(body.to_query(), actor)
     return TimelineConnectionsResponse(
         connections=[TimelineConnectionKind.from_domain(kind) for kind in kinds]
+    )
+
+
+@router.post(
+    "/timeline/lanes",
+    response_model=TimelineLanesResponse,
+    operation_id="list_timeline_lanes",
+    dependencies=[Depends(rate_limited(RateLimitBucket.SEARCH))],
+    responses=_TIMELINE_RESPONSES,
+)
+async def list_timeline_lanes(
+    body: TimelineLanesRequest,
+    use_case: Annotated[ListTimelineLanes, Depends(get_list_timeline_lanes_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> TimelineLanesResponse:
+    """List the lanes `lanes` splits a timeline into, with how many events each has.
+
+    The busiest first; the lane of events in no other comes last. `only` and `beyond`
+    are not read: every lane is counted.
+    """
+    return TimelineLanesResponse.from_result(
+        await use_case.handle(body.to_query(), actor)
     )
 
 

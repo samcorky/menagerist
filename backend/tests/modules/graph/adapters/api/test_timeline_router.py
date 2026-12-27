@@ -209,3 +209,73 @@ def test_an_event_says_what_its_item_is_connected_to(shelf: Shelf) -> None:
     assert {c["type"] for c in every["connections"]} == {"shown-at", "signed-by"}
     bad = {"connections": "some"}
     assert shelf.client.post("/api/v1/nodes/timeline", json=bad).status_code == 422
+
+
+SIGNERS: dict[str, Any] = {
+    "by": "related",
+    "relationship": "signed-by",
+    "direction": "out",
+}
+
+
+def test_events_are_split_into_lanes_and_lanes_listed(shelf: Shelf) -> None:
+    """Each signature under who signed; the poster's own date under both."""
+    events = shelf.ask(order="asc", lanes=SIGNERS)["events"]
+    assert [(e["date"], [lane["label"] for lane in e["lanes"]]) for e in events] == [
+        ("1979", ["Ridley", "Sigourney"]),
+        ("2019-10", ["Ridley"]),
+        ("2023-05-01", ["Sigourney"]),
+    ]
+    assert shelf.ask()["events"][0]["lanes"] == []
+
+    listed = shelf.ask("/lanes", lanes=SIGNERS, limit=1)
+    assert listed["more"] == 1
+    (busiest,) = listed["lanes"]
+    assert {k: busiest[k] for k in ("label", "count", "first", "last")} == {
+        "label": "Ridley",
+        "count": 2,
+        "first": "1979",
+        "last": "2019-10",
+    }
+
+
+def test_some_lanes_events_are_kept(shelf: Shelf) -> None:
+    """By key, and what the lanes shown leave over."""
+    ridley = shelf.ask("/lanes", lanes=SIGNERS)["lanes"][0]["key"]
+
+    def dates(**keep: object) -> list[str]:
+        answer = shelf.ask(order="asc", lanes={**SIGNERS, **keep})
+        return [e["date"] for e in answer["events"]]
+
+    assert dates(only=[ridley]) == ["1979", "2019-10"]
+    assert dates(beyond=[ridley]) == ["1979", "2023-05-01"]
+    assert dates(only=[None]) == []
+    periods = shelf.ask("/summary", scale="decade", lanes={**SIGNERS, "only": [ridley]})
+    assert periods["periods"] == [
+        {"start": "1970", "count": 1},
+        {"start": "2010", "count": 1},
+    ]
+
+
+@pytest.mark.parametrize(
+    "lanes",
+    [
+        {"by": "connection"},
+        {"by": "type", "only": ["x" * 201]},
+        {"by": "type", "order": "count"},
+    ],
+)
+def test_lanes_that_cannot_be_are_refused(shelf: Shelf, lanes: object) -> None:
+    """Before they are read."""
+    response = shelf.client.post("/api/v1/nodes/timeline", json={"lanes": lanes})
+    assert response.status_code == 422, response.text
+
+
+def test_a_field_that_cannot_name_lanes_is_refused(shelf: Shelf) -> None:
+    """As a query that does not fit the types is, saying where."""
+    response = shelf.client.post(
+        "/api/v1/nodes/timeline/lanes",
+        json={"lanes": {"by": "field", "type": "poster", "key": "printed"}},
+    )
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"].startswith("lanes: ")

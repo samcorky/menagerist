@@ -319,13 +319,12 @@ def _place_part(raw: Mapping[str, Any], by: object, path: str) -> PlacePart | No
     return cast("PlacePart | None", part)
 
 
-def parse_group_by(raw: object) -> GroupBy:
-    """Parse a request's grouping.
+def parse_group_by(raw: object, path: str = "group_by") -> GroupBy:
+    """Parse a request's grouping, found at `path`.
 
     Raises:
         InvalidQueryError: With the path of anything that is not a grouping.
     """
-    path = "group_by"
     if not isinstance(raw, Mapping):
         raise InvalidQueryError("`group_by` is an object.", path=path)
     unknown = set(raw) - {

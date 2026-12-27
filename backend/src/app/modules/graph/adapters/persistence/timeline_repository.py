@@ -27,6 +27,11 @@ from app.modules.graph.adapters.persistence.query_env import QueryEnv
 from app.modules.graph.adapters.persistence.query_sql import compile_where
 from app.modules.graph.adapters.persistence.reach_sql import execute_walk
 from app.modules.graph.adapters.persistence.search_sql import prepare_for_text
+from app.modules.graph.adapters.persistence.timeline_lanes_sql import (
+    kept,
+    lane_members,
+    lanes_by_row,
+)
 from app.modules.graph.application.schema_meta import NAMESPACE
 from app.modules.graph.domain.query import ConnectionCondition, walk_conditions
 from app.modules.graph.domain.timeline import (
@@ -36,9 +41,12 @@ from app.modules.graph.domain.timeline import (
     DateField,
     DateOn,
     JoinedItems,
+    Lane,
+    LaneCount,
     PeriodCount,
     Span,
     TimelineScale,
+    lanes_in_order,
 )
 from app.platform.orm_mixins import owned_by
 from app.shared_kernel.field_shapes import PARTIAL_DATE_PATTERN
@@ -53,6 +61,7 @@ if TYPE_CHECKING:
         ColumnElement,
         CompoundSelect,
         Executable,
+        FromClause,
         Result,
         Select,
         SQLColumnExpression,
@@ -74,6 +83,18 @@ logger = structlog.get_logger()
 
 _C = "C"  # byte-wise collation: Python's string order
 _PERIOD_LENGTH = {TimelineScale.YEAR: 4, TimelineScale.MONTH: 7}
+
+
+def _order_keys(rows: FromClause) -> tuple[ColumnElement[Any], ...]:
+    """What dates are ordered by: `DatedValue.sort_key`."""
+    place = (
+        rows.c.key
+        + "/"
+        + rows.c.sub_key
+        + ":"
+        + func.lpad(cast(rows.c.position, Text), 6, "0")
+    ).collate(_C)
+    return rows.c.value, rows.c.holder, place
 
 
 def _live(
@@ -415,16 +436,8 @@ class SqlAlchemyTimelineRepository:
         dates = self._dates(of, scope)
         if dates is None:
             return []
-        value = dates.c.value
-        place = (
-            dates.c.key
-            + "/"
-            + dates.c.sub_key
-            + ":"
-            + func.lpad(cast(dates.c.position, Text), 6, "0")
-        ).collate(_C)
-        keys = (value, dates.c.holder, place)
         stmt = select(dates)
+        value = dates.c.value
         if span.start is not None:
             # A year or a month counts as its first day.
             first_day = value + func.substr("-01-01", func.length(value) - 3)
@@ -432,11 +445,40 @@ class SqlAlchemyTimelineRepository:
         if span.end is not None:
             stmt = stmt.where(func.left(value, len(span.end)).collate(_C) <= span.end)
         if after is not None:
-            row, last = tuple_(*keys), tuple_(*after.sort_key)
+            row, last = tuple_(*_order_keys(dates)), tuple_(*after.sort_key)
             stmt = stmt.where(row < last if newest_first else row > last)
-        stmt = stmt.order_by(
-            *(key.desc() if newest_first else key.asc() for key in keys)
-        ).limit(limit)
+
+        def in_order(rows: Select[Any], of_rows: FromClause) -> Select[Any]:
+            keys = _order_keys(of_rows)
+            return rows.order_by(
+                *(key.desc() if newest_first else key.asc() for key in keys)
+            ).limit(limit)
+
+        lanes = of.lanes
+        if lanes is None:
+            stmt = in_order(stmt, dates)
+        else:
+            rows: FromClause = dates
+            if of.keep is not None:
+                # Kept to some lanes, every date's are asked about first.
+                numbered = stmt.add_columns(func.row_number().over().label("rid"))
+                rows = numbered.cte("numbered")
+                keeping = kept(rows, lanes, scope, of.keep).subquery("kept")
+                stmt = select(rows).join(keeping, keeping.c.rid == rows.c.rid)
+            page = (
+                in_order(stmt, rows)
+                .add_columns(func.row_number().over().label("page_rid"))
+                .cte("page")
+            )
+            by_row = lanes_by_row(
+                page.alias("page_rows"), lanes, scope, rid="page_rid"
+            ).subquery("lanes")
+            stmt = in_order(
+                select(page, by_row.c.lanes).outerjoin(
+                    by_row, by_row.c.rid == page.c.page_rid
+                ),
+                page,
+            )
         return [
             DatedValue(
                 value=r.value,
@@ -448,23 +490,46 @@ class SqlAlchemyTimelineRepository:
                 source_id=r.source,
                 target_id=r.target,
                 through=r.through,
+                lanes=()
+                if lanes is None
+                else lanes_in_order(
+                    Lane(key=key, label=label) for key, label in r.lanes or ()
+                ),
             )
             for r in await self._run(stmt, of)
         ]
+
+    def _numbered(self, of: TimelineOf, scope: ContentFilter) -> CTE | None:
+        """The dates, numbered (`rid`), when there are lanes to read."""
+        dates = self._dates(of, scope)
+        if dates is None or of.lanes is None:
+            return None
+        return (
+            select(dates)
+            .add_columns(func.row_number().over().label("rid"))
+            .cte("numbered")
+        )
 
     async def counts(
         self, of: TimelineOf, *, scope: ContentFilter, scale: TimelineScale
     ) -> builtins.list[PeriodCount]:
         """Return how many dates each period with any has, the earliest first."""
-        dates = self._dates(of, scope)
+        dates: FromClause | None = self._dates(of, scope)
         if dates is None:
             return []
+        value = dates.c.value
+        if of.keep is not None and of.lanes is not None:
+            rows = self._numbered(of, scope)
+            assert rows is not None
+            keeping = kept(rows, of.lanes, scope, of.keep).subquery("kept")
+            value = rows.c.value
+            dates = rows.join(keeping, keeping.c.rid == rows.c.rid)
         start = (
-            func.left(dates.c.value, 3) + "0"
+            func.left(value, 3) + "0"
             if scale is TimelineScale.DECADE
-            else func.left(dates.c.value, _PERIOD_LENGTH[scale])
+            else func.left(value, _PERIOD_LENGTH[scale])
         )
-        periods = select(start.collate(_C).label("start")).subquery()
+        periods = select(start.collate(_C).label("start")).select_from(dates).subquery()
         stmt = (
             select(periods.c.start, func.count().label("found"))
             .group_by(periods.c.start)
@@ -472,6 +537,46 @@ class SqlAlchemyTimelineRepository:
         )
         return [
             PeriodCount(start=r.start, count=r.found) for r in await self._run(stmt, of)
+        ]
+
+    async def lanes(
+        self, of: TimelineOf, *, scope: ContentFilter
+    ) -> builtins.list[LaneCount]:
+        """Return each lane with any events, with how many and its first and last."""
+        numbered = self._numbered(of, scope)
+        if numbered is None:
+            return []
+        rows = numbered
+        assert of.lanes is not None
+        members = lane_members(rows, of.lanes, scope).subquery("lane_members")
+        named = (
+            select(
+                members.c.gkey,
+                func.min(members.c.glabel).label("glabel"),
+                func.count(members.c.rid.distinct()).label("found"),
+                func.min(rows.c.value.collate(_C)).label("first"),
+                func.max(rows.c.value.collate(_C)).label("last"),
+            )
+            .join(rows, rows.c.rid == members.c.rid)
+            .group_by(members.c.gkey)
+        )
+        laned = select(members.c.rid)
+        none = select(
+            cast(null(), Text).label("gkey"),
+            cast(null(), Text).label("glabel"),
+            func.count().label("found"),
+            func.min(rows.c.value.collate(_C)).label("first"),
+            func.max(rows.c.value.collate(_C)).label("last"),
+        ).where(rows.c.rid.not_in(laned))
+        return [
+            LaneCount(
+                lane=Lane(key=r.gkey, label=r.glabel),
+                count=r.found,
+                first=r.first,
+                last=r.last,
+            )
+            for r in await self._run(union_all(named, none), of)
+            if r.found
         ]
 
     async def undated(

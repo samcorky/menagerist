@@ -10,15 +10,19 @@ from app.modules.graph.adapters.persistence.unit_of_work import (
     build_graph_repos,
     build_in_memory_graph_repos,
 )
+from app.modules.graph.domain.aggregate import GroupBy, MeasureSource, ResolvedGroup
 from app.modules.graph.domain.edge import Edge
 from app.modules.graph.domain.node import Node
-from app.modules.graph.domain.query import ResolvedQuery, parse_query
+from app.modules.graph.domain.query import RelationshipInfo, ResolvedQuery, parse_query
 from app.modules.graph.domain.timeline import (
     ConnectionKind,
     DatedValue,
     DateField,
     DateOn,
     JoinedItems,
+    Lane,
+    LaneCount,
+    LaneFilter,
     Span,
     TimelineScale,
 )
@@ -518,3 +522,179 @@ async def test_connections_are_read_by_their_ids(repos: GraphRepos) -> None:
 
     found = await repos.edges.with_ids([first.id, second.id, uuid.uuid7()], scope=SCOPE)
     assert [edge.id for edge in found] == [first.id]
+
+
+BY_SIGNER = ResolvedGroup(
+    group=GroupBy(by="related", relationship="signed-by", direction="out"),
+    kind=None,
+    sources=(),
+    related=RelationshipInfo(slug="signed-by", directional=True),
+)
+
+
+async def _signed_films(repos: GraphRepos) -> tuple[Node, Node]:
+    """Alien, signed by Ridley and Sigourney apart; Heat, signed by no one."""
+    alien = await _item(repos, "Alien", released="1979", format="VHS")
+    await _item(repos, "Heat", released="1995")
+    ridley, sigourney = [
+        await _item(repos, name, "person") for name in ("Ridley", "Sigourney")
+    ]
+    await _signed(repos, alien, ridley, "2001")
+    await _signed(repos, alien, sigourney, "2023")
+    return ridley, sigourney
+
+
+def _laned(events: list[DatedValue]) -> list[tuple[str, list[str | None]]]:
+    return [
+        (event.value, [lane.label or lane.key for lane in event.lanes])
+        for event in events
+    ]
+
+
+async def test_a_signature_is_under_who_signed_and_the_item_under_all(
+    repos: GraphRepos,
+) -> None:
+    """An item's own date is in each signer's lane; one with none in the keyless."""
+    ridley, _ = await _signed_films(repos)
+
+    found = await _events(repos, _of(lanes=BY_SIGNER))
+
+    assert _laned(found) == [
+        ("1979", ["Ridley", "Sigourney"]),
+        ("1995", [None]),
+        ("2001", ["Ridley"]),
+        ("2023", ["Sigourney"]),
+    ]
+    assert found[2].lanes == (Lane(key=str(ridley.id), label="Ridley"),)
+
+
+async def test_lanes_of_a_field_or_type_are_of_both_ends(repos: GraphRepos) -> None:
+    """A connection's date is in the lanes of the items at both its ends."""
+    await _signed_films(repos)
+    by_type = ResolvedGroup(group=GroupBy(by="type"), kind=None, sources=())
+    by_format = ResolvedGroup(
+        group=GroupBy(by="field", type="film", key="format"),
+        kind="choice",
+        sources=(MeasureSource(types=("film",), key="format"),),
+    )
+
+    assert _laned(await _events(repos, _of(lanes=by_type))) == [
+        ("1979", ["film"]),
+        ("1995", ["film"]),
+        ("2001", ["film", "person"]),
+        ("2023", ["film", "person"]),
+    ]
+    assert _laned(await _events(repos, _of(lanes=by_format))) == [
+        ("1979", ["VHS"]),
+        ("1995", [None]),
+        ("2001", ["VHS"]),
+        ("2023", ["VHS"]),
+    ]
+
+
+async def test_some_lanes_events_can_be_kept(repos: GraphRepos) -> None:
+    """By key, the keyless lane, or what the lanes shown leave over."""
+    ridley, sigourney = await _signed_films(repos)
+
+    async def kept(**keep: Any) -> list[str]:  # noqa: ANN401
+        of = _of(lanes=BY_SIGNER, keep=LaneFilter(**keep))
+        return _values(await _events(repos, of))
+
+    assert await kept(keys=frozenset({str(ridley.id)})) == ["1979", "2001"]
+    assert await kept(keys=frozenset({None})) == ["1995"]
+    assert await kept(beyond=frozenset({str(ridley.id)})) == ["1979", "2023"]
+    assert await kept(keys=frozenset({None}), beyond=frozenset()) == [
+        "1979",
+        "1995",
+        "2001",
+        "2023",
+    ]
+    assert await kept() == []
+    newest = await _events(
+        repos,
+        _of(lanes=BY_SIGNER, keep=LaneFilter(keys=frozenset({str(sigourney.id)}))),
+        newest_first=True,
+        limit=1,
+    )
+    assert _values(newest) == ["2023"]
+    after = await _events(
+        repos,
+        _of(lanes=BY_SIGNER, keep=LaneFilter(keys=frozenset({str(sigourney.id)}))),
+        newest_first=True,
+        after=newest[0],
+    )
+    assert _values(after) == ["1979"]
+
+
+async def test_a_page_of_lanes_follows_the_last_one(repos: GraphRepos) -> None:
+    """Every lane's events, a page at a time, each with its lanes."""
+    await _signed_films(repos)
+    first = await _events(repos, _of(lanes=BY_SIGNER), limit=2)
+    rest = await _events(repos, _of(lanes=BY_SIGNER), after=first[-1])
+
+    assert _laned(rest) == [("2001", ["Ridley"]), ("2023", ["Sigourney"])]
+
+
+async def test_kept_lanes_are_counted_by_period(repos: GraphRepos) -> None:
+    """Only what the lanes kept hold."""
+    ridley, _ = await _signed_films(repos)
+    of = _of(lanes=BY_SIGNER, keep=LaneFilter(keys=frozenset({str(ridley.id)})))
+
+    found = await _timeline(repos).counts(of, scope=SCOPE, scale=TimelineScale.DECADE)
+
+    assert {p.start: p.count for p in found} == {"1970": 1, "2000": 1}
+
+
+async def test_each_lane_says_how_many_events_and_when(repos: GraphRepos) -> None:
+    """Whatever is kept; an event in two lanes counts in both."""
+    ridley, sigourney = await _signed_films(repos)
+    of = _of(lanes=BY_SIGNER, keep=LaneFilter(keys=frozenset({None})))
+
+    found = await _timeline(repos).lanes(of, scope=SCOPE)
+
+    assert sorted(found, key=lambda c: c.lane.key or "~") == sorted(
+        [
+            LaneCount(
+                lane=Lane(key=str(ridley.id), label="Ridley"),
+                count=2,
+                first="1979",
+                last="2001",
+            ),
+            LaneCount(
+                lane=Lane(key=str(sigourney.id), label="Sigourney"),
+                count=2,
+                first="1979",
+                last="2023",
+            ),
+            LaneCount(lane=Lane(key=None), count=1, first="1995", last="1995"),
+        ],
+        key=lambda c: c.lane.key or "~",
+    )
+
+
+async def test_without_lanes_there_are_none_to_count(repos: GraphRepos) -> None:
+    """Nor any with no field to read."""
+    await _signed_films(repos)
+
+    assert await _timeline(repos).lanes(_of(), scope=SCOPE) == []
+    assert await _timeline(repos).lanes(_of(fields=()), scope=SCOPE) == []
+
+
+async def test_a_connection_of_another_kind_is_under_its_ends_lanes(
+    repos: GraphRepos,
+) -> None:
+    """A screening of a signed film is under everyone who signed the film."""
+    await _signed_films(repos)
+    alien = next(
+        n
+        for n in await repos.nodes.list(scope=SCOPE, after=None, limit=10)
+        if n.name == "Alien"
+    )
+    cinema = await _item(repos, "Watershed", "place")
+    await _signed(repos, alien, cinema, "2010", type="shown-at")
+    shown = DateField(on=DateOn.CONNECTION, type="shown-at", key="signed_on")
+    of = _of(fields=(*FIELDS, shown), lanes=BY_SIGNER)
+
+    found = [e for e in await _events(repos, of) if e.value == "2010"]
+
+    assert _laned(found) == [("2010", ["Ridley", "Sigourney"])]

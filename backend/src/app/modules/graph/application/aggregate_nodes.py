@@ -185,7 +185,7 @@ class AggregateNodes(
                 if grouping.by == "related"
                 else {}
             )
-            group = _resolve_group(grouping, schemas, families, relationships)
+            group = resolve_group(grouping, schemas, families, relationships)
             if group is None:
                 lost = "relationship" if grouping.by == "related" else "field"
                 warnings.append(
@@ -377,11 +377,12 @@ def _sources(by_key: Mapping[str, list[str]]) -> tuple[MeasureSource, ...]:
     )
 
 
-def _resolve_group(
+def resolve_group(
     grouping: GroupBy,
     schemas: Mapping[str, Mapping[str, Any]],
     families: Mapping[str, tuple[str, ...]],
     relationships: Mapping[str, RelationshipInfo],
+    path: str = "group_by",
 ) -> ResolvedGroup | None:
     """Check the grouping against the item types; None when its field is gone.
 
@@ -410,7 +411,7 @@ def _resolve_group(
     if len(kinds) > 1:
         raise InvalidQueryError(
             f"That saved field is of different kinds ({', '.join(sorted(kinds))}).",
-            path="group_by",
+            path=path,
         )
     (kind,) = kinds
     if any(
@@ -419,13 +420,13 @@ def _resolve_group(
         for slug in slugs
     ):
         raise InvalidQueryError(
-            "Items cannot be grouped by a worked-out field.", path="group_by"
+            "Items cannot be grouped by a worked-out field.", path=path
         )
-    _check_groups_by(kind, grouping)
+    _check_groups_by(kind, grouping, path)
     return ResolvedGroup(group=grouping, kind=kind, sources=_sources(by_key))
 
 
-def _check_groups_by(kind: str, grouping: GroupBy) -> None:
+def _check_groups_by(kind: str, grouping: GroupBy, path: str) -> None:
     """Refuse a field whose values cannot name groups.
 
     A location names them by one part of its address, so it needs to be told which.
@@ -437,15 +438,13 @@ def _check_groups_by(kind: str, grouping: GroupBy) -> None:
         if grouping.part is None:
             raise InvalidQueryError(
                 "Group a location by its `part`: city, country or region.",
-                path="group_by",
+                path=path,
             )
     elif grouping.part is not None:
-        raise InvalidQueryError(
-            f"A {kind} field has no {grouping.part}.", path="group_by"
-        )
+        raise InvalidQueryError(f"A {kind} field has no {grouping.part}.", path=path)
     elif kind not in GROUPABLE_KINDS:
         raise InvalidQueryError(
-            f"Items cannot be grouped by a {kind} field.", path="group_by"
+            f"Items cannot be grouped by a {kind} field.", path=path
         )
 
 
