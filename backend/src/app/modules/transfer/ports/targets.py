@@ -11,6 +11,7 @@ from app.modules.transfer.domain.bundle import (  # noqa: TC001
     BundleItemType,
     BundlePreset,
     BundleRelationshipType,
+    BundleView,
 )
 from app.modules.transfer.domain.bundle_archive import ArchivedAttachment  # noqa: TC001
 from app.modules.transfer.domain.entity_kind import EntityKind  # noqa: TC001
@@ -333,6 +334,33 @@ class CollectionTarget(Protocol):
 
     async def remove(self, collection_id: uuid.UUID) -> RemoveResult:
         """Remove the collection, or report that it is already gone."""
+        ...
+
+
+class ViewTarget(Protocol):
+    """Creates, inspects and removes saved views, owned by another module.
+
+    For a view, `Created.content` and `Inspection.content` are
+    `{"name": ..., "kind": ..., "setup": ...}` as stored, so the hash notices a
+    rename and any change to what it shows.
+    """
+
+    async def create_view(
+        self, spec: BundleView, *, start: uuid.UUID | None
+    ) -> Created:
+        """Create the view, starting from the created item `start` when it has one.
+
+        Raises:
+            InvalidBundleError: If its setup is not one a view can have.
+        """
+        ...
+
+    async def inspect(self, view_id: uuid.UUID) -> Inspection | None:
+        """Return the view as it is now, or `None` if it is gone."""
+        ...
+
+    async def remove(self, view_id: uuid.UUID) -> RemoveResult:
+        """Remove the view for good, or report that it is already gone."""
         ...
 
 

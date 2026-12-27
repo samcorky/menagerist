@@ -13,6 +13,7 @@ from app.modules.transfer.ports.targets import (
     Inspection,
     PresetTarget,
     RemoveResult,
+    ViewTarget,
 )
 
 if TYPE_CHECKING:
@@ -41,6 +42,8 @@ class RemovalTargets:
     graph: GraphTarget
     collections: CollectionTarget
     others: Mapping[EntityKind, EntityTarget]
+    # Only examples make views; others never record one.
+    views: ViewTarget | None = None
 
 
 async def settle_run(
@@ -107,6 +110,10 @@ def _single_kind_target(
         return targets.presets
     if kind is EntityKind.COLLECTION:
         return targets.collections
+    if kind is EntityKind.VIEW:
+        if targets.views is None:
+            raise RuntimeError("A view was recorded but there is no view target.")
+        return targets.views
     return targets.others.get(kind)
 
 

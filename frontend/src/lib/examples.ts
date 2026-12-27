@@ -10,6 +10,7 @@ const COUNT_PARTS: [keyof PackCountsResponse, string, string][] = [
 	['item_types', 'item type', 'item types'],
 	['items', 'item', 'items'],
 	['collections', 'collection', 'collections'],
+	['views', 'saved view', 'saved views'],
 	['connections', 'connection', 'connections'],
 	['relationship_types', 'connection type', 'connection types'],
 	['presets', 'preset', 'presets']

@@ -299,6 +299,7 @@ def test_reinstalling_after_keeping_an_edited_collection_adopts_it(
         "items": 2,
         "connections": 0,
         "collections": 1,
+        "views": 0,
     }
     assert (again["created"]["items"], again["created"]["collections"]) == (1, 1)
     assert set(_collections(client)) == {"Mine", "Solo"}

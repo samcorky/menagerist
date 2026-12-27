@@ -20,6 +20,10 @@ from app.entrypoints.api.shared.bridges.transfer_targets import (
     get_graph_pack_target,
     get_preset_pack_target,
 )
+from app.entrypoints.api.shared.bridges.view_pack_target import (
+    ViewPackTarget,
+    get_view_pack_target,
+)
 from app.modules.examples.adapters.persistence.unit_of_work import (
     build_example_repos,
     create_example_uow,
@@ -95,9 +99,10 @@ def get_plan_example_pack_install_use_case(
     graph: Annotated[GraphPackTarget, Depends(get_graph_pack_target)],
     collections: Annotated[CollectionPackTarget, Depends(get_collection_pack_target)],
     covers: Annotated[CoverPackTarget, Depends(get_cover_pack_target)],
+    views: Annotated[ViewPackTarget, Depends(get_view_pack_target)],
 ) -> PlanExamplePackInstall:
     return PlanExamplePackInstall(
-        repos, guard, catalogue, presets, graph, collections, covers
+        repos, guard, catalogue, presets, graph, collections, covers, views=views
     )
 
 
@@ -110,9 +115,18 @@ def get_install_example_pack_use_case(
     collections: Annotated[CollectionPackTarget, Depends(get_collection_pack_target)],
     covers: Annotated[CoverPackTarget, Depends(get_cover_pack_target)],
     type_sources: Annotated[TypeSourcePackTarget, Depends(get_type_source_pack_target)],
+    views: Annotated[ViewPackTarget, Depends(get_view_pack_target)],
 ) -> InstallExamplePack:
     return InstallExamplePack(
-        uow, guard, catalogue, presets, graph, collections, covers, type_sources
+        uow,
+        guard,
+        catalogue,
+        presets,
+        graph,
+        collections,
+        covers,
+        type_sources,
+        views=views,
     )
 
 
@@ -124,7 +138,8 @@ def get_uninstall_example_pack_use_case(
     graph: Annotated[GraphPackTarget, Depends(get_graph_pack_target)],
     collections: Annotated[CollectionPackTarget, Depends(get_collection_pack_target)],
     covers: Annotated[CoverPackTarget, Depends(get_cover_pack_target)],
+    views: Annotated[ViewPackTarget, Depends(get_view_pack_target)],
 ) -> UninstallExamplePack:
     return UninstallExamplePack(
-        uow, guard, catalogue, presets, graph, collections, covers
+        uow, guard, catalogue, presets, graph, collections, covers, views=views
     )

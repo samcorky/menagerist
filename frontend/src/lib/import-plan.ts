@@ -30,6 +30,7 @@ const KINDS: [kind: string, one: string, many: string][] = [
 	['item', 'item', 'items'],
 	['connection', 'connection', 'connections'],
 	['collection', 'collection', 'collections'],
+	['view', 'saved view', 'saved views'],
 	['cover', 'cover', 'covers']
 ];
 

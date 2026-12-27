@@ -30627,7 +30627,8 @@
                       "item_types": 3,
                       "items": 12,
                       "presets": 1,
-                      "relationship_types": 2
+                      "relationship_types": 2,
+                      "views": 2
                     },
                     "description": "Records, artists and signings.",
                     "id": "vinyl",
@@ -30638,7 +30639,8 @@
                         "item_types": 3,
                         "items": 12,
                         "presets": 1,
-                        "relationship_types": 2
+                        "relationship_types": 2,
+                        "views": 2
                       },
                       "installed_at": "2026-10-06T10:14:44.465954Z",
                       "status": "installed"
@@ -31185,7 +31187,8 @@
                     "item_types": 1,
                     "items": 1,
                     "presets": 0,
-                    "relationship_types": 0
+                    "relationship_types": 0,
+                    "views": 0
                   },
                   "created": {
                     "collections": 2,
@@ -31193,7 +31196,8 @@
                     "item_types": 3,
                     "items": 12,
                     "presets": 1,
-                    "relationship_types": 2
+                    "relationship_types": 2,
+                    "views": 2
                   },
                   "linked": 0,
                   "pack_id": "vinyl"
@@ -31422,7 +31426,8 @@
                     "item_types": 3,
                     "items": 12,
                     "presets": 1,
-                    "relationship_types": 2
+                    "relationship_types": 2,
+                    "views": 2
                   }
                 }
               }
@@ -68564,7 +68569,8 @@
               "item_types": 3,
               "items": 12,
               "presets": 1,
-              "relationship_types": 2
+              "relationship_types": 2,
+              "views": 2
             },
             "description": "Records, artists and signings.",
             "id": "vinyl",
@@ -68575,7 +68581,8 @@
                 "item_types": 3,
                 "items": 12,
                 "presets": 1,
-                "relationship_types": 2
+                "relationship_types": 2,
+                "views": 2
               },
               "installed_at": "2026-10-06T10:14:44.465954Z",
               "status": "installed"
@@ -69814,7 +69821,8 @@
               "item_types": 1,
               "items": 1,
               "presets": 0,
-              "relationship_types": 0
+              "relationship_types": 0,
+              "views": 0
             },
             "created": {
               "collections": 2,
@@ -69822,7 +69830,8 @@
               "item_types": 3,
               "items": 12,
               "presets": 1,
-              "relationship_types": 2
+              "relationship_types": 2,
+              "views": 2
             },
             "linked": 0,
             "pack_id": "vinyl"
@@ -69867,7 +69876,8 @@
               "item_types": 3,
               "items": 12,
               "presets": 1,
-              "relationship_types": 2
+              "relationship_types": 2,
+              "views": 2
             },
             "installed_at": "2026-10-06T10:14:44.465954Z",
             "status": "installed"
@@ -75058,6 +75068,11 @@
             "type": "integer",
             "title": "Collections",
             "description": "Collections."
+          },
+          "views": {
+            "type": "integer",
+            "title": "Views",
+            "description": "Saved views of Explore."
           }
         },
         "type": "object",
@@ -75067,7 +75082,8 @@
           "item_types",
           "items",
           "connections",
-          "collections"
+          "collections",
+          "views"
         ],
         "title": "PackCountsResponse",
         "description": "How many of each thing an example set contains.",
@@ -75078,7 +75094,8 @@
             "item_types": 3,
             "items": 12,
             "presets": 1,
-            "relationship_types": 2
+            "relationship_types": 2,
+            "views": 2
           }
         ]
       },
@@ -82335,7 +82352,8 @@
               "item_types": 3,
               "items": 12,
               "presets": 1,
-              "relationship_types": 2
+              "relationship_types": 2,
+              "views": 2
             }
           }
         ]

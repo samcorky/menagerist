@@ -57,6 +57,7 @@ def _wipe(sync_url: str) -> None:
     engine = sqlalchemy.create_engine(sync_url)
     with engine.begin() as connection:
         for table in (
+            "saved_views",
             "collection_members",
             "collections",
             "media_attachments",
@@ -552,6 +553,36 @@ def smart_client(
                 {"ref": "u", "name": "Unmade", "definition": _UNMADE},
             ],
         },
+        "viewy": {
+            **base,
+            "version": 12,
+            "id": "viewy",
+            "views": [
+                {
+                    "ref": "when",
+                    "name": "When things happened",
+                    "kind": "timeline",
+                    "setup": {
+                        "type": "thing",
+                        "lanes": {
+                            "by": "related",
+                            "relationship": "by",
+                            "direction": "out",
+                            "layout": "bands",
+                            "order": "busiest",
+                            "shown": [],
+                        },
+                    },
+                },
+                {
+                    "ref": "around",
+                    "name": "Around A",
+                    "kind": "connections",
+                    "setup": {"steps": 2},
+                    "start": "a",
+                },
+            ],
+        },
         "badsmart": {
             **base,
             "id": "badsmart",
@@ -571,6 +602,7 @@ def smart_client(
         "packs": [
             {"id": "smart", "name": "Smart", "description": "A smart collection."},
             {"id": "badsmart", "name": "Bad", "description": "A refused definition."},
+            {"id": "viewy", "name": "Viewy", "description": "Two saved views."},
         ],
     }
     for pack_id, data in packs.items():
@@ -726,3 +758,37 @@ def test_the_shipped_smart_collections_match_the_pack_data_on_postgres(
     assert found["No poster yet"]["warnings"] == []
     assert c.delete("/api/v1/examples/games/installation").json()["kept"] == []
     assert c.delete("/api/v1/examples/movies/installation").json()["kept"] == []
+
+
+def _saved_views(c: TestClient) -> dict[str, Any]:
+    return {v["name"]: v for v in c.get("/api/v1/views").json()}
+
+
+def test_pack_views_are_saved_then_deleted_for_good_on_postgres(
+    smart_client: TestClient, postgres_sync_url: str
+) -> None:
+    """Checked as a request's are, started from the item made, gone on removal."""
+    c = smart_client
+
+    installed = c.put("/api/v1/examples/viewy/installation")
+
+    assert installed.status_code == 200, installed.text
+    assert installed.json()["created"]["views"] == 2
+    views = _saved_views(c)
+    a = next(n for n in c.get("/api/v1/nodes?limit=10").json() if n["name"] == "A")
+    assert views["Around A"]["setup"]["start"] == a["id"]
+    assert views["When things happened"]["setup"]["lanes"]["layout"] == "bands"
+    assert views["When things happened"]["warnings"] == []
+
+    removed = c.delete("/api/v1/examples/viewy/installation")
+
+    assert removed.status_code == 200, removed.text
+    assert removed.json()["removed"]["views"] == 2
+    assert _saved_views(c) == {}
+    engine = sqlalchemy.create_engine(postgres_sync_url)
+    with engine.connect() as connection:
+        left = connection.execute(
+            sqlalchemy.text("SELECT count(*) FROM saved_views")
+        ).scalar_one()
+    engine.dispose()
+    assert left == 0

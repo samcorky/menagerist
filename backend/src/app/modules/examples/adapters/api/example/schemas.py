@@ -29,6 +29,7 @@ _COUNTS_EXAMPLE: dict[str, Any] = {
     "items": 12,
     "connections": 14,
     "collections": 2,
+    "views": 2,
 }
 _ADOPTED_EXAMPLE: dict[str, Any] = {
     "presets": 0,
@@ -37,6 +38,7 @@ _ADOPTED_EXAMPLE: dict[str, Any] = {
     "items": 1,
     "connections": 0,
     "collections": 0,
+    "views": 0,
 }
 _KEPT_EXAMPLE: dict[str, Any] = {
     "kind": "item",
@@ -56,6 +58,7 @@ class PackCountsResponse(BaseModel):
     items: int = Field(description="Items.")
     connections: int = Field(description="Connections between items.")
     collections: int = Field(description="Collections.")
+    views: int = Field(description="Saved views of Explore.")
 
     @classmethod
     def from_domain(cls, counts: PackCounts) -> PackCountsResponse:
@@ -67,6 +70,7 @@ class PackCountsResponse(BaseModel):
             items=counts.items,
             connections=counts.connections,
             collections=counts.collections,
+            views=counts.views,
         )
 
 

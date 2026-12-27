@@ -28,7 +28,8 @@ const zero = {
 	item_types: 0,
 	items: 0,
 	connections: 0,
-	collections: 0
+	collections: 0,
+	views: 0
 };
 
 describe('describeCounts', () => {
@@ -46,6 +47,12 @@ describe('describeCounts', () => {
 			describeCounts({ ...zero, item_types: 1, items: 2, collections: 1, connections: 3 })
 		).toBe('1 item type, 2 items, 1 collection, 3 connections');
 		expect(describeCounts({ ...zero, collections: 2 })).toBe('2 collections');
+	});
+	it('lists saved views after collections', () => {
+		expect(describeCounts({ ...zero, items: 2, collections: 1, views: 1 })).toBe(
+			'2 items, 1 collection, 1 saved view'
+		);
+		expect(describeCounts({ ...zero, views: 3 })).toBe('3 saved views');
 	});
 });
 

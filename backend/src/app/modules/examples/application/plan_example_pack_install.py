@@ -18,6 +18,7 @@ if TYPE_CHECKING:
         CoverTarget,
         GraphTarget,
         PresetTarget,
+        ViewTarget,
     )
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
@@ -53,6 +54,8 @@ class PlanExamplePackInstall(
         graph: GraphTarget,
         collections: CollectionTarget,
         covers: CoverTarget,
+        *,
+        views: ViewTarget | None = None,
     ) -> None:
         """Initialise with the repositories, policy, catalogue and four targets."""
         super().__init__(repos, guard)
@@ -63,6 +66,7 @@ class PlanExamplePackInstall(
             graph=graph,
             collections=collections,
             others={EntityKind.COVER: covers},
+            views=views,
         )
 
     async def _handle(self, query: PlanExamplePackInstallQuery, actor: Actor) -> Plan:

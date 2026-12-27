@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 
 MAX_PRESETS = 50
 MAX_TYPES = 50
+MAX_VIEWS = 20
 
 _MAX_COLLECTION_NAME = MAX_COLLECTION_NAME
 
@@ -64,6 +65,7 @@ class PackCounts:
     items: int = 0
     connections: int = 0
     collections: int = 0
+    views: int = 0
 
 
 @dataclass(kw_only=True, frozen=True, eq=False)
@@ -110,6 +112,7 @@ class ExamplePack(Bundle):
         _check_refs("item type", [t.ref for t in self.item_types])
         _check_refs("item", [i.ref for i in self.items])
         _check_refs("collection", [c.ref for c in self.collections])
+        _check_refs("view", [v.ref for v in self.views])
         self._check_slugs()
         self._check_links()
         self._check_pack_links()
@@ -224,6 +227,7 @@ class ExamplePack(Bundle):
             ("items", len(self.items), MAX_ITEMS),
             ("connections", len(self.connections), MAX_CONNECTIONS),
             ("links", len(self.links), MAX_CONNECTIONS),
+            ("views", len(self.views), MAX_VIEWS),
         )
         for name, count, limit in limits:
             if count > limit:
@@ -332,6 +336,7 @@ class ExamplePack(Bundle):
             items=len(self.items),
             connections=len(self.connections),
             collections=len(self.collections),
+            views=len(self.views),
         )
 
 

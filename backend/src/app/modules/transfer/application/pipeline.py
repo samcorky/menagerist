@@ -122,7 +122,7 @@ async def plan_bundle(
     earlier in the bundle. A type whose name is taken is `unchanged` or a conflict,
     as `clash` says. The presets are checked first, so a bundle that applying would
     refuse is refused here too. Entities come in apply order: presets, types, items,
-    connections, collections, covers.
+    connections, collections, views, covers.
 
     Raises:
         ValidationError: a preset is malformed, or there are too many.
@@ -137,6 +137,7 @@ async def plan_bundle(
     await planner.missing(graph)
     await planner.connections(graph)
     planner.collections()
+    planner.views()
     await planner.covers()
     return Plan(
         bundle_id=bundle.id,
@@ -894,6 +895,12 @@ class _Planner:
             if self._take_back(EntityKind.COLLECTION, spec.ref, spec.name) is None:
                 self._add(EntityKind.COLLECTION, spec.ref, spec.name, PlanAction.CREATE)
 
+    def views(self) -> None:
+        """Plan each view, taking back one an earlier install kept."""
+        for spec in self._bundle.views:
+            if self._take_back(EntityKind.VIEW, spec.ref, spec.name) is None:
+                self._add(EntityKind.VIEW, spec.ref, spec.name, PlanAction.CREATE)
+
     async def covers(self) -> None:
         """Plan a cover for each item whose type has a style.
 
@@ -951,6 +958,7 @@ async def apply_bundle(
     await applier.delete_missing()
     await applier.connections()
     await applier.collections()
+    await applier.views()
     await applier.covers()
     return applier.result()
 
@@ -1201,6 +1209,25 @@ class _Applier:
             created = await target.create_collection(
                 spec, item_ids=[self._item_ids[ref] for ref in refs]
             )
+            await self._made(kind, spec.ref, spec.name, created)
+
+    async def views(self) -> None:
+        """Create the views, or take back the ones an earlier install kept.
+
+        One that starts from an item left out is left out too.
+        """
+        for spec in self._bundle.views:
+            if spec.start_ref is not None and spec.start_ref in self._left_out:
+                continue
+            kind = EntityKind.VIEW
+            if (adoption := self._adoption(kind, spec.ref)) is not None:
+                await self._took_back(adoption, spec.ref, spec.name)
+                continue
+            target = self._extras.views
+            if target is None:
+                raise InvalidBundleError("This source cannot make saved views.")
+            start = None if spec.start_ref is None else self._item_ids[spec.start_ref]
+            created = await target.create_view(spec, start=start)
             await self._made(kind, spec.ref, spec.name, created)
 
     async def covers(self) -> None:

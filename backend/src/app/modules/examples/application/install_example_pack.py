@@ -29,6 +29,7 @@ if TYPE_CHECKING:
         CoverTarget,
         GraphTarget,
         PresetTarget,
+        ViewTarget,
     )
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
@@ -93,6 +94,8 @@ class InstallExamplePack(
         collections: CollectionTarget,
         covers: CoverTarget,
         type_sources: TypeSourceTarget,
+        *,
+        views: ViewTarget | None = None,
     ) -> None:
         """Initialise with the unit of work, policy, catalogue and four targets."""
         super().__init__(uow, guard)
@@ -107,6 +110,7 @@ class InstallExamplePack(
             graph=graph,
             collections=collections,
             others={EntityKind.COVER: covers},
+            views=views,
         )
 
     async def _handle(
@@ -272,4 +276,5 @@ def _counts(kinds: Iterable[EntityKind]) -> PackCounts:
         items=count(EntityKind.ITEM),
         connections=count(EntityKind.CONNECTION),
         collections=count(EntityKind.COLLECTION),
+        views=count(EntityKind.VIEW),
     )
