@@ -29,7 +29,11 @@ export interface EventWords {
 }
 
 /** What a connection is called, as read from one of its ends. */
-function readFrom(slug: string, outgoing: boolean, types: readonly RelationshipType[]): string {
+export function readFrom(
+	slug: string,
+	outgoing: boolean,
+	types: readonly RelationshipType[]
+): string {
 	const type = types.find((t) => t.slug === slug);
 	if (outgoing) return type?.label ?? slug;
 	// One that reads the same both ways has no other name.
@@ -278,4 +282,19 @@ export const noDate = (field: string | null): string => (field ? `no “${field}
 export function undatedLine(count: number, capped: boolean, field: string | null = null): string {
 	const items = plural(count, 'item has', 'items have');
 	return `${capped ? 'More than ' : ''}${items} ${noDate(field)}`;
+}
+
+/** A kind of connection: a connection type as read from one of its ends. */
+export interface ConnectionKind {
+	type: string;
+	outgoing: boolean;
+}
+
+/** Tells one kind of connection from another. */
+export const kindKey = ({ type, outgoing }: ConnectionKind): string =>
+	`${outgoing ? 'to' : 'from'}:${type}`;
+
+/** "and 4 more", for the items a connection has beyond those named. */
+export function moreLine(named: number, total: number): string | null {
+	return total > named ? `and ${(total - named).toLocaleString('en-GB')} more` : null;
 }

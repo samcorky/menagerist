@@ -3,12 +3,22 @@ import periodContract from '$shared/contracts/timeline-periods.json';
 import type { TimelineEventResponse } from '$lib/api/client';
 import { hasConnectedDates, setConnectedDates } from '$lib/timeline/connected';
 import {
+	connectionParams,
+	isShown,
+	NONE_SHOWN,
+	setShownFor,
+	shownFor,
+	toggled
+} from '$lib/timeline/details';
+import {
 	barsFor,
 	countLine,
 	countWithin,
 	eventKey,
 	eventWords,
 	fieldChoices,
+	kindKey,
+	moreLine,
 	pathTo,
 	periodName,
 	readField,
@@ -129,6 +139,55 @@ describe('dates of connected items', () => {
 			for (const key of stored.keys()) stored.set(key, odd);
 			expect(hasConnectedDates(null)).toBe(false);
 		}
+	});
+
+	it('say every connection under an event but those unticked', () => {
+		const at = { type: 'at', outgoing: true };
+		expect(shownFor('signature')).toEqual({ every: true, kinds: [] });
+		setShownFor('signature', { every: true, kinds: [at] });
+		setShownFor(null, { every: true, kinds: [at] });
+		expect(shownFor('signature')).toEqual({ every: true, kinds: [at] });
+		expect(shownFor('film')).toEqual({ every: true, kinds: [] });
+		setShownFor('signature', { every: true, kinds: [] });
+		expect(shownFor('signature').kinds).toEqual([]);
+		expect(shownFor(null).kinds).toEqual([at]);
+	});
+
+	it('keep only the connections that make sense', () => {
+		setShownFor('a', { every: true, kinds: [{ type: 'x', outgoing: true }] });
+		const [key] = [...stored.keys()].filter((k) => k.endsWith('timeline-details-hidden'));
+		stored.set(key, '{"a": [{"type": "at", "outgoing": true}, {"type": 1}], "b": 2}');
+		expect([shownFor('a').kinds, shownFor('b').kinds]).toEqual([
+			[{ type: 'at', outgoing: true }],
+			[]
+		]);
+		for (const odd of ['{oops', '[]', 'null']) {
+			stored.set(key, odd);
+			expect(shownFor('a').kinds).toEqual([]);
+		}
+	});
+});
+
+describe('the connections under an event', () => {
+	it('are told apart by type and way round, and say how many more there are', () => {
+		expect(kindKey({ type: 'at', outgoing: true })).toBe('to:at');
+		expect(kindKey({ type: 'at', outgoing: false })).toBe('from:at');
+		expect(moreLine(3, 3)).toBeNull();
+		expect(moreLine(3, 1204)).toBe('and 1,201 more');
+	});
+
+	it('are every kind but some, or only some, ticked one at a time', () => {
+		const at = { type: 'at', outgoing: true };
+		const by = { type: 'by', outgoing: false };
+		const allBut = toggled({ every: true, kinds: [] }, at, false);
+		expect(allBut).toEqual({ every: true, kinds: [at] });
+		expect([isShown(allBut, at), isShown(allBut, by)]).toEqual([false, true]);
+		expect(toggled(allBut, at, true)).toEqual({ every: true, kinds: [] });
+		const only = toggled(NONE_SHOWN, by, true);
+		expect([isShown(only, at), isShown(only, by)]).toEqual([false, true]);
+		expect(toggled(only, by, false)).toEqual(NONE_SHOWN);
+		expect(connectionParams(allBut)).toEqual({ connections: 'every', without_connections: [at] });
+		expect(connectionParams(only)).toEqual({ connections: [by] });
 	});
 });
 

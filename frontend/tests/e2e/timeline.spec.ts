@@ -270,3 +270,87 @@ test('timeline: a person can have the dates of what they are connected to', asyn
 	await choice.click();
 	await expect(events).toHaveCount(1);
 });
+
+test('timeline: each signature says who made it and where', async ({ page, request }) => {
+	const word = `ink${Date.now()}`;
+	const slug = (name: string) => `${name}-${word}`;
+	const create = async (route: string, data: object) => {
+		const response = await request.post(`/api/v1/${route}`, { data });
+		expect(response.status(), await response.text()).toBe(201);
+		const { id } = (await response.json()) as { id: string };
+		return id;
+	};
+	made.push(
+		`/api/v1/node-types/${await create('node-types', {
+			slug: slug('signature'),
+			label: 'Signature',
+			icon: 'pen-tool',
+			colour: 'violet',
+			attributes_schema: {
+				type: 'object',
+				properties: {
+					signed_on: { ...DATE, title: 'Signed on' },
+					position: { type: 'string', title: 'Position', 'x-menagerist': { kind: 'text' } }
+				},
+				'x-menagerist': { highlights: { card: [{ key: 'signed_on' }, { key: 'position' }] } }
+			}
+		})}`
+	);
+	for (const [name, label, reverse] of [
+		['on', 'On', 'Signatures'],
+		['at', 'At', 'Hosted'],
+		['by', 'Signed by', 'Signed']
+	]) {
+		made.push(
+			`/api/v1/edge-types/${await create('edge-types', { slug: slug(name), label, reverse_label: reverse })}`
+		);
+	}
+	const poster = await makeItem(request, `Chronicle Drive poster ${word}`);
+	const con = await makeItem(request, `Harbour Comic Con ${word}`);
+	for (const [person, when, position] of [
+		['Tobias Wren', '2018-05-19', 'Top left'],
+		['Raymond Ashby', '2019-09-14', 'Centre']
+	]) {
+		const signature = await makeItem(request, `${person} on the poster ${word}`, slug('signature'));
+		const filled = await request.patch(`/api/v1/nodes/${signature.id}`, {
+			data: { attributes: { signed_on: when, position } }
+		});
+		expect(filled.ok(), await filled.text()).toBeTruthy();
+		const who = await makeItem(request, `${person} ${word}`);
+		for (const [type, target] of [
+			['on', poster.id],
+			['by', who.id],
+			['at', con.id]
+		]) {
+			await create('edges', { source_id: signature.id, target_id: target, type: slug(type) });
+		}
+	}
+
+	await page.goto(`/items/${poster.id}`);
+	const card = page.getByTestId('item-timeline');
+	await card.getByRole('checkbox', { name: 'Dates of connected items' }).click();
+	const events = card.locator('ol').getByRole('listitem');
+	await expect(events).toHaveCount(2);
+	const first = events.first();
+	await expect(first.getByTestId('event-connections')).toHaveText(
+		new RegExp(`At\\s+Harbour Comic Con ${word}\\s*·\\s*Signed by\\s+Tobias Wren ${word}`)
+	);
+	await expect(first).toContainText('Top left');
+	await shoot(page, 'details', 'item-timeline');
+	await first.getByRole('link', { name: `Harbour Comic Con ${word}` }).focus();
+
+	// Fewer, chosen in the menu, and remembered.
+	await card.getByRole('button', { name: 'Details' }).click();
+	const menu = page.getByRole('menu');
+	await menu.getByRole('menuitemcheckbox', { name: 'At' }).click();
+	await page.keyboard.press('Escape');
+	await expect(first.getByTestId('event-connections')).toHaveText(
+		new RegExp(`^\\s*Signed by\\s+Tobias Wren ${word}\\s*$`)
+	);
+	await page.reload();
+	await expect(events.first().getByTestId('event-connections')).not.toContainText('Harbour');
+	await card.getByRole('button', { name: 'Details' }).click();
+	await expect(menu.getByRole('menuitemcheckbox', { name: 'At' })).not.toBeChecked();
+	await menu.getByRole('menuitemcheckbox', { name: 'At' }).click();
+	await expect(events.first().getByTestId('event-connections')).toContainText('Harbour');
+});
