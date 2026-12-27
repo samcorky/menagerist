@@ -512,19 +512,25 @@ export function waitingText(ahead: number | null | undefined): string {
 		: `Waiting for ${ahead.toLocaleString('en-GB')} other imports to finish first`;
 }
 
+/** What of a saved mapping the server said is gone, each kind named apart. */
+export type GoneParts = Pick<
+	MappingFitResponse,
+	'gone_fields' | 'gone_details' | 'gone_connections'
+>;
+
 /**
  * The page's choices for the file's columns from a saved mapping. A column it does not name is not
- * imported, and anything the server said is `gone` (a field, a kept detail's name or a connection
- * type) is left for the person to match again.
+ * imported, and a column whose field, kept detail or connection type is gone is left for the person
+ * to match again.
  */
 export function choicesFromSaved(
 	headers: string[],
 	settings: MappingSettingsResponse,
-	gone: string[]
+	gone: GoneParts
 ): ColumnChoice[] {
 	return headers.map((column) => {
 		const connect = settings.connections.find((c) => c.column === column);
-		if (connect && !gone.includes(connect.relationship_type)) {
+		if (connect && !gone.gone_connections.includes(connect.relationship_type)) {
 			const { relationship_type, item_type, row_end, on_missing } = connect;
 			return {
 				column,
@@ -534,7 +540,7 @@ export function choicesFromSaved(
 		}
 		const entry = settings.mapping.find((e) => e.column === column);
 		const extra = entry?.extra;
-		if (extra && !gone.includes(extra.title)) {
+		if (extra && !gone.gone_details.includes(extra.title)) {
 			return {
 				column,
 				target: null,
@@ -542,7 +548,10 @@ export function choicesFromSaved(
 			};
 		}
 		const target = entry?.target ?? null;
-		return { column, target: target !== null && !gone.includes(target) ? target : null };
+		return {
+			column,
+			target: target !== null && !gone.gone_fields.includes(target) ? target : null
+		};
 	});
 }
 
@@ -575,8 +584,9 @@ export function fitProblems(fit: MappingFitResponse): string[] {
 		const one = fit.missing_columns.length === 1;
 		problems.push(`This file has no ${list(fit.missing_columns)} column${one ? '' : 's'}.`);
 	}
-	if (fit.gone.length > 0) {
-		problems.push(`Gone since it was saved: ${list(fit.gone)}. Match those columns again.`);
+	const gone = [...fit.gone_fields, ...fit.gone_details, ...fit.gone_connections];
+	if (gone.length > 0) {
+		problems.push(`Gone since it was saved: ${list(gone)}. Match those columns again.`);
 	}
 	if (fit.key_missing) {
 		problems.push(

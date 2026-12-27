@@ -3579,7 +3579,8 @@ A timeline (#123) shows when things happened: a poster gaining its signatures, o
 
 - Columns are kept by their header text, not position, so a re-ordered export still fits. A column not imported is not saved, so a later file without it still fits fully.
 - Names are unique per person and item type, ignoring case and spacing. Saving under a name already used replaces that mapping after the page says so; it is not a separate overwrite step.
-- Fit is worked out on the server, which already reads the file and knows the type's fields, so the page does not fetch every mapping and compare. What is gone (a field, a kept detail whose name is now a field, a connection type renamed or deleted) is named in `gone`, and the page leaves those columns to be matched again rather than refusing the mapping.
+- Fit is worked out on the server, which already reads the file and knows the type's fields, so the page does not fetch every mapping and compare. What is gone (a field, a kept detail whose name is now a field, a connection type renamed or deleted) is named by kind (`gone_fields`, `gone_details`, `gone_connections`, as a field key and a connection type can share a name), and the page leaves those columns to be matched again rather than refusing the mapping.
+- Fitting reads the whole file, so it shares the imports rate limit; the page asks once per file and narrows that answer to the chosen type.
 - The import page uploads a CSV as soon as it is chosen when the person has any saved mapping. If the mappings of exactly one item type fit fully, that type is chosen and the page says why. On the matching step a full fit is applied at once and can be changed or turned off; a partial fit is only offered.
 - Deleting a mapping is a hard delete held back for the 5-second Undo window (§14), so mappings need no Recently deleted. Backups carry them as an owned table.
 

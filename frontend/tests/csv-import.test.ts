@@ -688,7 +688,11 @@ describe('saved mappings', () => {
 	it('fills the file’s columns from a saved mapping, leaving out what is gone', () => {
 		const headers = ['Title', 'Cat. No.', 'Paper', 'Venue', 'Label', 'Notes'];
 
-		const choices = choicesFromSaved(headers, settings, ['venue']);
+		const choices = choicesFromSaved(headers, settings, {
+			gone_fields: ['venue'],
+			gone_details: [],
+			gone_connections: []
+		});
 
 		expect(choices).toEqual([
 			{ column: 'Title', target: 'name' },
@@ -713,8 +717,21 @@ describe('saved mappings', () => {
 		expect(savedKeyColumn(choices, null)).toBeNull();
 	});
 
+	it('clears only the kind of thing that is gone, whatever its name', () => {
+		const choices = choicesFromSaved(['Cat. No.', 'Label'], settings, {
+			gone_fields: [],
+			gone_details: [],
+			gone_connections: ['catalogue']
+		});
+		expect(choices[0]).toEqual({ column: 'Cat. No.', target: 'catalogue' });
+	});
+
 	it('drops a kept detail or connection whose name or type is gone', () => {
-		const choices = choicesFromSaved(['Paper', 'Label'], settings, ['Paper', 'released_by']);
+		const choices = choicesFromSaved(['Paper', 'Label'], settings, {
+			gone_fields: [],
+			gone_details: ['Paper'],
+			gone_connections: ['released_by']
+		});
 		expect(choices).toEqual([
 			{ column: 'Paper', target: null },
 			{ column: 'Label', target: null }
@@ -767,14 +784,16 @@ describe('saved mappings', () => {
 			},
 			fit: 'partial',
 			missing_columns: [],
-			gone: [],
+			gone_fields: [],
+			gone_details: [],
+			gone_connections: [],
 			key_missing: false,
 			...over
 		});
 
 		expect(fitProblems(fit({ fit: 'full' }))).toEqual([]);
 		expect(
-			fitProblems(fit({ missing_columns: ['Cat. No.'], gone: ['venue'], key_missing: true }))
+			fitProblems(fit({ missing_columns: ['Cat. No.'], gone_fields: ['venue'], key_missing: true }))
 		).toEqual([
 			'This file has no “Cat. No.” column.',
 			'Gone since it was saved: “venue”. Match those columns again.',

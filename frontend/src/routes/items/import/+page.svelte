@@ -393,7 +393,7 @@
 	function useMapping(fit: MappingFitResponse) {
 		if (!inspection) return;
 		const settings = fit.mapping.settings;
-		choices = choicesFromSaved(inspection.headers, settings, fit.gone);
+		choices = choicesFromSaved(inspection.headers, settings, fit);
 		separatorBefore ??= separator;
 		separator = settings.list_separator;
 		dateOrder = settings.day_month_order;
