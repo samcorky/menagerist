@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 import time_machine
+from sqlalchemy import update
 
 from app.modules.enrichment.adapters.persistence.enrichment_run_repository import (
     SqlAlchemyEnrichmentRunRepository,
@@ -13,9 +14,11 @@ from app.modules.enrichment.adapters.persistence.enrichment_run_repository impor
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_repository import (  # noqa: E501
     InMemoryEnrichmentRunRepository,
 )
+from app.modules.enrichment.adapters.persistence.models import EnrichmentRunModel
 from app.modules.enrichment.domain.enrichment_run import (
     EnrichmentRun,
     EnrichmentRunStatus,
+    FillField,
     ItemResult,
     MadeLink,
     RunKind,
@@ -86,6 +89,68 @@ async def test_a_run_is_read_back_whole(repository: EnrichmentRunRepository) -> 
     )
     assert found.results == run.results
     assert found.started_at == NOW
+
+
+async def test_what_a_fill_would_write_is_read_back_in_its_shape(
+    repository: EnrichmentRunRepository,
+) -> None:
+    """Titles and values, a place included, as they were found."""
+    run = EnrichmentRun.create(ME, RunKind.FILL, (A,), grants=None)
+    await repository.add(run)
+    run.start(NOW)
+    place = {"lat": 53.8, "lon": -1.55, "label": "Leeds"}
+    run.record(
+        ItemResult(
+            item_id=A,
+            fill=(
+                FillField(key="birthplace", title="Birthplace", value=place),
+                FillField(key="height", title="Height", value=1.93),
+            ),
+        )
+    )
+    await repository.save(run)
+
+    found = await repository.get(run.id, scope=ContentFilter.of(ME))
+
+    assert found is not None
+    assert found.results == run.results
+
+
+@pytest.mark.integration
+async def test_a_fill_kept_before_titles_reads_its_keys_as_titles(
+    db_session: AsyncSession,
+) -> None:
+    """An older run held only the keys, and its page still opens."""
+    repository = SqlAlchemyEnrichmentRunRepository(db_session)
+    run = EnrichmentRun.create(ME, RunKind.FILL, (A,), grants=None)
+    await repository.add(run)
+    run.start(NOW)
+    run.record(
+        ItemResult(item_id=A, fill=(FillField(key="year", title="Year", value=1),))
+    )
+    await repository.save(run)
+    await db_session.execute(
+        update(EnrichmentRunModel)
+        .where(EnrichmentRunModel.id == run.id)
+        .values(results=[{**_stored(run), "fill": ["year"]}])
+    )
+
+    found = await repository.get(run.id, scope=ContentFilter.of(ME))
+
+    assert found is not None
+    assert found.results[0].fill == (FillField(key="year", title="year", value=None),)
+
+
+def _stored(run: EnrichmentRun) -> dict[str, object]:
+    return {
+        "item_id": str(run.results[0].item_id),
+        "linked": [],
+        "choose": [],
+        "failed": [],
+        "written": [],
+        "reviewed": False,
+        "found": 0,
+    }
 
 
 async def test_a_run_is_only_read_within_scope(

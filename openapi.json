@@ -77663,6 +77663,39 @@
           }
         ]
       },
+      "RunFillResponse": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "The field's key."
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "What the item's type calls the field."
+          },
+          "value": {
+            "title": "Value",
+            "description": "What would be written, in the field's own shape: text, a number, a date, a list or an object such as a place."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "title",
+          "value"
+        ],
+        "title": "RunFillResponse",
+        "description": "A field a fill run would write into an item.",
+        "examples": [
+          {
+            "key": "birthplace",
+            "title": "Birthplace",
+            "value": "Leeds"
+          }
+        ]
+      },
       "RunItemResponse": {
         "properties": {
           "item_id": {
@@ -77697,11 +77730,11 @@
           },
           "fill": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/RunFillResponse"
             },
             "type": "array",
             "title": "Fill",
-            "description": "Fields of the item a fill run found something to write into, still to be written."
+            "description": "Fields of the item a fill run found something to write into, still to be written, with what it would write."
           },
           "written": {
             "items": {

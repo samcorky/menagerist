@@ -55,6 +55,7 @@ from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.enrichment_run import (
     EnrichmentRun,
     EnrichmentRunStatus,
+    FillField,
     RunKind,
 )
 from app.modules.enrichment.domain.errors import ItemNotFoundError, RunNotFoundError
@@ -113,15 +114,23 @@ class _Linker:
         )
 
 
+def _fields(*keys: str) -> tuple[FillField, ...]:
+    return tuple(FillField(key=k, title=k.title(), value=None) for k in keys)
+
+
+def _keys(fields: tuple[FillField, ...]) -> tuple[str, ...]:
+    return tuple(f.key for f in fields)
+
+
 class _Filler:
     """Stands in for reading what an item's sources would fill in."""
 
     def __init__(self) -> None:
-        self.found: dict[uuid.UUID, tuple[str, ...]] = {}
+        self.found: dict[uuid.UUID, tuple[FillField, ...]] = {}
         self.fails: dict[uuid.UUID, Exception] = {}
         self.calls: list[tuple[uuid.UUID, uuid.UUID]] = []
 
-    async def __call__(self, item_id: uuid.UUID, actor: Actor) -> tuple[str, ...]:
+    async def __call__(self, item_id: uuid.UUID, actor: Actor) -> tuple[FillField, ...]:
         """Return the scripted fields for the item, or raise its scripted failure."""
         self.calls.append((actor.id, item_id))
         if item_id in self.fails:
@@ -553,14 +562,14 @@ async def test_a_link_run_does_not_read_what_to_fill() -> None:
 async def test_a_fill_run_links_then_names_the_fields_it_would_fill() -> None:
     """Nothing is written: the fields wait for the person."""
     world = _World()
-    world.filler.found[ONE] = ("year", "tags")
+    world.filler.found[ONE] = _fields("year", "tags")
     run = await world.start(ONE, TWO, kind=RunKind.FILL)
 
     await world.work()
 
     done = await world.read(run)
     assert world.filler.calls == [(ALICE.id, ONE), (ALICE.id, TWO)]
-    assert [r.fill for r in done.results] == [("year", "tags"), ()]
+    assert [_keys(r.fill) for r in done.results] == [("year", "tags"), ()]
     assert (done.linked, done.to_fill, done.to_review) == (2, 1, 0)
     assert done.found_nothing == 0
 
@@ -583,7 +592,7 @@ async def test_a_fill_that_fails_is_listed_for_review_beside_the_link() -> None:
 async def test_an_applied_fill_is_noted_and_leaves_the_review_list() -> None:
     """The fields written are kept on the item's result."""
     world = _World()
-    world.filler.found[ONE] = ("year",)
+    world.filler.found[ONE] = _fields("year")
     run = await world.start(ONE, kind=RunKind.FILL)
     await world.work()
     done = await world.read(run)

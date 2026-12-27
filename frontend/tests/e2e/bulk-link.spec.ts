@@ -346,7 +346,12 @@ test('a fill run lists the details it found and writes them only when asked', as
 		linked: [],
 		choose: [],
 		failed: [],
-		fill: written ? [] : ['year', 'tags'],
+		fill: written
+			? []
+			: [
+					{ key: 'year', title: 'Year', value: '1999' },
+					{ key: 'tags', title: 'Tags', value: ['drama', 'cult'] }
+				],
 		written: written ? ['year', 'tags'] : [],
 		needs_review: false
 	});
@@ -387,7 +392,7 @@ test('a fill run lists the details it found and writes them only when asked', as
 	expect(sent!.kind).toBe('fill');
 	await expect(page.getByRole('heading', { name: 'Filling 2 items' })).toBeVisible();
 	const ready = page.getByRole('region', { name: 'Ready to fill in' });
-	await expect(ready.getByText('Can fill in: year, tags')).toHaveCount(2);
+	await expect(ready.getByText('Year: 1999 · Tags: drama, cult')).toHaveCount(2);
 	await expect(dialog).toHaveCount(0);
 	await expect(page.getByRole('heading', { name: 'My items' })).toHaveCount(0);
 	await page.waitForLoadState('networkidle');

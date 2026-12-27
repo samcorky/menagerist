@@ -31,6 +31,7 @@ from app.modules.enrichment.application.apply_run_fills import (
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.domain.enrichment_run import (
     EnrichmentRun,
+    FillField,
     ItemResult,
     RunKind,
 )
@@ -102,7 +103,10 @@ def world(review_stub: StubReview, apply_stub: StubApply) -> _World:
 
 
 def _found(item: uuid.UUID, *fields: str) -> ItemResult:
-    return ItemResult(item_id=item, fill=fields)
+    return ItemResult(
+        item_id=item,
+        fill=tuple(FillField(key=k, title=k.title(), value=None) for k in fields),
+    )
 
 
 def test_applying_a_fill_writes_content() -> None:
@@ -176,7 +180,7 @@ async def test_an_item_that_cannot_be_written_is_reported_and_stays_waiting(
         (ONE, "This item has changed since you read it.")
     ]
     done = await world.read(run)
-    assert [r.fill for r in done.results] == [("year",), ()]
+    assert [tuple(f.key for f in r.fill) for r in done.results] == [("year",), ()]
     assert done.to_fill == 1
 
 

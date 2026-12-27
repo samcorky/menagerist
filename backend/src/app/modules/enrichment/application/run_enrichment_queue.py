@@ -11,6 +11,7 @@ from app.modules.enrichment.application.enrichment_runs import ENRICHMENT_QUEUE_
 from app.modules.enrichment.domain.enrichment_run import (
     EnrichmentRun,
     EnrichmentRunStatus,
+    FillField,
     ItemResult,
     MadeLink,
     RunKind,
@@ -67,7 +68,7 @@ class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
         guard: AccessGuard,
         actors: RunActors,
         link: Callable[[uuid.UUID, Actor], Awaitable[ItemLinkOutcome]],
-        plan_fill: Callable[[uuid.UUID, Actor], Awaitable[tuple[str, ...]]],
+        plan_fill: Callable[[uuid.UUID, Actor], Awaitable[tuple[FillField, ...]]],
         scan: Callable[[uuid.UUID, Actor], Awaitable[ItemScanOutcome]],
         jobs: JobQueue,
         *,
@@ -75,7 +76,7 @@ class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
     ) -> None:
         """Initialise with fresh units of work, how to link an item and to wait.
 
-        `plan_fill` names the item fields a review of the item's sources would write
+        `plan_fill` gives the item fields a review of the item's sources would write
         by default, writing nothing; a fill run asks it once an item is linked.
         """
         self._uow = uow
@@ -194,7 +195,7 @@ class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
             if wait is None or wait > MAX_ITEM_WAIT or attempt == _TRIES:
                 break
             await self._pause(wait)
-        fill: tuple[str, ...] = ()
+        fill: tuple[FillField, ...] = ()
         failed = outcome.failed
         if kind is RunKind.FILL:
             try:

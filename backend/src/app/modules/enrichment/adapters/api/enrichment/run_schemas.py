@@ -115,6 +115,23 @@ class RunFailureResponse(BaseModel):
     reason: str = Field(description="What went wrong, in words for a person.")
 
 
+class RunFillResponse(BaseModel):
+    """A field a fill run would write into an item."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{"key": "birthplace", "title": "Birthplace", "value": "Leeds"}]
+        }
+    )
+
+    key: str = Field(description="The field's key.")
+    title: str = Field(description="What the item's type calls the field.")
+    value: Any = Field(
+        description="What would be written, in the field's own shape: text, a "
+        + "number, a date, a list or an object such as a place."
+    )
+
+
 class RunItemResponse(BaseModel):
     """What became of one item."""
 
@@ -126,9 +143,9 @@ class RunItemResponse(BaseModel):
         description="Sources holding several candidates, for the person to pick."
     )
     failed: list[RunFailureResponse] = Field(description="What could not be done.")
-    fill: list[str] = Field(
+    fill: list[RunFillResponse] = Field(
         description="Fields of the item a fill run found something to write into, "
-        + "still to be written."
+        + "still to be written, with what it would write."
     )
     written: list[str] = Field(
         description="Fields an apply wrote into the item from this run."
@@ -157,7 +174,10 @@ class RunItemResponse(BaseModel):
                 RunFailureResponse(provider=provider, reason=reason)
                 for provider, reason in result.failed
             ],
-            fill=list(result.fill),
+            fill=[
+                RunFillResponse(key=f.key, title=f.title, value=f.value)
+                for f in result.fill
+            ],
             written=list(result.written),
             found=result.found,
             needs_review=result.needs_review,

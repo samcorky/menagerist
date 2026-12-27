@@ -37,6 +37,7 @@ from app.modules.enrichment.application.apply_run_fills import ApplyRunFills
 from app.modules.enrichment.application.enrichment_runs import ENRICHMENT_QUEUE_JOB
 from app.modules.enrichment.domain.enrichment_run import (
     EnrichmentRun,
+    FillField,
     ItemResult,
     MadeLink,
 )
@@ -258,8 +259,9 @@ async def test_a_fill_run_is_applied_and_each_item_that_failed_is_named(
     found = await app.repos.runs.get(uuid.UUID(run_id), scope=_all())
     assert found is not None
     found.start(found.created_at)
-    found.record(ItemResult(item_id=ONE, fill=("year",)))
-    found.record(ItemResult(item_id=TWO, fill=("year",)))
+    year = (FillField(key="year", title="Year", value="1999"),)
+    found.record(ItemResult(item_id=ONE, fill=year))
+    found.record(ItemResult(item_id=TWO, fill=year))
     found.cancel(found.created_at)
     await app.repos.runs.save(found)
     review_stub.rows[ONE] = [fill_row("year")]
@@ -276,6 +278,11 @@ async def test_a_fill_run_is_applied_and_each_item_that_failed_is_named(
     ]
     assert (body["run"]["to_fill"], body["run"]["filled"]) == (1, 1)
     assert [r["written"] for r in body["run"]["results"]] == [["year"], []]
+    # The refused one still says what it would write, by the field's title.
+    assert [r["fill"] for r in body["run"]["results"]] == [
+        [],
+        [{"key": "year", "title": "Year", "value": "1999"}],
+    ]
 
 
 def test_a_link_run_has_no_fields_to_apply(
