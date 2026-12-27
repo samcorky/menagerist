@@ -10,6 +10,7 @@ import {
 	connectionEntries,
 	connectionsReady,
 	deletedRows,
+	namesakeRows,
 	fieldTitles,
 	hasName,
 	bundleAddedText,
@@ -365,6 +366,57 @@ describe('deletedRows', () => {
 			{ key: '6', label: 'Back', restored: true },
 			{ key: 'c1', label: 'Photo to eBay', restored: false }
 		]);
+	});
+});
+
+describe('namesakeRows', () => {
+	const row = (
+		ref: string,
+		action: 'create' | 'unchanged' | 'skip',
+		over: Partial<ImportPlan['entities'][number]> = {}
+	) => ({
+		kind: 'item',
+		ref,
+		label: ref,
+		action,
+		reason: null,
+		changed: [],
+		kept: [],
+		deleted: false,
+		...over
+	});
+
+	it('lists new rows sharing a name with an item you have, and those left out', () => {
+		const plan: ImportPlan = {
+			ready: true,
+			blockers: [],
+			entities: [
+				row('row-2', 'create', { namesake_id: 'a', namesake_name: 'alien' }),
+				row('row-3', 'create'),
+				row('row-4', 'skip', { namesake_id: 'b', namesake_name: 'Heat' }),
+				row('row-5', 'skip', { namesake_id: 'c', namesake_name: 'Dune', reason: 'No key.' }),
+				row('row-6', 'unchanged', { namesake_id: 'd' }),
+				row('Alien', 'create', { kind: 'connection', namesake_id: 'e' })
+			]
+		};
+
+		expect(namesakeRows(plan, ['row-4'])).toEqual([
+			{ ref: 'row-2', label: 'row-2', namesakeId: 'a', namesakeName: 'alien', leftOut: false },
+			{ ref: 'row-4', label: 'row-4', namesakeId: 'b', namesakeName: 'Heat', leftOut: true }
+		]);
+	});
+
+	it('keeps a row left out listed when its namesake has gone, so it can be put back', () => {
+		const plan: ImportPlan = {
+			ready: true,
+			blockers: [],
+			entities: [row('row-2', 'skip', { reason: 'You left it out.' })]
+		};
+
+		expect(namesakeRows(plan, ['row-2'])).toEqual([
+			{ ref: 'row-2', label: 'row-2', namesakeId: null, namesakeName: 'row-2', leftOut: true }
+		]);
+		expect(namesakeRows(plan, [])).toEqual([]);
 	});
 });
 

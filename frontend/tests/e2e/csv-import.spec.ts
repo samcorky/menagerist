@@ -608,3 +608,60 @@ test('leaving straight after Add does not take a CSV back', async ({ page, reque
 		.toBe(1);
 	expect(removed).toBe(false);
 });
+
+test('a row with the name of an item you have says so, and can be left out (#701)', async ({
+	page,
+	request
+}) => {
+	const type = await makeType(request);
+	prefix = uniqueName('Same').replace(/\W+/g, '');
+	const had = await request.post('/api/v1/nodes', {
+		data: { name: `${prefix} alien`, type: type.slug }
+	});
+	expect(had.ok(), await had.text()).toBeTruthy();
+	const hadId = ((await had.json()) as { id: string }).id;
+
+	await chooseFileAndType(
+		page,
+		csv([`${prefix} Alien,cover,yes`, `${prefix} Heat,back,no`, `${prefix} ALIEN,back,no`]),
+		type.label
+	);
+	await page.getByRole('button', { name: 'Preview' }).click();
+
+	const names = page.getByRole('region', { name: 'Names you already have' });
+	await expect(names.getByRole('checkbox')).toHaveCount(2);
+	await expect(names.getByRole('link', { name: `${prefix} alien` }).first()).toHaveAttribute(
+		'href',
+		`/items/${hadId}`
+	);
+	await expect(page.getByRole('button', { name: 'Add 3 items' })).toBeVisible();
+	if (process.env.SHOTS_DIR) {
+		await page.waitForTimeout(500);
+		await shot(page, 'namesakes-desktop');
+		await page.setViewportSize({ width: 390, height: 844 });
+		await names.scrollIntoViewIfNeeded();
+		await page.waitForTimeout(500);
+		await shot(page, 'namesakes-phone');
+		await page.setViewportSize({ width: 1280, height: 720 });
+	}
+
+	// One left out, then all, then all back, then the first left out again.
+	await names.getByRole('checkbox', { name: `Leave out ${prefix} Alien`, exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Add 2 items' })).toBeVisible();
+	await names.getByRole('button', { name: 'Leave all 2 out' }).click();
+	await expect(page.getByRole('button', { name: 'Add 1 item' })).toBeVisible();
+	await expect(names.getByRole('checkbox', { checked: true })).toHaveCount(2);
+	await names.getByRole('button', { name: 'Add them all' }).click();
+	await expect(page.getByRole('button', { name: 'Add 3 items' })).toBeVisible();
+	await names.getByRole('checkbox', { name: `Leave out ${prefix} Alien`, exact: true }).click();
+	await page.getByRole('button', { name: 'Add 2 items' }).click();
+	await expect(page).toHaveURL(/\/items$/);
+
+	const nodes = await listAll<{ name: string }>(request, '/api/v1/nodes');
+	expect(
+		nodes
+			.map((n) => n.name)
+			.filter((n) => n.startsWith(prefix))
+			.sort()
+	).toEqual([`${prefix} ALIEN`, `${prefix} Heat`, `${prefix} alien`]);
+});
