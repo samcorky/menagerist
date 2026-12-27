@@ -3,8 +3,8 @@ name: API breaking changes
 # Compares the pull request's openapi.json (the committed API contract, kept
 # current by the "Generated files (API schema is current)" check in ci.yml) with the base branch's, and
 # fails on a breaking change unless the pull request carries the `breaking-change` label.
-# The breaking changes, or that there are none, are also kept in one pull request
-# comment that each run updates. It is a separate workflow so adding or removing
+# When the schema changes, its breaking changes, or that there are none, are also kept
+# in one pull request comment that each run updates. It is a separate workflow so adding or removing
 # that label re-runs only this check,
 # not the whole of CI. The check runs on every pull request and passes at once when the
 # schema is unchanged, so it can be made a required check.
@@ -106,26 +106,21 @@ jobs:
           review: "false"
           github-token: ""
 
-      # One comment per pull request, found by its marker and rewritten on each run, so
-      # it never lists changes the pull request no longer makes. None is added while the
-      # API has no breaking change. A fork's token cannot comment, so forks skip it and
-      # keep the log.
-      - name: Comment with the breaking changes
-        if: github.event.pull_request.head.repo.full_name == github.repository
+      # The comment is kept by the shared pr-comment action, which rewrites the one an
+      # earlier run posted, so it never lists changes the pull request no longer makes.
+      # A fork's token cannot comment, so forks skip it and keep the log.
+      - name: Write the comment
+        id: comment
+        if: steps.diff.outputs.changed == 'true' && github.event.pull_request.head.repo.full_name == github.repository
         env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
           EXEMPT: ${{ steps.label.outputs.exempt }}
+          BODY_FILE: ${{ runner.temp }}/api-breaking-changes.md
         run: |
-          marker='<!-- api-breaking-changes -->'
-          existing=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" --paginate \
-            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"${marker}\"))) | .id")
-          existing=${existing%%$'\n'*}
           # oasdiff writes "No changes detected" when nothing breaks, and a count first when something does.
           breaking=false
           if [ -f breaking.txt ] && grep -qE '^[0-9]+ changes?:' breaking.txt; then breaking=true; fi
           {
-            echo "${marker}"
+            echo "<!-- api-breaking-changes -->"
             echo "## API breaking changes"
             echo
             if [ "${breaking}" = "true" ]; then
@@ -139,7 +134,7 @@ jobs:
               cat breaking.txt
               echo '~~~'
             else
-              echo "None. The API schema is unchanged, or changes only in ways that keep existing clients working."
+              echo "None: the API changes only in ways that keep existing clients working."
             fi
             if [ -s changelog.md ]; then
               echo
@@ -149,12 +144,16 @@ jobs:
               echo
               echo "</details>"
             fi
-          } > comment.md
-          if [ -n "${existing}" ]; then
-            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${existing}" -F body=@comment.md > /dev/null
-          elif [ "${breaking}" = "true" ]; then
-            gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" -F body=@comment.md > /dev/null
-          fi
+          } > "${BODY_FILE}"
+
+      - name: Post or update the comment
+        if: steps.comment.outcome == 'success'
+        uses: ./.github/actions/pr-comment
+        with:
+          marker: "<!-- api-breaking-changes -->"
+          body-file: ${{ runner.temp }}/api-breaking-changes.md
+          pr-number: ${{ github.event.pull_request.number }}
+          token: ${{ github.token }}
 
       # The label does not hide the breaking changes: they are still listed above and in
       # the comment, but no longer fail the check. Two steps rather than one `fail-on`
