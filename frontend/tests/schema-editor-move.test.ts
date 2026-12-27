@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { swapped } from '$lib/move';
-import { movedRow, placeOf, type EditorItem } from '$lib/schema-editor-items';
+import { movedRow, movedToSection, placeOf, type EditorItem } from '$lib/schema-editor-items';
 import type { EditorField } from '$lib/schema-types';
 
 const field = (key: string): EditorField => ({
@@ -57,6 +57,37 @@ describe("a row of an item type's fields", () => {
 		]);
 		expect(movedRow(items, { index: 1, field: 0 }, -1)).toBeNull();
 		expect(movedRow(items, { index: 0, field: 0 }, 1)).toBeNull();
+	});
+
+	it('goes to the end of another section, or out to just below its own', () => {
+		const two = [...items, section('Selling', 'sold')];
+		expect(keys(movedToSection(two, { index: 0 }, 1))).toEqual([
+			'Buying(price,shop,title)',
+			'notes',
+			'Selling(sold)'
+		]);
+		expect(keys(movedToSection(two, { index: 1, field: 0 }, 3))).toEqual([
+			'title',
+			'Buying(shop)',
+			'notes',
+			'Selling(sold,price)'
+		]);
+		expect(keys(movedToSection(two, { index: 3, field: 0 }, null))).toEqual([
+			'title',
+			'Buying(price,shop)',
+			'notes',
+			'Selling()',
+			'sold'
+		]);
+	});
+
+	it('stays put where that makes no sense', () => {
+		expect(movedToSection(items, { index: 1, field: 0 }, 1)).toBeNull();
+		expect(movedToSection(items, { index: 0 }, null)).toBeNull();
+		expect(movedToSection(items, { index: 0 }, 2)).toBeNull();
+		expect(movedToSection(items, { index: 1 }, 1)).toBeNull();
+		expect(movedToSection(items, { index: 1, field: 5 }, null)).toBeNull();
+		expect(movedToSection(items, { index: 0 }, 9)).toBeNull();
 	});
 
 	it('says its place among its neighbours', () => {

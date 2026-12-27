@@ -9,6 +9,8 @@
 		ArrowDown,
 		ArrowUp,
 		BookmarkPlus,
+		FolderInput,
+		FolderOutput,
 		ChevronDown,
 		ChevronUp,
 		FolderOpen,
@@ -43,6 +45,7 @@
 		schemaToArchived,
 		itemsToSchema,
 		movedRow,
+		movedToSection,
 		placeOf,
 		type EditorItem,
 		type RowAt,
@@ -136,9 +139,35 @@
 		const moved =
 			at.field === undefined ? { index: at.index + by } : { ...at, field: at.field + by };
 		const { place, of } = placeOf(items, moved);
+		announce(`${label} moved to place ${place} of ${of}`);
+	}
+
+	function announce(words: string) {
 		// Cleared first, so the same words twice in a row are still read out.
 		announcement = '';
-		void tick().then(() => (announcement = `${label} moved to place ${place} of ${of}`));
+		void tick().then(() => (announcement = words));
+	}
+
+	// The field's row is drawn anew in its new place, so its menu button is given focus back.
+	async function moveToSection(at: RowAt, to: number | null, field: EditorField) {
+		const next = movedToSection(items, at, to);
+		if (!next) return;
+		const section = items[to ?? at.index];
+		const name = section && isSection(section) ? section.sectionLabel || 'Section' : 'Section';
+		items = next;
+		const label = field.label || 'Untitled field';
+		announce(to === null ? `${label} moved out of ${name}` : `${label} moved to ${name}`);
+		await tick();
+		requestAnimationFrame(() =>
+			document.querySelector<HTMLElement>(`[data-field-menu="${CSS.escape(field.key)}"]`)?.focus()
+		);
+	}
+
+	/** The sections a field at `at` can move to: every one but its own. */
+	function otherSections(at: RowAt): { index: number; name: string }[] {
+		return items.flatMap((item, index) =>
+			isSection(item) && index !== at.index ? [{ index, name: item.sectionLabel || 'Section' }] : []
+		);
 	}
 
 	function restoreArchived(field: EditorField) {
@@ -518,6 +547,7 @@
 							variant="ghost"
 							size="icon"
 							aria-label="More field actions"
+							data-field-menu={field.key}
 						>
 							<MoreVertical class="size-4" />
 						</Button>
@@ -549,6 +579,19 @@
 						<DropdownMenu.Separator />
 					{/if}
 					{@render moveItems(at, field.label || 'Untitled field')}
+					{const sections = $derived(field.kind === 'group' ? [] : otherSections(at))}
+					{#each sections as section (section.index)}
+						<DropdownMenu.Item onSelect={() => moveToSection(at, section.index, field)}>
+							<FolderInput class="size-4" />
+							Move to {section.name}
+						</DropdownMenu.Item>
+					{/each}
+					{#if at.field !== undefined}
+						<DropdownMenu.Item onSelect={() => moveToSection(at, null, field)}>
+							<FolderOutput class="size-4" />
+							Move out of section
+						</DropdownMenu.Item>
+					{/if}
 				</DropdownMenu.Content>
 			</DropdownMenu.Root>
 			<Button

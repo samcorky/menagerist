@@ -48,6 +48,36 @@ export function movedRow(items: readonly EditorItem[], at: RowAt, by: -1 | 1): E
 	return fields && items.map((item, i) => (i === at.index ? { ...section, fields } : item));
 }
 
+/**
+ * The rows with a field moved to the end of the section at `to`, or out of its section to just
+ * below it when `to` is null. Null when it is already there, or `to` is not a section.
+ */
+export function movedToSection(
+	items: readonly EditorItem[],
+	at: RowAt,
+	to: number | null
+): EditorItem[] | null {
+	const from = items[at.index];
+	const field =
+		at.field === undefined ? from : from && isSection(from) ? from.fields[at.field] : undefined;
+	if (!field || isSection(field) || to === at.index) return null;
+	if (to === null && at.field === undefined) return null;
+	const target = to === null ? undefined : items[to];
+	if (to !== null && (!target || !isSection(target))) return null;
+	const rest = items.flatMap((item, i): EditorItem[] => {
+		if (i !== at.index) return [item];
+		if (at.field === undefined) return [];
+		const left = {
+			...item,
+			fields: (item as EditorSection).fields.filter((_, fi) => fi !== at.field)
+		};
+		return to === null ? [left, field] : [left];
+	});
+	return rest.map((item) =>
+		item === target ? { ...item, fields: [...(item as EditorSection).fields, field] } : item
+	);
+}
+
 /** A row's place among its neighbours, counted from 1, and how many there are. */
 export function placeOf(items: readonly EditorItem[], at: RowAt): { place: number; of: number } {
 	if (at.field === undefined) return { place: at.index + 1, of: items.length };
