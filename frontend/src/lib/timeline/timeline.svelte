@@ -1,11 +1,14 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
-	import { ArrowDownUp } from '@lucide/svelte';
+	import { ArrowDownUp, SlidersHorizontal } from '@lucide/svelte';
 	import {
 		listTimeline,
+		listTimelineLanes,
 		listUndated,
 		summariseTimeline,
+		type TimelineLaneCountResponse,
 		type EdgeTypeResponse,
 		type MapItemResponse,
 		type NodeTypeResponse,
@@ -24,8 +27,11 @@
 	import type { Query } from '$lib/query/types';
 	import DetailsMenu from './details-menu.svelte';
 	import { connectionParams } from './details';
+	import LaneOptions from './lane-options.svelte';
+	import { columnKey, columnsOf, keepFor, laneBy, laneName, laneOptions, newLanes } from './lanes';
 	import TimelineChart from './timeline-chart.svelte';
 	import TimelineEvents from './timeline-events.svelte';
+	import TimelineLanes from './timeline-lanes.svelte';
 	import {
 		barsFor,
 		choiceParams,
@@ -72,8 +78,8 @@
 	// As a string, so that the same kinds read again are not taken for others.
 	const details = $derived(choiceParams(choices).details);
 
-	// Whose dates, as one string so that they are read again only when that changes.
-	const whose = $derived(JSON.stringify({ query: { v: query.v, where: query.where }, field }));
+	// The items, as one string so that they are read again only when that changes.
+	const base = $derived(JSON.stringify({ query: { v: query.v, where: query.where }, field }));
 
 	let summary = $state.raw<TimelineSummaryResponse | null>(null);
 	let problem = $state<string | null>(null);
@@ -98,9 +104,76 @@
 		};
 	});
 
+	// What splits the dates into lanes, and the lanes there are, the busiest first.
+	const lanesBy = $derived(choices.lanes ? laneBy(choices.lanes.by) : null);
+	const laneOf = $derived(lanesBy ? JSON.stringify(lanesBy) : '');
+	let laneCounts = $state.raw<{
+		for: string;
+		lanes: TimelineLaneCountResponse[];
+		more: number;
+	} | null>(null);
+	let lanesFailed = $state<string | null>(null);
 	$effect(() => {
 		void changes;
 		void attempt;
+		const asked = laneOf;
+		void base;
+		lanesFailed = null;
+		if (!laneOf) return;
+		let stale = false;
+		void listTimelineLanes({
+			body: { ...JSON.parse(base), lanes: JSON.parse(laneOf), limit: 100 }
+		})
+			.then(({ data, error }) => {
+				if (stale) return;
+				if (data) laneCounts = { for: asked, lanes: data.lanes, more: data.more };
+				else {
+					laneCounts = null;
+					lanesFailed = errorMessage(error);
+				}
+			})
+			.catch(() => {
+				if (stale) return;
+				laneCounts = null;
+				lanesFailed = "Couldn't read the lanes. Check that you are online.";
+			});
+		return () => {
+			stale = true;
+		};
+	});
+	// The last lanes read stay while others are read for a changed search.
+	const lanesNow = $derived(laneOf && laneCounts?.for === laneOf ? laneCounts : null);
+	const ways = $derived(relationships ? laneOptions(itemTypes, relationships) : []);
+	const nameOf = (lane: { key: string | null; label?: string | null }) =>
+		laneName(lane, choices.lanes?.by ?? '', itemTypes, ways);
+	const columns = $derived(
+		choices.lanes && lanesNow ? columnsOf(lanesNow.lanes, lanesNow.more, choices.lanes, nameOf) : []
+	);
+	const noneName = $derived(nameOf({ key: null }));
+	// A phone shows one lane at a time, as can a wider screen if asked.
+	const wide = new MediaQuery('(min-width: 768px)', true);
+	const oneAtATime = $derived(!!choices.lanes && (choices.lanes.layout === 'one' || !wide.current));
+	const inView = $derived(
+		oneAtATime ? (columns.find((column) => columnKey(column) === choices.lane) ?? null) : null
+	);
+	// The lanes are known before the dates are read, so a lane in view is read once.
+	const ready = $derived(!laneOf || lanesNow !== null || lanesFailed !== null);
+	// Lanes that could not be made are left off, and the page says so.
+	const lanesOn = $derived(lanesFailed ? null : lanesBy);
+
+	// Whose dates, as one string so that they are read again only when that changes.
+	const whose = $derived(
+		JSON.stringify({
+			...JSON.parse(base),
+			...(lanesOn ? { lanes: { ...lanesOn, ...(inView ? keepFor(inView, columns) : {}) } } : {})
+		})
+	);
+	let lanesOpen = $state(false);
+
+	$effect(() => {
+		void changes;
+		void attempt;
+		if (!ready) return;
 		const body = JSON.parse(whose);
 		let stale = false;
 		problem = null;
@@ -141,6 +214,7 @@
 	$effect(() => {
 		void changes;
 		void attempt;
+		if (!ready) return;
 		void list.load({ whose, within, order, details }, { keepRows: true });
 	});
 
@@ -174,8 +248,18 @@
 		return { data: data?.items, error, response, cursor: data?.next_cursor };
 	});
 	$effect(() => {
-		if (undatedOpen) untrack(() => void undated.load(whose));
+		if (undatedOpen) untrack(() => void undated.load(base));
 	});
+
+	const alsoUnder = (event: TimelineEventResponse): string | null =>
+		choices.lanes && event.lanes.length
+			? `Under ${event.lanes.map((lane) => nameOf(lane)).join(', ')}`
+			: null;
+	const datesIn = (n: number) => `${n.toLocaleString('en-GB')} ${n === 1 ? 'date' : 'dates'}`;
+	function chooseLanes(by: string) {
+		const lanes = by ? (choices.lanes ? { ...choices.lanes, by, shown: [] } : newLanes(by)) : null;
+		choose({ lanes, lane: null });
+	}
 </script>
 
 {#snippet failure(words: string)}
@@ -196,11 +280,37 @@
 
 {#if problem || relationshipsFailed}
 	{@render failure(problem ?? "Couldn't read your dates.")}
-{:else if !summary || !relationships}
+{:else if !summary || !relationships || !ready}
 	<p class="flex items-center gap-2 text-muted-foreground" role="status">
 		<Spinner class="size-4" aria-hidden="true" /> Finding dates…
 	</p>
 {:else}
+	{#if lanesFailed}
+		<Alert.Root>
+			<Alert.Title>These lanes can't be shown</Alert.Title>
+			<Alert.Description>
+				{lanesFailed}
+				<div class="mt-2 flex flex-wrap gap-2">
+					<Button
+						variant="outline"
+						size="sm"
+						class="pointer-coarse:h-11"
+						onclick={() => (attempt += 1)}
+					>
+						Try again
+					</Button>
+					<Button
+						variant="outline"
+						size="sm"
+						class="pointer-coarse:h-11"
+						onclick={() => chooseLanes('')}
+					>
+						No lanes
+					</Button>
+				</div>
+			</Alert.Description>
+		</Alert.Root>
+	{/if}
 	{#if summary.warnings.length}
 		<Alert.Root>
 			<Alert.Title>Part of this filter no longer applies</Alert.Title>
@@ -224,8 +334,39 @@
 				{/each}
 			</NativeSelect.Root>
 		{/if}
+		{#if ways.length}
+			<NativeSelect.Root
+				aria-label="Lanes"
+				class="pointer-coarse:h-11"
+				value={choices.lanes?.by ?? ''}
+				onchange={(event) => chooseLanes(event.currentTarget.value)}
+			>
+				<NativeSelect.Option value="">No lanes</NativeSelect.Option>
+				{#each ['Item', 'Connected item', 'Field', 'Place'] as group (group)}
+					{const listed = $derived(ways.filter((way) => way.group === group))}
+					{#if listed.length}
+						<NativeSelect.OptGroup label={group === 'Item' ? 'Lanes by' : group}>
+							{#each listed as way (way.value)}
+								<NativeSelect.Option value={way.value}>{way.label}</NativeSelect.Option>
+							{/each}
+						</NativeSelect.OptGroup>
+					{/if}
+				{/each}
+			</NativeSelect.Root>
+		{/if}
+		{#if choices.lanes && lanesNow}
+			<Button
+				variant="outline"
+				class="pointer-coarse:h-11"
+				aria-haspopup="dialog"
+				onclick={() => (lanesOpen = true)}
+			>
+				<SlidersHorizontal aria-hidden="true" />
+				Lane options
+			</Button>
+		{/if}
 		<DetailsMenu
-			whose={JSON.parse(whose)}
+			whose={JSON.parse(base)}
 			shown={{ every: false, kinds: choices.details }}
 			{relationships}
 			onchange={(next) => choose({ details: next.kinds })}
@@ -264,6 +405,21 @@
 			{/each}
 		</nav>
 	{/if}
+	{#if oneAtATime && columns.length}
+		<NativeSelect.Root
+			aria-label="Lane"
+			class="w-full md:w-auto pointer-coarse:h-11"
+			value={inView ? columnKey(inView) : ''}
+			onchange={(event) => choose({ lane: event.currentTarget.value || null })}
+		>
+			<NativeSelect.Option value="">Every lane</NativeSelect.Option>
+			{#each columns as column (columnKey(column))}
+				<NativeSelect.Option value={columnKey(column)}>
+					{column.kind === 'rest' ? column.name : `${column.name} (${datesIn(column.count)})`}
+				</NativeSelect.Option>
+			{/each}
+		</NativeSelect.Root>
+	{/if}
 	{#if bars.length > 1}
 		<TimelineChart {bars} onchoose={(period) => choose({ within: period })} />
 	{/if}
@@ -286,12 +442,23 @@
 		{@render failure("Couldn't read these dates.")}
 	{:else if list.rows.length > 0}
 		<div class={['transition-opacity', list.loading && !list.loadingMore && 'opacity-60']}>
-			<TimelineEvents
-				events={list.rows}
-				{relationships}
-				{itemTypes}
-				within={list.rowsFor?.within ?? null}
-			/>
+			{#if choices.lanes && !oneAtATime && columns.length}
+				<TimelineLanes
+					events={list.rows}
+					{columns}
+					{relationships}
+					{itemTypes}
+					within={list.rowsFor?.within ?? null}
+				/>
+			{:else}
+				<TimelineEvents
+					events={list.rows}
+					{relationships}
+					{itemTypes}
+					within={list.rowsFor?.within ?? null}
+					also={alsoUnder}
+				/>
+			{/if}
 		</div>
 	{:else if !list.loading}
 		<p class="text-muted-foreground">
@@ -326,6 +493,18 @@
 			{undatedLine(summary.undated, summary.undated_capped, fieldName)}
 		</Button>
 	{/if}
+{/if}
+
+{#if choices.lanes && lanesNow}
+	<LaneOptions
+		bind:open={lanesOpen}
+		choice={choices.lanes}
+		lanes={lanesNow.lanes}
+		more={lanesNow.more}
+		name={nameOf}
+		{noneName}
+		onchange={(lanes) => choose({ lanes })}
+	/>
 {/if}
 
 <ResponsiveDialog.Root bind:open={undatedOpen}>

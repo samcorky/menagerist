@@ -66739,6 +66739,17 @@
                 "sub_key": ""
               },
               "kind": "timeline",
+              "lanes": {
+                "by": "related",
+                "direction": "out",
+                "layout": "columns",
+                "most": 4,
+                "none": true,
+                "order": "busiest",
+                "relationship": "signed-by",
+                "rest": true,
+                "shown": []
+              },
               "oldest_first": true,
               "type": "poster",
               "within": "2020s"
@@ -80473,7 +80484,7 @@
                   "anyOf": [
                     {
                       "type": "string",
-                      "maxLength": 200
+                      "maxLength": 2000
                     },
                     {
                       "type": "null"
@@ -80495,7 +80506,7 @@
               {
                 "items": {
                   "type": "string",
-                  "maxLength": 200
+                  "maxLength": 2000
                 },
                 "type": "array",
                 "maxItems": 500
@@ -81094,6 +81105,17 @@
             ],
             "title": "Connections",
             "description": "The kinds of connection said under each event, in order; none if null."
+          },
+          "lanes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ViewTimelineLanes"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What splits it into lanes; none if null."
           }
         },
         "additionalProperties": false,
@@ -81117,6 +81139,17 @@
               "sub_key": ""
             },
             "kind": "timeline",
+            "lanes": {
+              "by": "related",
+              "direction": "out",
+              "layout": "columns",
+              "most": 4,
+              "none": true,
+              "order": "busiest",
+              "relationship": "signed-by",
+              "rest": true,
+              "shown": []
+            },
             "oldest_first": true,
             "type": "poster",
             "within": "2020s"
@@ -83571,6 +83604,167 @@
             "key": "signed_on",
             "on": "connection",
             "sub_key": ""
+          }
+        ]
+      },
+      "ViewTimelineLanes": {
+        "properties": {
+          "by": {
+            "type": "string",
+            "enum": [
+              "field",
+              "related",
+              "tag",
+              "type"
+            ],
+            "title": "By",
+            "description": "As `POST /nodes/timeline` takes `lanes.by`."
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type",
+            "description": "With `by` of field: the item type."
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key",
+            "description": "With `by` of field: the field named by its key."
+          },
+          "relationship": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relationship",
+            "description": "With `by` of related: the slug of the relationship."
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "out",
+                  "in",
+                  "any"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction",
+            "description": "With `by` of related: which way it is read."
+          },
+          "part": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "city",
+                  "country",
+                  "region"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part",
+            "description": "With `by` of a location field: which part."
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "columns",
+              "one"
+            ],
+            "title": "Layout",
+            "description": "Side by side, or one lane at a time."
+          },
+          "order": {
+            "type": "string",
+            "enum": [
+              "busiest",
+              "name",
+              "earliest",
+              "own"
+            ],
+            "title": "Order",
+            "description": "Of the lanes: most events first, by name, by their first date, or as in `shown`."
+          },
+          "shown": {
+            "items": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Shown",
+            "description": "The keys of the lanes chosen to be shown; the busiest if none."
+          },
+          "most": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Most",
+            "description": "The most lanes shown side by side.",
+            "default": 4
+          },
+          "rest": {
+            "type": "boolean",
+            "title": "Rest",
+            "description": "Put the lanes not shown in one of their own.",
+            "default": true
+          },
+          "none": {
+            "type": "boolean",
+            "title": "None",
+            "description": "Show the events in no lane in one of their own.",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "by",
+          "layout",
+          "order",
+          "shown"
+        ],
+        "title": "ViewTimelineLanes",
+        "description": "What splits a timeline into lanes, and how they are laid out.",
+        "examples": [
+          {
+            "by": "related",
+            "direction": "out",
+            "layout": "columns",
+            "most": 4,
+            "none": true,
+            "order": "busiest",
+            "relationship": "signed-by",
+            "rest": true,
+            "shown": []
           }
         ]
       },

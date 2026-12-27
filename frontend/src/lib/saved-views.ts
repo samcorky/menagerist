@@ -1,3 +1,4 @@
+import { laneBy, laneParams, laneToken } from '$lib/timeline/lanes';
 import {
 	createView,
 	deleteView,
@@ -85,6 +86,20 @@ export function paramsOf(setup: ViewSetup): URLSearchParams {
 				.map((kind) => kindKey({ ...kind, outgoing: kind.outgoing ?? true }))
 				.join(',')
 		);
+		const by = setup.lanes && laneToken(setup.lanes);
+		if (setup.lanes && by) {
+			const { layout, order, shown, most, rest, none } = setup.lanes;
+			const lanes = laneParams({
+				by,
+				layout: layout ?? 'columns',
+				order: order ?? 'busiest',
+				shown: shown ?? [],
+				most: most ?? 4,
+				rest: rest ?? true,
+				none: none ?? true
+			});
+			for (const [name, value] of Object.entries(lanes)) put(name, value);
+		}
 		return params;
 	}
 	put('start', setup.start);
@@ -126,14 +141,27 @@ export function setupOf(
 		};
 	}
 	if (kind === 'timeline') {
-		const { field, within, oldestFirst, details } = timelineChoices(params);
+		const { field, within, oldestFirst, details, lanes } = timelineChoices(params);
+		const by = lanes && laneBy(lanes.by);
 		return {
 			kind,
 			...shown,
 			field: readField(field),
 			within,
 			oldest_first: oldestFirst,
-			connections: details.length ? details : null
+			connections: details.length ? details : null,
+			lanes:
+				lanes && by
+					? {
+							...by,
+							layout: lanes.layout,
+							order: lanes.order,
+							shown: lanes.shown,
+							most: lanes.most,
+							rest: lanes.rest,
+							none: lanes.none
+						}
+					: null
 		};
 	}
 	const { bySize, ...display } = besides.display;

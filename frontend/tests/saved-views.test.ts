@@ -72,7 +72,18 @@ const TIMELINE: TimelineViewSetup = {
 	connections: [
 		{ type: 'at', outgoing: true },
 		{ type: 'signed-by', outgoing: false }
-	]
+	],
+	lanes: {
+		by: 'related',
+		relationship: 'signed-by',
+		direction: 'out',
+		layout: 'one',
+		order: 'own',
+		shown: ['a', 'b'],
+		most: 3,
+		rest: false,
+		none: true
+	}
 };
 const nowhere = { display: DISPLAY, position: null };
 
@@ -236,7 +247,8 @@ describe('a saved timeline', () => {
 			field: null,
 			within: null,
 			oldest_first: false,
-			connections: null
+			connections: null,
+			lanes: null
 		});
 	});
 });
