@@ -158,3 +158,19 @@ async def test_the_list_keeps_one_type_or_a_name(
     assert await _names(store, me) == ["Alpha", "beta", "Gamma"]
     assert await _names(store, me, item_type="album") == ["Alpha", "beta"]
     assert await _names(store, me, q="AMM") == ["Gamma"]
+
+
+async def test_every_mapping_or_one_types_is_read_at_once(
+    store: SavedMappingRepository, me: ContentFilter
+) -> None:
+    """Unpaged, by id, and never another person's."""
+    first = _mapping(me, "A")
+    second = _mapping(me, "B", item_type="film")
+    for mapping in (first, second, _mapping(ContentFilter.of(uuid.uuid7()), "C")):
+        await store.add(mapping)
+
+    every = await store.every(scope=me)
+    films = await store.every(scope=me, item_type="film")
+
+    assert [m.id for m in every] == [first.id, second.id]
+    assert [m.id for m in films] == [second.id]

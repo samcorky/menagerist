@@ -1,6 +1,7 @@
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
+    import builtins
     import uuid
 
     from app.modules.transfer.domain.saved_mapping import SavedMapping
@@ -36,6 +37,12 @@ class SavedMappingRepository(Protocol):
         self, mapping_id: uuid.UUID, *, scope: ContentFilter
     ) -> SavedMapping | None:
         """Return the mapping with `mapping_id` within `scope`, or `None`."""
+        ...
+
+    async def every(
+        self, *, scope: ContentFilter, item_type: str | None = None
+    ) -> builtins.list[SavedMapping]:
+        """Every mapping in `scope`, or only `item_type`'s, by id."""
         ...
 
     async def list(

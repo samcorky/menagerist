@@ -880,3 +880,89 @@ async def test_a_row_named_like_an_item_you_have_is_flagged_and_can_be_left_out(
         after=None, limit=10, scope=ContentFilter.everyone()
     )
     assert sorted(n.name for n in nodes) == ["Hulk 181", "alien #1"]
+
+
+def _save_mapping(client: TestClient, name: str, **settings: object) -> str:
+    body = {
+        "name": name,
+        "item_type": "signature",
+        "settings": {"mapping": OPTIONS["mapping"], **settings},
+    }
+    saved = client.post("/api/v1/imports/mappings", json=body)
+    assert saved.status_code == 201, saved.text
+    return str(saved.json()["id"])
+
+
+def test_saved_mappings_say_how_well_they_fit_a_file(instance: Instance) -> None:
+    """Full fits first, then partial ones naming what is missing; none are left out."""
+    client = _with_type(instance)
+    _save_mapping(client, "Signatures", key_field="name")
+    _save_mapping(
+        client,
+        "Older sheet",
+        mapping=[*OPTIONS["mapping"], {"column": "where", "target": "venue"}],
+    )
+    _save_mapping(client, "Other", mapping=[{"column": "nothing", "target": "name"}])
+    file_id = _uploaded(client, CSV)
+
+    found = client.get(f"{FILES}/{file_id}/mappings")
+    for_type = client.get(f"{FILES}/{file_id}/mappings", params={"item_type": "film"})
+
+    assert found.status_code == 200, found.text
+    assert [
+        (f["mapping"]["name"], f["fit"], f["missing_columns"], f["gone"])
+        for f in found.json()
+    ] == [
+        ("Signatures", "full", [], []),
+        ("Older sheet", "partial", ["where"], ["venue"]),
+    ]
+    assert for_type.json() == []
+
+
+def test_a_mapping_for_a_type_you_no_longer_have_is_not_offered(
+    instance: Instance,
+) -> None:
+    """Nor one whose connection type is gone, fully."""
+    client = _with_type(instance, CONNECT_FILE)
+    connection = {
+        "column": "signer",
+        "relationship_type": "signed",
+        "item_type": "person",
+        "row_end": "target",
+    }
+    _save_mapping(
+        client,
+        "With signer",
+        mapping=[{"column": "title", "target": "name"}],
+        connections=[connection],
+    )
+    _save_mapping(
+        client,
+        "Gone connection",
+        mapping=[{"column": "title", "target": "name"}],
+        connections=[{**connection, "relationship_type": "dedicated"}],
+    )
+    client.post(
+        "/api/v1/imports/mappings",
+        json={
+            "name": "Old type",
+            "item_type": "poster",
+            "settings": {"mapping": [{"column": "title", "target": "name"}]},
+        },
+    )
+    file_id = _uploaded(client, SIGNED)
+
+    found = client.get(f"{FILES}/{file_id}/mappings").json()
+
+    assert [(f["mapping"]["name"], f["fit"], f["gone"]) for f in found] == [
+        ("With signer", "full", []),
+        ("Gone connection", "partial", ["dedicated"]),
+    ]
+
+
+def test_with_no_saved_mappings_nothing_fits(instance: Instance) -> None:
+    """And another person's file is a 404."""
+    client = _with_type(instance)
+    file_id = _uploaded(client, CSV)
+    assert client.get(f"{FILES}/{file_id}/mappings").json() == []
+    assert instance.client(BOB).get(f"{FILES}/{file_id}/mappings").status_code == 404

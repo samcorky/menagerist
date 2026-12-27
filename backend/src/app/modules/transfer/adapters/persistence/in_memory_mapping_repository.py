@@ -5,6 +5,7 @@ from app.shared_kernel.paging import page_rows, timestamp_value
 from app.shared_kernel.text import matches_text
 
 if TYPE_CHECKING:
+    import builtins
     import uuid
 
     from app.modules.transfer.domain.saved_mapping import SavedMapping
@@ -50,6 +51,17 @@ class InMemorySavedMappingRepository:
         """Return the mapping with `mapping_id` within `scope`, or `None`."""
         found = self.mappings.get(mapping_id)
         return found if found is not None and scope.covers(found.owner_id) else None
+
+    async def every(
+        self, *, scope: ContentFilter, item_type: str | None = None
+    ) -> builtins.list[SavedMapping]:
+        """Every mapping in `scope`, or only `item_type`'s, by id."""
+        return [
+            m
+            for m in sorted(self.mappings.values(), key=lambda m: m.id)
+            if scope.covers(m.owner_id)
+            and (item_type is None or m.item_type == item_type)
+        ]
 
     async def list(
         self,

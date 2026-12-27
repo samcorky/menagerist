@@ -42523,6 +42523,13 @@
                 },
                 "description": "Inspect item import file with the id from this response."
               },
+              "FitSavedMappings": {
+                "operationId": "fit_saved_mappings",
+                "parameters": {
+                  "file_id": "$response.body#/id"
+                },
+                "description": "Fit saved mappings with the id from this response."
+              },
               "PlanItemImportFile": {
                 "operationId": "plan_item_import_file",
                 "parameters": {
@@ -42969,6 +42976,13 @@
                 },
                 "description": "Inspect item import file with the id from this response."
               },
+              "FitSavedMappings": {
+                "operationId": "fit_saved_mappings",
+                "parameters": {
+                  "file_id": "$response.body#/0/id"
+                },
+                "description": "Fit saved mappings with the id from this response."
+              },
               "PlanItemImportFile": {
                 "operationId": "plan_item_import_file",
                 "parameters": {
@@ -43230,6 +43244,13 @@
                   "file_id": "$response.body#/id"
                 },
                 "description": "Inspect item import file with the id from this response."
+              },
+              "FitSavedMappings": {
+                "operationId": "fit_saved_mappings",
+                "parameters": {
+                  "file_id": "$response.body#/id"
+                },
+                "description": "Fit saved mappings with the id from this response."
               },
               "PlanItemImportFile": {
                 "operationId": "plan_item_import_file",
@@ -43895,6 +43916,310 @@
                       "status": 500,
                       "detail": "An unexpected error occurred.",
                       "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/inspect"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "transfer:bundle:import"
+      }
+    },
+    "/api/v1/imports/items/{file_id}/mappings": {
+      "get": {
+        "tags": [
+          "v1",
+          "Imports"
+        ],
+        "summary": "Fit Saved Mappings",
+        "description": "Say which of your saved mappings an uploaded CSV can use.\n\nEach mapping that fits fully comes first, then those that fit partly, each by\nname, with the columns the file lacks and what of the item type is gone. A\nmapping the file has none of the columns of is left out, and so is one for an\nitem type you no longer have. Not paged: it is one per saved mapping at most.\n\n**Requires permission:** `transfer:bundle:import`",
+        "operationId": "fit_saved_mappings",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The uploaded file's id.",
+              "title": "File Id"
+            },
+            "description": "The uploaded file's id."
+          },
+          {
+            "name": "item_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Try only this item type's mappings.",
+              "title": "Item Type"
+            },
+            "description": "Try only this item type's mappings."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MappingFitResponse"
+                  },
+                  "title": "Response Fit Saved Mappings",
+                  "description": "Each entry is a `MappingFitResponse`."
+                },
+                "example": [
+                  {
+                    "fit": "partial",
+                    "gone": [],
+                    "key_missing": true,
+                    "mapping": {
+                      "created_at": "2026-12-27T09:00:00Z",
+                      "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
+                      "item_type": "album",
+                      "name": "Discogs export",
+                      "settings": {
+                        "connections": [],
+                        "day_month_order": "day_first",
+                        "key_field": "catalogue",
+                        "list_separator": ",",
+                        "mapping": [
+                          {
+                            "column": "Title",
+                            "target": "name"
+                          },
+                          {
+                            "column": "Cat. No.",
+                            "target": "catalogue"
+                          },
+                          {
+                            "column": "Notes"
+                          }
+                        ]
+                      },
+                      "updated_at": "2026-12-27T09:00:00Z"
+                    },
+                    "missing_columns": [
+                      "Cat. No."
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "description": "Returned when a spreadsheet file or the mapping given for it cannot be imported.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "InvalidImportFileError",
+                  "status": 400,
+                  "detail": "You have no item type called 'signature'.",
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/mappings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/mappings"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/mappings"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/mappings"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/mappings"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/mappings"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when the person has no uploaded import file with the id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ImportNotFoundError",
+                  "status": 404,
+                  "detail": "You have no uploaded file 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40.",
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/mappings"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Returned when an uploaded import is asked to do something its status forbids.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "InvalidImportStateError",
+                  "status": 409,
+                  "detail": "The uploaded file is no longer stored. Upload it again.",
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/mappings"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/mappings"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests recently; wait for `Retry-After` seconds.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "RateLimitedError",
+                  "status": 429,
+                  "detail": "Too many requests. Try again later.",
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/mappings"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/mappings"
                     }
                   }
                 }
@@ -68085,6 +68410,15 @@
           }
         ]
       },
+      "Fit": {
+        "type": "string",
+        "enum": [
+          "full",
+          "partial"
+        ],
+        "title": "Fit",
+        "description": "How much of a saved mapping a file can use."
+      },
       "FoundCandidateResponse": {
         "properties": {
           "record": {
@@ -71222,6 +71556,85 @@
           {
             "column": "Title",
             "target": "name"
+          }
+        ]
+      },
+      "MappingFitResponse": {
+        "properties": {
+          "mapping": {
+            "$ref": "#/components/schemas/SavedMappingResponse",
+            "description": "The saved mapping."
+          },
+          "fit": {
+            "$ref": "#/components/schemas/Fit",
+            "description": "`full`: the file has every column it names, the item type every field it fills, and its key can be read. `partial`: the file has some of its columns."
+          },
+          "missing_columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Columns",
+            "description": "The columns it names that the file does not have."
+          },
+          "gone": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gone",
+            "description": "The fields it fills and connection types it uses that are gone."
+          },
+          "key_missing": {
+            "type": "boolean",
+            "title": "Key Missing",
+            "description": "Its key column cannot be read, so the key has to be chosen again."
+          }
+        },
+        "type": "object",
+        "required": [
+          "mapping",
+          "fit",
+          "missing_columns",
+          "gone",
+          "key_missing"
+        ],
+        "title": "MappingFitResponse",
+        "description": "A saved mapping an uploaded file can use, and what of it it cannot.",
+        "examples": [
+          {
+            "fit": "partial",
+            "gone": [],
+            "key_missing": true,
+            "mapping": {
+              "created_at": "2026-12-27T09:00:00Z",
+              "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
+              "item_type": "album",
+              "name": "Discogs export",
+              "settings": {
+                "connections": [],
+                "day_month_order": "day_first",
+                "key_field": "catalogue",
+                "list_separator": ",",
+                "mapping": [
+                  {
+                    "column": "Title",
+                    "target": "name"
+                  },
+                  {
+                    "column": "Cat. No.",
+                    "target": "catalogue"
+                  },
+                  {
+                    "column": "Notes"
+                  }
+                ]
+              },
+              "updated_at": "2026-12-27T09:00:00Z"
+            },
+            "missing_columns": [
+              "Cat. No."
+            ]
           }
         ]
       },

@@ -505,6 +505,10 @@ ALLOWED: dict[Route, str] = {
         "/api/v1/imports/items/{file_id}/plan",
     ): _IMPORT_FILES,
     (
+        "GET",
+        "/api/v1/imports/items/{file_id}/mappings",
+    ): _IMPORT_FILES,
+    (
         "POST",
         "/api/v1/imports/items/{file_id}/run",
     ): _IMPORT_FILES,

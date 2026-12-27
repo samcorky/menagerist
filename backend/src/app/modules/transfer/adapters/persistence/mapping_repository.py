@@ -16,6 +16,7 @@ from app.platform.text_search import contains_any
 from app.shared_kernel.errors import ConflictError
 
 if TYPE_CHECKING:
+    import builtins
     import uuid
 
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -106,6 +107,19 @@ class SqlAlchemySavedMappingRepository:
         )
         model = (await self._session.execute(stmt)).scalar_one_or_none()
         return None if model is None else _to_domain(model)
+
+    async def every(
+        self, *, scope: ContentFilter, item_type: str | None = None
+    ) -> builtins.list[SavedMapping]:
+        """Every mapping in `scope`, or only `item_type`'s, by id."""
+        stmt = (
+            select(SavedMappingModel)
+            .where(owned_by(SavedMappingModel, scope.user_id))
+            .order_by(SavedMappingModel.id)
+        )
+        if item_type is not None:
+            stmt = stmt.where(SavedMappingModel.item_type == item_type)
+        return [_to_domain(m) for m in (await self._session.execute(stmt)).scalars()]
 
     async def list(
         self,

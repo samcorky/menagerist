@@ -46,6 +46,7 @@ from app.modules.transfer.application.item_import import (
     InspectItemImport,
     PlanItemImport,
 )
+from app.modules.transfer.application.mapping_fit import FitMappings
 from app.modules.transfer.application.saved_mappings import (
     CreateSavedMapping,
     DeleteSavedMapping,
@@ -55,6 +56,7 @@ from app.modules.transfer.application.saved_mappings import (
 )
 from app.modules.transfer.application.stored_imports import (
     DeleteItemImport,
+    FitStoredMappings,
     GetItemImport,
     InspectStoredItemImport,
     ListItemImports,
@@ -106,6 +108,22 @@ def get_inspect_item_import_use_case(
     graph: Annotated[GraphPackTarget, Depends(get_graph_pack_target)],
 ) -> InspectItemImport:
     return InspectItemImport(guard, presets, graph)
+
+
+def get_fit_mappings_use_case(
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    graph: Annotated[GraphPackTarget, Depends(get_graph_pack_target)],
+) -> FitMappings:
+    return FitMappings(guard, graph)
+
+
+def get_fit_stored_mappings_use_case(
+    repos: Annotated[TransferRepos, Depends(get_transfer_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    uploads: Annotated[TableUploads, Depends(get_table_uploads)],
+    fit: Annotated[FitMappings, Depends(get_fit_mappings_use_case)],
+) -> FitStoredMappings:
+    return FitStoredMappings(repos, guard, uploads, fit)
 
 
 def get_plan_item_import_use_case(
