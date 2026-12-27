@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { ItemImportFieldResponse } from '$lib/api/client';
+import type {
+	ItemImportFieldResponse,
+	MappingFitResponse,
+	MappingSettingsResponse
+} from '$lib/api/client';
 import {
 	addedText,
 	BUILT_IN_TARGETS,
@@ -34,7 +38,11 @@ import {
 	rowsAndColumns,
 	targetOptions,
 	type ColumnChoice,
-	waitingText
+	waitingText,
+	choicesFromSaved,
+	savedKeyColumn,
+	savedSettings,
+	fitProblems
 } from '$lib/csv-import';
 import type { ImportPlan } from '$lib/import-plan';
 
@@ -652,5 +660,147 @@ describe('a CSV zipped with its pictures', () => {
 			pictures: { files: 2 }
 		};
 		expect(importText(joins)).toBe('Add 1 connection');
+	});
+});
+
+describe('saved mappings', () => {
+	const settings: MappingSettingsResponse = {
+		mapping: [
+			{ column: 'Title', target: 'name' },
+			{ column: 'Cat. No.', target: 'catalogue' },
+			{ column: 'Paper', extra: { key: 'paper', title: 'Paper', kind: 'choice' } },
+			{ column: 'Venue', target: 'venue' }
+		],
+		connections: [
+			{
+				column: 'Label',
+				relationship_type: 'released_by',
+				item_type: 'label',
+				row_end: 'source',
+				on_missing: 'skip'
+			}
+		],
+		list_separator: ';',
+		day_month_order: 'month_first',
+		key_field: 'paper'
+	};
+
+	it('fills the file’s columns from a saved mapping, leaving out what is gone', () => {
+		const headers = ['Title', 'Cat. No.', 'Paper', 'Venue', 'Label', 'Notes'];
+
+		const choices = choicesFromSaved(headers, settings, {
+			gone_fields: ['venue'],
+			gone_details: [],
+			gone_connections: []
+		});
+
+		expect(choices).toEqual([
+			{ column: 'Title', target: 'name' },
+			{ column: 'Cat. No.', target: 'catalogue' },
+			{ column: 'Paper', target: null, extra: { title: 'Paper', kind: 'choice', key: 'paper' } },
+			{ column: 'Venue', target: null },
+			{
+				column: 'Label',
+				target: null,
+				connect: {
+					relationship_type: 'released_by',
+					item_type: 'label',
+					row_end: 'source',
+					on_missing: 'skip'
+				}
+			},
+			{ column: 'Notes', target: null }
+		]);
+		expect(savedKeyColumn(choices, 'paper')).toBe('Paper');
+		expect(savedKeyColumn(choices, 'catalogue')).toBe('Cat. No.');
+		expect(savedKeyColumn(choices, 'venue')).toBeNull();
+		expect(savedKeyColumn(choices, null)).toBeNull();
+	});
+
+	it('clears only the kind of thing that is gone, whatever its name', () => {
+		const choices = choicesFromSaved(['Cat. No.', 'Label'], settings, {
+			gone_fields: [],
+			gone_details: [],
+			gone_connections: ['catalogue']
+		});
+		expect(choices[0]).toEqual({ column: 'Cat. No.', target: 'catalogue' });
+	});
+
+	it('drops a kept detail or connection whose name or type is gone', () => {
+		const choices = choicesFromSaved(['Paper', 'Label'], settings, {
+			gone_fields: [],
+			gone_details: ['Paper'],
+			gone_connections: ['released_by']
+		});
+		expect(choices).toEqual([
+			{ column: 'Paper', target: null },
+			{ column: 'Label', target: null }
+		]);
+	});
+
+	it('keeps only the columns imported, with how the file is read', () => {
+		expect(
+			savedSettings({
+				item_type: 'album',
+				mapping: [
+					{ column: 'Title', target: 'name' },
+					{ column: 'Notes', target: null },
+					{ column: 'Paper', target: null, extra: { key: 'paper', title: 'Paper', kind: 'text' } }
+				],
+				list_separator: '|',
+				day_month_order: 'month_first',
+				key_field: 'name',
+				restore: ['5'],
+				connections: []
+			})
+		).toEqual({
+			mapping: [
+				{ column: 'Title', target: 'name' },
+				{ column: 'Paper', target: null, extra: { key: 'paper', title: 'Paper', kind: 'text' } }
+			],
+			connections: [],
+			list_separator: '|',
+			day_month_order: 'month_first',
+			key_field: 'name'
+		});
+		expect(savedSettings({ item_type: 'album', mapping: [] })).toEqual({
+			mapping: [],
+			connections: [],
+			list_separator: ',',
+			day_month_order: 'day_first',
+			key_field: null
+		});
+	});
+
+	it('says what of a mapping a file cannot use', () => {
+		const fit = (over: Partial<MappingFitResponse>): MappingFitResponse => ({
+			mapping: {
+				id: 'm',
+				name: 'Discogs',
+				item_type: 'album',
+				settings,
+				created_at: '',
+				updated_at: ''
+			},
+			fit: 'partial',
+			missing_columns: [],
+			gone_fields: [],
+			gone_details: [],
+			gone_connections: [],
+			key_missing: false,
+			...over
+		});
+
+		expect(fitProblems(fit({ fit: 'full' }))).toEqual([]);
+		expect(
+			fitProblems(fit({ missing_columns: ['Cat. No.'], gone_fields: ['venue'], key_missing: true }))
+		).toEqual([
+			'This file has no “Cat. No.” column.',
+			'Gone since it was saved: “venue”. Match those columns again.',
+			'Its column for recognising rows already imported cannot be read, so choose one again.'
+		]);
+		expect(fitProblems(fit({ missing_columns: ['A', 'B'] }))).toEqual([
+			'This file has no “A”, “B” columns.'
+		]);
 	});
 });

@@ -6,7 +6,11 @@ import type {
 	DayMonthOrder,
 	ExtraFieldKind,
 	ItemImportFieldResponse,
+	ImportOptionsBody,
 	ItemImportInspectionResponse,
+	MappingFitResponse,
+	MappingSettingsEntry,
+	MappingSettingsResponse,
 	NameLookup
 } from '$lib/api/client';
 import { generateFieldKey } from '$lib/field-key';
@@ -506,4 +510,88 @@ export function waitingText(ahead: number | null | undefined): string {
 	return ahead === 1
 		? 'Waiting for 1 other import to finish first'
 		: `Waiting for ${ahead.toLocaleString('en-GB')} other imports to finish first`;
+}
+
+/** What of a saved mapping the server said is gone, each kind named apart. */
+export type GoneParts = Pick<
+	MappingFitResponse,
+	'gone_fields' | 'gone_details' | 'gone_connections'
+>;
+
+/**
+ * The page's choices for the file's columns from a saved mapping. A column it does not name is not
+ * imported, and a column whose field, kept detail or connection type is gone is left for the person
+ * to match again.
+ */
+export function choicesFromSaved(
+	headers: string[],
+	settings: MappingSettingsResponse,
+	gone: GoneParts
+): ColumnChoice[] {
+	return headers.map((column) => {
+		const connect = settings.connections.find((c) => c.column === column);
+		if (connect && !gone.gone_connections.includes(connect.relationship_type)) {
+			const { relationship_type, item_type, row_end, on_missing } = connect;
+			return {
+				column,
+				target: null,
+				connect: { relationship_type, item_type, row_end, on_missing }
+			};
+		}
+		const entry = settings.mapping.find((e) => e.column === column);
+		const extra = entry?.extra;
+		if (extra && !gone.gone_details.includes(extra.title)) {
+			return {
+				column,
+				target: null,
+				extra: { title: extra.title, kind: extra.kind, key: extra.key }
+			};
+		}
+		const target = entry?.target ?? null;
+		return {
+			column,
+			target: target !== null && !gone.gone_fields.includes(target) ? target : null
+		};
+	});
+}
+
+/** The column a saved key reads, if the choices still fill or keep it. */
+export function savedKeyColumn(choices: ColumnChoice[], keyField: string | null): string | null {
+	if (keyField === null) return null;
+	const found = choices.find((c) =>
+		c.extra ? c.extra.key === keyField : !c.connect && c.target === keyField
+	);
+	return found?.column ?? null;
+}
+
+/** What saving the page's choices keeps: what stays the same from one export to the next. */
+export function savedSettings(options: ImportOptionsBody): MappingSettingsEntry {
+	return {
+		// A column not imported is left out, so a later file without it still fits.
+		mapping: options.mapping.filter((m) => m.target !== null || m.extra),
+		connections: options.connections ?? [],
+		list_separator: options.list_separator ?? ',',
+		day_month_order: options.day_month_order ?? 'day_first',
+		key_field: options.key_field ?? null
+	};
+}
+
+/** What of a saved mapping a file cannot use, one sentence each. */
+export function fitProblems(fit: MappingFitResponse): string[] {
+	const problems: string[] = [];
+	const list = (names: string[]) => names.map((name) => `“${name}”`).join(', ');
+	if (fit.missing_columns.length > 0) {
+		const one = fit.missing_columns.length === 1;
+		problems.push(`This file has no ${list(fit.missing_columns)} column${one ? '' : 's'}.`);
+	}
+	const gone = [...fit.gone_fields, ...fit.gone_details, ...fit.gone_connections];
+	if (gone.length > 0) {
+		problems.push(`Gone since it was saved: ${list(gone)}. Match those columns again.`);
+	}
+	if (fit.key_missing) {
+		problems.push(
+			'Its column for recognising rows already imported cannot be read, so choose one again.'
+		);
+	}
+	return problems;
 }
