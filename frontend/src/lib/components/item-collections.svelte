@@ -24,7 +24,12 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
-	import { isSmart, manualCollections, nothingToAddTo } from '$lib/smart-collections';
+	import {
+		hasSmartCollections,
+		isSmart,
+		manualCollections,
+		nothingToAddTo
+	} from '$lib/smart-collections';
 
 	const PAGE_SIZE = 50;
 	const MAX_PAGES = 10;
@@ -86,10 +91,11 @@
 	async function loadPicker() {
 		pickerLoading = true;
 		pickerFailed = false;
-		const found = await fetchAll({});
+		const found = await fetchAll({ kind: 'manual' });
 		if (found) {
 			allCollections = manualCollections(found);
-			hasSmart = found.length > allCollections.length;
+			// Only asked when there is nothing to list, to say why.
+			hasSmart = allCollections.length === 0 && (await hasSmartCollections());
 		} else pickerFailed = true;
 		pickerLoading = false;
 	}

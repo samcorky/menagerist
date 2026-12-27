@@ -4,7 +4,7 @@
 	import { errorMessage, networkAwareError } from '$lib/api/errors';
 	import { itemCount, unknownItemIds } from '$lib/bulk-actions';
 	import { describeAddResult, fetchAllCollections } from '$lib/collections';
-	import { nothingToAddTo } from '$lib/smart-collections';
+	import { isSmart, nothingToAddTo } from '$lib/smart-collections';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
@@ -80,8 +80,7 @@
 					<p class="text-sm text-muted-foreground">Couldn't load your collections.</p>
 				{:else if collections !== null && manual.length === 0}
 					<p class="text-sm text-muted-foreground">
-						{nothingToAddTo((collections ?? []).length > manual.length)} Create one from the Collections
-						page.
+						{nothingToAddTo((collections ?? []).some(isSmart))} Create one from the Collections page.
 					</p>
 				{:else}
 					<div class="space-y-1.5">

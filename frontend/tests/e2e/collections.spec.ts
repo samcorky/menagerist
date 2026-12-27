@@ -107,11 +107,12 @@ test('with only smart collections, Add to collection says why none are listed', 
 		updated_at: '2026-12-01T00:00:00Z',
 		entry_id: '00000000-0000-7000-8000-000000000a02'
 	};
-	// The picker asks for every collection; the person has a smart one and nothing else.
+	// The person has a smart collection and nothing else.
 	await page.route('**/api/v1/collections?*', (route) => {
 		const url = new URL(route.request().url());
-		if (url.searchParams.has('item_id')) return route.fulfill({ json: [] });
-		return route.fulfill({ json: url.searchParams.has('after') ? [] : [smart] });
+		if (url.searchParams.get('kind') === 'dynamic') return route.fulfill({ json: [smart] });
+		// No manual collections, and the item is in none.
+		return route.fulfill({ json: [] });
 	});
 
 	await page.goto(`/items/${item.id}`);
