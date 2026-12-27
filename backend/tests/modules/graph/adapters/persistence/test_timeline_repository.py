@@ -672,6 +672,52 @@ async def test_each_lane_says_how_many_events_and_when(repos: GraphRepos) -> Non
     )
 
 
+async def test_bands_are_counted_by_period_at_once(repos: GraphRepos) -> None:
+    """Each in the order asked; an event in two lanes counted once in a band."""
+    ridley, sigourney = await _signed_films(repos)
+    bands = [
+        LaneFilter(keys=frozenset({str(sigourney.id)})),
+        LaneFilter(beyond=frozenset()),
+        LaneFilter(keys=frozenset({None})),
+        LaneFilter(keys=frozenset({str(ridley.id), str(sigourney.id)})),
+        LaneFilter(keys=frozenset({"nobody"})),
+    ]
+    keep = LaneFilter(keys=frozenset({None}))
+
+    found = await _timeline(repos).band_counts(
+        _of(lanes=BY_SIGNER, keep=keep),
+        scope=SCOPE,
+        scale=TimelineScale.DECADE,
+        bands=bands,
+    )
+
+    assert [{p.start: p.count for p in band} for band in found] == [
+        {"1970": 1, "2020": 1},
+        {"1970": 1, "2000": 1, "2020": 1},
+        {"1990": 1},
+        {"1970": 1, "2000": 1, "2020": 1},
+        {},
+    ]
+    assert [p.start for p in found[1]] == ["1970", "2000", "2020"]
+
+
+async def test_bands_need_lanes_and_some_to_count(repos: GraphRepos) -> None:
+    """Without lanes, or none asked for, there is nothing in any."""
+    await _signed_films(repos)
+    timeline = _timeline(repos)
+    every = LaneFilter(beyond=frozenset())
+
+    assert await timeline.band_counts(
+        _of(), scope=SCOPE, scale=TimelineScale.YEAR, bands=[every]
+    ) == [[]]
+    assert (
+        await timeline.band_counts(
+            _of(lanes=BY_SIGNER), scope=SCOPE, scale=TimelineScale.YEAR, bands=[]
+        )
+        == []
+    )
+
+
 async def test_without_lanes_there_are_none_to_count(repos: GraphRepos) -> None:
     """Nor any with no field to read."""
     await _signed_films(repos)

@@ -160,6 +160,7 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "graph.ListTimeline": "graph:item:read",
     "graph.ListTimelineConnections": "graph:item:read",
     "graph.ListTimelineLanes": "graph:item:read",
+    "graph.SummariseTimelineLanes": "graph:item:read",
     "graph.ListUndated": "graph:item:read",
     "graph.SummariseTimeline": "graph:item:read",
     "graph.MapNodes": "graph:item:read",

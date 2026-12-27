@@ -111,14 +111,20 @@ def lanes_by_row(
 
 
 def kept(
-    rows: FromClause, group: ResolvedGroup, scope: ContentFilter, keep: LaneFilter
+    rows: FromClause,
+    group: ResolvedGroup,
+    scope: ContentFilter,
+    keep: LaneFilter,
+    members: FromClause | None = None,
 ) -> Select[Any] | CompoundSelect[Any]:
     """The `rid` of each date of `rows` that `keep` keeps, once, to join to.
 
     Read from the lanes' members, not from each date's lanes gathered up, and joined
-    rather than looked up: a lookup of many is done once per date.
+    rather than looked up: a lookup of many is done once per date. `members` are those
+    `lane_members` gives, when they are read for more than one filter.
     """
-    members = lane_members(rows, group, scope).subquery("kept_members")
+    if members is None:
+        members = lane_members(rows, group, scope).subquery("kept_members")
     named = sorted(key for key in keep.keys if key is not None)
     wanted: list[Select[Any] | CompoundSelect[Any]] = []
     if named:

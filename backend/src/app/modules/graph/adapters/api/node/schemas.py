@@ -16,6 +16,7 @@ from app.modules.graph.application.duplicate_node import DuplicateNodeCommand
 from app.modules.graph.application.map_connections import MAX_ITEMS, MAX_STEPS
 from app.modules.graph.application.tag_nodes import TagNodesCommand
 from app.modules.graph.application.timeline import (
+    MAX_BANDS,
     MAX_EVENTS,
     MAX_LANES,
     ChosenField,
@@ -24,6 +25,7 @@ from app.modules.graph.application.timeline import (
     ListTimelineQuery,
     ListUndatedQuery,
     ShownItems,
+    SummariseTimelineLanesQuery,
     SummariseTimelineQuery,
 )
 from app.modules.graph.application.undo_item_change import UndoOutcome  # noqa: TC001
@@ -64,6 +66,7 @@ if TYPE_CHECKING:
     from app.modules.graph.application.search_node_counts import SearchCount
     from app.modules.graph.application.search_nodes import SearchNodesResult
     from app.modules.graph.application.timeline import (
+        TimelineBands,
         TimelineLanes,
         TimelinePage,
         TimelineSummary,
@@ -1058,8 +1061,9 @@ class TimelineFieldSchema(BaseModel):
     )
 
 
-# A lane can be named by any text value, so its key is let be as long as one.
-MAX_LANE_KEY = 2000
+# A lane can be named by any text value. Lanes are for short ones; this only bounds a
+# request, far beyond any value worth a lane.
+MAX_LANE_KEY = 10_000
 
 
 class TimelineLanesSchema(BaseModel):
@@ -1324,6 +1328,79 @@ class TimelineLanesRequest(_TimelineRequest):
     def to_query(self) -> ListTimelineLanesQuery:
         """Convert this request into a `ListTimelineLanesQuery`."""
         return ListTimelineLanesQuery(**self._whose(), limit=self.limit)
+
+
+class TimelineBandSchema(BaseModel):
+    """Which lanes' events one band holds."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [{"only": ["poster"]}, {"beyond": ["poster", "film"]}]
+        },
+    )
+
+    only: list[Annotated[str, Field(max_length=MAX_LANE_KEY)] | None] | None = Field(
+        None,
+        description="The events in these lanes, by key; null among them for the "
+        + "events in no lane.",
+        max_length=MAX_LANES,
+    )
+    beyond: list[Annotated[str, Field(max_length=MAX_LANE_KEY)]] | None = Field(
+        None,
+        description="The events too in a lane that is not one of these, as an "
+        + "Everything else lane holds.",
+        max_length=MAX_LANES,
+    )
+
+    def keep(self) -> LaneFilter:
+        """Which lanes' events the band holds."""
+        return LaneFilter(
+            keys=frozenset(self.only or ()),
+            beyond=None if self.beyond is None else frozenset(self.beyond),
+        )
+
+
+class TimelineBandsRequest(_TimelineRequest):
+    """Request body for how many events each period has in each of a few lanes."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "query": {"v": 1},
+                    "lanes": {
+                        "by": "related",
+                        "relationship": "signed-by",
+                        "direction": "out",
+                    },
+                    "bands": [{"only": ["poster"]}, {"only": [None]}],
+                    "scale": "month",
+                }
+            ]
+        }
+    )
+
+    lanes: TimelineLanesSchema = Field(
+        description="What splits the timeline into lanes. `only` and `beyond` are "
+        + "not read: each band says its own."
+    )
+    bands: list[TimelineBandSchema] = Field(
+        description="The bands to count, each one lane or a few.",
+        min_length=1,
+        max_length=MAX_BANDS,
+    )
+    scale: TimelineScale = Field(
+        default=TimelineScale.MONTH, description="How long a period is."
+    )
+
+    def to_query(self) -> SummariseTimelineLanesQuery:
+        """Convert this request into a `SummariseTimelineLanesQuery`."""
+        return SummariseTimelineLanesQuery(
+            **self._whose(),
+            bands=[band.keep() for band in self.bands],
+            scale=self.scale,
+        )
 
 
 class TimelineSummaryRequest(_TimelineRequest):
@@ -1710,6 +1787,64 @@ class TimelinePeriodResponse(BaseModel):
         + "month, a date that says only its year is counted under the year."
     )
     count: int = Field(description="How many dates are in it.")
+
+
+class TimelineBandResponse(BaseModel):
+    """How many events one band has, and in each period."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{"count": 2, "periods": [{"start": "1984-03", "count": 2}]}]
+        }
+    )
+
+    count: int = Field(description="How many events it has, each once.")
+    periods: list[TimelinePeriodResponse] = Field(
+        description="Each with any of its events, the earliest first."
+    )
+
+
+class TimelineBandsResponse(BaseModel):
+    """How many events each period has in each band asked for."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "bands": [
+                        {"count": 2, "periods": [{"start": "1984-03", "count": 2}]},
+                        {"count": 0, "periods": []},
+                    ],
+                    "warnings": [],
+                }
+            ]
+        }
+    )
+
+    bands: list[TimelineBandResponse] = Field(description="In the order asked.")
+    warnings: list[QueryWarningResponse] = Field(
+        description="Parts of the query that no longer apply."
+    )
+
+    @classmethod
+    def from_result(cls, found: TimelineBands) -> TimelineBandsResponse:
+        """Build a response from `TimelineBands`."""
+        return cls(
+            bands=[
+                TimelineBandResponse(
+                    count=sum(p.count for p in band),
+                    periods=[
+                        TimelinePeriodResponse(start=p.start, count=p.count)
+                        for p in band
+                    ],
+                )
+                for band in found.bands
+            ],
+            warnings=[
+                QueryWarningResponse(path=w.path, message=w.message)
+                for w in found.warnings
+            ],
+        )
 
 
 class TimelineSummaryResponse(BaseModel):

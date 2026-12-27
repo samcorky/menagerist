@@ -68,6 +68,7 @@ from app.modules.graph.adapters.api.dependencies import (
     get_search_node_counts_use_case,
     get_search_nodes_use_case,
     get_summarise_changes_use_case,
+    get_summarise_timeline_lanes_use_case,
     get_summarise_timeline_use_case,
     get_tag_nodes_use_case,
     get_undo_item_change_use_case,
@@ -101,6 +102,8 @@ from app.modules.graph.adapters.api.node.schemas import (
     PromoteExtraSchemaFieldRequest,
     TagNodesRequest,
     TagNodesResponse,
+    TimelineBandsRequest,
+    TimelineBandsResponse,
     TimelineConnectionKind,
     TimelineConnectionsRequest,
     TimelineConnectionsResponse,
@@ -191,6 +194,7 @@ from app.modules.graph.application.timeline import (
     ListTimelineLanes,
     ListUndated,
     SummariseTimeline,
+    SummariseTimelineLanes,
 )
 from app.modules.graph.application.undo_item_change import (
     UndoItemChange,
@@ -525,6 +529,29 @@ async def list_timeline_lanes(
     are not read: every lane is counted.
     """
     return TimelineLanesResponse.from_result(
+        await use_case.handle(body.to_query(), actor)
+    )
+
+
+@router.post(
+    "/timeline/lanes/periods",
+    response_model=TimelineBandsResponse,
+    operation_id="summarise_timeline_lanes",
+    dependencies=[Depends(rate_limited(RateLimitBucket.SEARCH))],
+    responses=_TIMELINE_RESPONSES,
+)
+async def summarise_timeline_lanes(
+    body: TimelineBandsRequest,
+    use_case: Annotated[
+        SummariseTimelineLanes, Depends(get_summarise_timeline_lanes_use_case)
+    ],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> TimelineBandsResponse:
+    """Count the events in each period of each band, to lay lanes along time.
+
+    A band holds the events of the lanes in `only`, and of any lane not in `beyond`.
+    """
+    return TimelineBandsResponse.from_result(
         await use_case.handle(body.to_query(), actor)
     )
 

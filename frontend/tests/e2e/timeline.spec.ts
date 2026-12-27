@@ -395,7 +395,7 @@ test('timeline: split into lanes by who signed', async ({ page, request }) => {
 	// One lane of its own, the other in Everything else.
 	await page.getByRole('button', { name: 'Lane options' }).click();
 	const options = page.getByRole('dialog', { name: 'Lane options' });
-	await options.getByRole('combobox', { name: 'Most lanes side by side' }).selectOption('1');
+	await options.getByRole('combobox', { name: 'Most lanes' }).selectOption('1');
 	await expect(lanes.getByRole('columnheader')).toHaveText([
 		'Period',
 		/Ridley Scott/,
@@ -404,6 +404,34 @@ test('timeline: split into lanes by who signed', async ({ page, request }) => {
 	await shoot(page, 'lane-options');
 	await options.getByRole('button', { name: 'Done' }).click();
 	await expect(page).toHaveURL(/lane-most=1/);
+
+	// Along time, a band each, and a dot goes to its dates.
+	await page.getByRole('button', { name: 'Lane options' }).click();
+	await options.getByRole('combobox', { name: 'Show lanes' }).selectOption('bands');
+	await options.getByRole('button', { name: 'Done' }).click();
+	await expect(page).toHaveURL(/lane-layout=bands/);
+	const bands = page.getByRole('list', { name: 'Lanes along time' }).getByRole('listitem');
+	await expect(bands).toHaveText([
+		new RegExp(`^\\s*Ridley Scott ${word}\\s*2 dates\\s*$`),
+		/^\s*Everything else\s*2 dates · 1 more lane\s*$/
+	]);
+	await expect(page.getByRole('list', { name: 'Dates by period' })).toHaveCount(0);
+	await page.getByTestId('timeline-bands').scrollIntoViewIfNeeded();
+	await shoot(page, 'bands');
+	const signed = bands.first().getByRole('button', { name: /2010s: 1 date$/ });
+	await signed.click();
+	await expect(line).toHaveText('1 date in the 2010s');
+	await expect(page.locator('ol').getByRole('listitem')).toHaveText([/Signed by\s+Ridley Scott/]);
+	await expect(signed).toHaveAttribute('aria-pressed', 'true');
+	// Pressed again, it goes back to every date.
+	await signed.click();
+	await expect(line).toHaveText('3 dates');
+	await expect(page).not.toHaveURL(/period=/);
+	// Zoomed in, a year is told apart from the next.
+	await expect(bands.first().getByRole('button', { name: /, 2019: 1 date$/ })).toHaveCount(0);
+	await page.getByRole('button', { name: 'Zoom in' }).click();
+	await page.getByRole('button', { name: 'Zoom in' }).click();
+	await expect(bands.first().getByRole('button', { name: /, 2019: 1 date$/ })).toBeVisible();
 
 	// One at a time, as a phone shows them, kept to the lane chosen.
 	await page.setViewportSize({ width: 390, height: 844 });
@@ -430,18 +458,16 @@ test('timeline: split into lanes by who signed', async ({ page, request }) => {
 	await expect(page).toHaveURL(new RegExp(`/explore/views/lanes-${word}$`));
 	made.push(`/api/v1/views/lanes-${word}`);
 	await page.reload();
-	await expect(lanes.getByRole('columnheader')).toHaveText([
-		'Period',
-		/Ridley Scott/,
-		/Everything else/
-	]);
+	await expect(bands).toHaveText([/Ridley Scott/, /Everything else/]);
 
 	// Lanes that cannot be made, as by a date, leave the dates there and can be turned off.
-	await page.goto(`/explore/timeline?q=${word}&lanes=field:${slug}:printed`);
+	await page.goto(`/explore/timeline?q=${word}&lanes=field:${slug}:printed&lane-layout=bands`);
 	await expect(
 		page.getByRole('alert').filter({ hasText: "These lanes can't be shown" })
 	).toBeVisible();
 	await expect(line).toHaveText('3 dates');
+	// Along time, with no bands to draw, the period bars stay.
+	await expect(page.getByRole('list', { name: 'Dates by period' })).toBeVisible();
 	await page.getByRole('button', { name: 'No lanes' }).click();
 	await expect(page).not.toHaveURL(/lanes=/);
 });

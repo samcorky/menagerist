@@ -8,6 +8,8 @@
 		listTimelineLanes,
 		listUndated,
 		summariseTimeline,
+		summariseTimelineLanes,
+		type TimelineBandResponse,
 		type TimelineLaneCountResponse,
 		type EdgeTypeResponse,
 		type MapItemResponse,
@@ -29,6 +31,7 @@
 	import { connectionParams } from './details';
 	import LaneOptions from './lane-options.svelte';
 	import { columnKey, columnsOf, keepFor, laneBy, laneName, laneOptions, newLanes } from './lanes';
+	import TimelineBands from './timeline-bands.svelte';
 	import TimelineChart from './timeline-chart.svelte';
 	import TimelineEvents from './timeline-events.svelte';
 	import TimelineLanes from './timeline-lanes.svelte';
@@ -153,8 +156,12 @@
 	// A phone shows one lane at a time, as can a wider screen if asked.
 	const wide = new MediaQuery('(min-width: 768px)', true);
 	const oneAtATime = $derived(!!choices.lanes && (choices.lanes.layout === 'one' || !wide.current));
+	const alongTime = $derived(!!choices.lanes && choices.lanes.layout === 'bands' && !oneAtATime);
+	// One at a time, or along time with a dot chosen, the dates are of one lane.
 	const inView = $derived(
-		oneAtATime ? (columns.find((column) => columnKey(column) === choices.lane) ?? null) : null
+		oneAtATime || alongTime
+			? (columns.find((column) => columnKey(column) === choices.lane) ?? null)
+			: null
 	);
 	// The lanes are known before the dates are read, so a lane in view is read once.
 	const ready = $derived(!laneOf || lanesNow !== null || lanesFailed !== null);
@@ -169,6 +176,47 @@
 		})
 	);
 	let lanesOpen = $state(false);
+
+	// Along time, each band's dates by month, read for the lanes shown together.
+	const bandsAsked = $derived(
+		alongTime && lanesOn && columns.length
+			? JSON.stringify({
+					...JSON.parse(base),
+					lanes: lanesOn,
+					bands: columns.map((column) => keepFor(column, columns)),
+					scale: 'month'
+				})
+			: ''
+	);
+	// The columns they are counts of, as the counts are matched to them in order.
+	const bandKeys = $derived(columns.map(columnKey).join('\n'));
+	let bandCounts = $state.raw<{ keys: string; bands: TimelineBandResponse[] } | null>(null);
+	let bandsFailed = $state<string | null>(null);
+	$effect(() => {
+		void changes;
+		void attempt;
+		const asked = bandsAsked;
+		const keys = untrack(() => bandKeys);
+		bandsFailed = null;
+		if (!asked) return;
+		let stale = false;
+		void summariseTimelineLanes({ body: JSON.parse(asked) })
+			.then(({ data, error }) => {
+				if (stale) return;
+				if (data) bandCounts = { keys, bands: data.bands };
+				else bandsFailed = errorMessage(error);
+			})
+			.catch(() => {
+				if (!stale) bandsFailed = "Couldn't read the lanes. Check that you are online.";
+			});
+		return () => {
+			stale = true;
+		};
+	});
+	// The last bands stay while others are read for a changed search, but not for other lanes.
+	const bandsNow = $derived(bandsAsked && bandCounts?.keys === bandKeys ? bandCounts.bands : null);
+	// The bands take the place of the period bars, when there are any to show.
+	const bandsShown = $derived(alongTime && columns.length > 0);
 
 	$effect(() => {
 		void changes;
@@ -405,7 +453,35 @@
 			{/each}
 		</nav>
 	{/if}
-	{#if oneAtATime && columns.length}
+	{#if bandsShown}
+		{#if bandsFailed}
+			<Alert.Root>
+				<Alert.Title>The lanes along time can't be shown</Alert.Title>
+				<Alert.Description>
+					{bandsFailed}
+					<Button
+						variant="outline"
+						size="sm"
+						class="mt-2 pointer-coarse:h-11"
+						onclick={() => (attempt += 1)}
+					>
+						Try again
+					</Button>
+				</Alert.Description>
+			</Alert.Root>
+		{:else if bandsNow}
+			<TimelineBands
+				{columns}
+				bands={bandsNow}
+				lane={choices.lane}
+				period={within}
+				onchoose={(lane, period) => choose({ lane, within: period })}
+			/>
+		{:else}
+			<div class="flex justify-center py-8"><Spinner /></div>
+		{/if}
+	{/if}
+	{#if (oneAtATime || alongTime) && columns.length}
 		<NativeSelect.Root
 			aria-label="Lane"
 			class="w-full md:w-auto pointer-coarse:h-11"
@@ -420,7 +496,7 @@
 			{/each}
 		</NativeSelect.Root>
 	{/if}
-	{#if bars.length > 1}
+	{#if bars.length > 1 && !(bandsShown && !bandsFailed)}
 		<TimelineChart {bars} onchoose={(period) => choose({ within: period })} />
 	{/if}
 	{#if fieldGone}
@@ -442,7 +518,7 @@
 		{@render failure("Couldn't read these dates.")}
 	{:else if list.rows.length > 0}
 		<div class={['transition-opacity', list.loading && !list.loadingMore && 'opacity-60']}>
-			{#if choices.lanes && !oneAtATime && columns.length}
+			{#if choices.lanes?.layout === 'columns' && !oneAtATime && columns.length}
 				<TimelineLanes
 					events={list.rows}
 					{columns}

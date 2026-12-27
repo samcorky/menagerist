@@ -278,6 +278,7 @@ EXPECTED_CONTENT: frozenset[str] = frozenset(
         "graph.ListTimeline",
         "graph.ListTimelineConnections",
         "graph.ListTimelineLanes",
+        "graph.SummariseTimelineLanes",
         "graph.ListUndated",
         "graph.SummariseTimeline",
         "graph.MapNodes",

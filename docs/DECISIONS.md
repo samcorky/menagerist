@@ -3579,7 +3579,7 @@ A timeline can be split into lanes (#143): one per person who signed, artist see
 - **Lanes are said, not laid out.** Each event lists its lanes, and `POST /nodes/timeline/lanes` counts each lane's events with its first and last date, the busiest first. Which lanes get a column, in what order and how the rest are shown is the page's to choose and a saved view's to keep.
 - **Keeping some lanes' events** (`only`, `beyond`) serves one lane at a time on a phone and the "Everything else" lane, which keeps what the chosen lanes leave over. It applies to the events and the summary, not to the items with no date.
 - **Computed fields do not name lanes,** as they do not name groups; lanes by a worked-out value are left for later.
-- **Timed** with 20,000 items, 2,000 people and 60,000 signatures: a page with its lanes takes 0.4 seconds (0.3 without), one lane's page 0.6, Everything else 0.75, and counting every lane 1.2. The kept events are joined to, not looked up one by one: looking up "every lane but these eight" took 221 seconds.
+- **Timed** with 20,000 items, 2,000 people and 60,000 signatures: a page with its lanes takes 0.4 seconds (0.3 without), one lane's page 0.6, Everything else 0.75, and counting every lane 1.2. The kept events are joined to, not looked up one by one: looking up "every lane but these eight" took 221 seconds. Along time, the bands shown (up to 14) are counted by month in one query that works out the lanes' members once, as a materialised CTE every band reads: 0.9 seconds for 14, against 0.6 for one lane's summary.
 
 ## Saved column mappings for CSV imports (2026-12-27)
 

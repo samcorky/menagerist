@@ -112,6 +112,7 @@ from app.modules.graph.application.timeline import (
     ListTimelineLanes,
     ListUndated,
     SummariseTimeline,
+    SummariseTimelineLanes,
 )
 from app.modules.graph.application.undo_entry import EntryUndoer
 from app.modules.graph.application.undo_item_change import UndoItemChange
@@ -275,6 +276,14 @@ def get_list_timeline_lanes_use_case(
     today: Annotated[Today, Depends(get_today)],
 ) -> ListTimelineLanes:
     return ListTimelineLanes(repos, guard, today=today)
+
+
+def get_summarise_timeline_lanes_use_case(
+    repos: Annotated[GraphRepos, Depends(get_graph_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    today: Annotated[Today, Depends(get_today)],
+) -> SummariseTimelineLanes:
+    return SummariseTimelineLanes(repos, guard, today=today)
 
 
 def get_summarise_timeline_use_case(

@@ -75,6 +75,7 @@ if TYPE_CHECKING:
         SQLColumnExpression[Any], SQLColumnExpression[Any], SQLColumnExpression[Any]
     ]
 
+    from app.modules.graph.domain.timeline import LaneFilter
     from app.modules.graph.ports.external_conditions import ExternalConditions
     from app.modules.graph.ports.timeline_repository import TimelineOf
     from app.shared_kernel.content_filter import ContentFilter
@@ -83,6 +84,13 @@ logger = structlog.get_logger()
 
 _C = "C"  # byte-wise collation: Python's string order
 _PERIOD_LENGTH = {TimelineScale.YEAR: 4, TimelineScale.MONTH: 7}
+
+
+def _period_of(value: ColumnElement[str], scale: TimelineScale) -> ColumnElement[str]:
+    """The start of the period a date is in: `1980` for a decade, `1984-03` a month."""
+    if scale is TimelineScale.DECADE:
+        return func.left(value, 3) + "0"
+    return func.left(value, _PERIOD_LENGTH[scale])
 
 
 def _order_keys(rows: FromClause) -> tuple[ColumnElement[Any], ...]:
@@ -524,11 +532,7 @@ class SqlAlchemyTimelineRepository:
             keeping = kept(rows, of.lanes, scope, of.keep).subquery("kept")
             value = rows.c.value
             dates = rows.join(keeping, keeping.c.rid == rows.c.rid)
-        start = (
-            func.left(value, 3) + "0"
-            if scale is TimelineScale.DECADE
-            else func.left(value, _PERIOD_LENGTH[scale])
-        )
+        start = _period_of(value, scale)
         periods = select(start.collate(_C).label("start")).select_from(dates).subquery()
         stmt = (
             select(periods.c.start, func.count().label("found"))
@@ -538,6 +542,40 @@ class SqlAlchemyTimelineRepository:
         return [
             PeriodCount(start=r.start, count=r.found) for r in await self._run(stmt, of)
         ]
+
+    async def band_counts(
+        self,
+        of: TimelineOf,
+        *,
+        scope: ContentFilter,
+        scale: TimelineScale,
+        bands: Sequence[LaneFilter],
+    ) -> builtins.list[builtins.list[PeriodCount]]:
+        """Return the periods of the events each of `bands` keeps, in the same order.
+
+        One query: the lanes' members are worked out once, for every band.
+        """
+        found: builtins.list[builtins.list[PeriodCount]] = [[] for _ in bands]
+        rows = self._numbered(of, scope)
+        if rows is None or not bands:
+            return found
+        assert of.lanes is not None
+        members = lane_members(rows, of.lanes, scope).cte("band_members")
+        each = []
+        for n, band in enumerate(bands):
+            keeping = kept(rows, of.lanes, scope, band, members).subquery(f"band_{n}")
+            each.append(select(literal(n).label("band"), keeping.c.rid))
+        banded = union_all(*each).subquery("banded")
+        start = _period_of(rows.c.value, scale).collate(_C).label("start")
+        stmt = (
+            select(banded.c.band, start, func.count().label("found"))
+            .select_from(banded.join(rows, rows.c.rid == banded.c.rid))
+            .group_by(banded.c.band, start)
+            .order_by(banded.c.band, start)
+        )
+        for r in await self._run(stmt, of):
+            found[r.band].append(PeriodCount(start=r.start, count=r.found))
+        return found
 
     async def lanes(
         self, of: TimelineOf, *, scope: ContentFilter

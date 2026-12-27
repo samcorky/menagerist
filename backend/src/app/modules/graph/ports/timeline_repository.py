@@ -8,7 +8,7 @@ from app.modules.graph.domain.timeline import DateField, LaneFilter
 
 if TYPE_CHECKING:
     import builtins
-    from collections.abc import Collection
+    from collections.abc import Collection, Sequence
 
     from app.modules.graph.domain.timeline import (
         ConnectionKind,
@@ -86,6 +86,20 @@ class TimelineRepository(Protocol):
         """Return each lane with any events, with how many and its first and last date.
 
         Every lane, whatever `keep` says, in no particular order. `of.lanes` is set.
+        """
+        ...
+
+    async def band_counts(
+        self,
+        of: TimelineOf,
+        *,
+        scope: ContentFilter,
+        scale: TimelineScale,
+        bands: Sequence[LaneFilter],
+    ) -> builtins.list[builtins.list[PeriodCount]]:
+        """Return the periods of the events each of `bands` keeps, in the same order.
+
+        As `counts` would with each as `keep`, which is not read. `of.lanes` is set.
         """
         ...
 

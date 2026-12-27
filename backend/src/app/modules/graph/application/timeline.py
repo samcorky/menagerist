@@ -65,6 +65,8 @@ logger = structlog.get_logger()
 MAX_EVENTS: Final = 100
 # Most lanes listed; how many more there are is said.
 MAX_LANES: Final = 500
+# Most lanes counted by period at once: those shown side by side and the last two.
+MAX_BANDS: Final = 20
 # Items with no date are counted up to here.
 UNDATED_CAP: Final = 1000
 # Under an event: the items named for each kind of connection, and the kinds chosen.
@@ -135,6 +137,22 @@ class ListTimelineLanesQuery(WhoseDates):
     """Request for the lanes a timeline splits into, the busiest first."""
 
     limit: int = 100
+
+
+@dataclass(kw_only=True)
+class SummariseTimelineLanesQuery(WhoseDates):
+    """Request for how many events each period has in each of a few lanes."""
+
+    bands: list[LaneFilter] = field(default_factory=list)
+    scale: TimelineScale = TimelineScale.MONTH
+
+
+@dataclass(frozen=True, kw_only=True)
+class TimelineBands:
+    """How many events each period has in each band, in the order they were asked."""
+
+    bands: list[list[PeriodCount]]
+    warnings: list[QueryWarning]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -621,6 +639,37 @@ class ListTimelineLanes(_TimelineRead[ListTimelineLanesQuery, TimelineLanes]):
             more=max(len(named) - query.limit, 0),
             warnings=asked.warnings,
         )
+
+
+class SummariseTimelineLanes(_TimelineRead[SummariseTimelineLanesQuery, TimelineBands]):
+    """Count the events in each period of each of a few lanes, to lay them in bands."""
+
+    async def _handle(
+        self, query: SummariseTimelineLanesQuery, actor: Actor
+    ) -> TimelineBands:
+        """Return each band's periods with any events, the earliest first.
+
+        A band keeps the events of some lanes, as `keep` would. With lanes by a field
+        that has gone, every band is empty and a warning says so.
+
+        Raises:
+            InvalidQueryError: For a malformed query, a field that cannot name lanes,
+                or no bands or too many.
+            NodeNotFoundError: If `about` is not one of the caller's live items.
+        """
+        if query.lanes is None:
+            raise InvalidQueryError("Say what the lanes are.", path="lanes")
+        if not 1 <= len(query.bands) <= MAX_BANDS:
+            raise InvalidQueryError(f"Ask for 1 to {MAX_BANDS} bands.", path="bands")
+        scope = self.scope(actor)
+        asked = await self._of(replace(query, keep=None), scope)
+        if asked.of.lanes is None:
+            bands: list[list[PeriodCount]] = [[] for _ in query.bands]
+        else:
+            bands = await self._timeline.band_counts(
+                asked.of, scope=scope, scale=query.scale, bands=query.bands
+            )
+        return TimelineBands(bands=bands, warnings=asked.warnings)
 
 
 class ListUndated(_TimelineRead[ListUndatedQuery, UndatedPage]):

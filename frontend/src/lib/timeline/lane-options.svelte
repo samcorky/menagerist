@@ -7,7 +7,14 @@
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
-	import { LANE_ORDERS, MOST_LANES, newLanes, type LaneChoice, type LaneOrder } from './lanes';
+	import {
+		LANE_ORDERS,
+		MOST_LANES,
+		newLanes,
+		readLayout,
+		type LaneChoice,
+		type LaneOrder
+	} from './lanes';
 
 	// How a timeline's lanes are shown: side by side or one at a time, in what order, how many,
 	// and which. A change is shown at once.
@@ -72,10 +79,10 @@
 						id="lane-layout"
 						class="w-full pointer-coarse:h-11"
 						value={choice.layout}
-						onchange={(event) =>
-							change({ layout: event.currentTarget.value === 'one' ? 'one' : 'columns' })}
+						onchange={(event) => change({ layout: readLayout(event.currentTarget.value) })}
 					>
 						<NativeSelect.Option value="columns">Side by side</NativeSelect.Option>
+						<NativeSelect.Option value="bands">Along time</NativeSelect.Option>
 						<NativeSelect.Option value="one">One at a time</NativeSelect.Option>
 					</NativeSelect.Root>
 					<p class="text-xs text-muted-foreground">A phone shows one at a time.</p>
@@ -94,7 +101,7 @@
 					</NativeSelect.Root>
 				</div>
 				<div class="space-y-1.5">
-					<Label for="lane-most">Most lanes side by side</Label>
+					<Label for="lane-most">Most lanes</Label>
 					<NativeSelect.Root
 						id="lane-most"
 						class="w-full pointer-coarse:h-11"
