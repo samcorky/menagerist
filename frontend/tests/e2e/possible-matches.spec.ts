@@ -1,3 +1,4 @@
+import type { APIRequestContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { ownedData, uniqueName } from './helpers';
 
@@ -19,7 +20,7 @@ const record = (id: string, kind: string) => ({
 	edition_item_ids: []
 });
 
-test('a possible match can be ruled out from the item', async ({ page, request }) => {
+async function withPossibleMatches(page: Page, request: APIRequestContext) {
 	const type = await makeItemType(request, uniqueName('Person'));
 	const item = await makeItem(request, 'Dimitri Andreas', type.slug);
 	const saved = await request.put(`/api/v1/enrichment/types/${type.id}/sources`, {
@@ -60,8 +61,12 @@ test('a possible match can be ruled out from the item', async ({ page, request }
 		})
 	);
 	await page.goto(`/items/${item.id}`);
-
 	await page.getByRole('button', { name: 'Look for possible matches' }).click();
+	return item;
+}
+
+test('a possible match can be ruled out from the item', async ({ page, request }) => {
+	const item = await withPossibleMatches(page, request);
 
 	const section = page.getByRole('region', { name: 'Possible matches at TMDB' });
 	await expect(section.getByRole('button', { name: /^Link Dimitri Andreas/ })).toHaveCount(2);
@@ -77,4 +82,26 @@ test('a possible match can be ruled out from the item', async ({ page, request }
 	await expect(section.getByRole('button', { name: /^Link Dimitri Andreas/ })).toHaveCount(1);
 	const kept = await request.get(`/api/v1/enrichment/items/${item.id}/rejections`);
 	expect(await kept.json()).toMatchObject([{ provider: 'tmdb', external_id: '11' }]);
+});
+
+test('the arrow key goes to the results in the dialog, not the possible matches behind it', async ({
+	page,
+	request
+}) => {
+	await withPossibleMatches(page, request);
+	await page.route('**/enrichment/items/*/search', (route) =>
+		route.fulfill({
+			json: { records: [{ record: record('21', 'Acting'), other_items: 0 }], has_more: false }
+		})
+	);
+	const section = page.getByRole('region', { name: 'Possible matches at TMDB' });
+	await expect(section.getByRole('button', { name: /^Link Dimitri Andreas/ })).toHaveCount(2);
+
+	await page.getByRole('button', { name: 'Link to a record at TMDB' }).click();
+	const dialog = page.getByRole('dialog');
+	const choice = dialog.getByRole('button', { name: 'Choose Dimitri Andreas at TMDB' });
+	await expect(choice).toBeVisible();
+	await dialog.getByRole('searchbox').focus();
+	await page.keyboard.press('ArrowDown');
+	await expect(choice).toBeFocused();
 });

@@ -327,7 +327,10 @@
 					bind:value={text}
 					onkeydown={(event) => {
 						if (event.key !== 'ArrowDown') return;
-						const first = document.querySelector<HTMLElement>('[data-choice]');
+						// Within this dialog: the item page behind it can list records too.
+						const first = (event.currentTarget as HTMLElement)
+							.closest('[role="dialog"]')
+							?.querySelector<HTMLElement>('[data-choice]');
 						if (!first) return;
 						event.preventDefault();
 						first.focus();
