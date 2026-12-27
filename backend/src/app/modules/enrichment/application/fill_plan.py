@@ -54,12 +54,16 @@ def default_fill(
             continue
         pick = row.default_pick
         offer = next((o for o in row.offers if o.provider == pick), None)
+        value = row.proposed if offer is None else offer.value
+        if row.combined and isinstance(value, list) and isinstance(row.current, list):
+            # A combined list keeps the item's own entries: show only what it gains.
+            value = [entry for entry in value if entry not in row.current]
         found.append(
             FillField(
                 key=row.target,
                 title=titles.get(row.target)
                 or row.target.replace("_", " ").capitalize(),
-                value=_shown(row.proposed if offer is None else offer.value),
+                value=_shown(value),
             )
         )
     return tuple(found)

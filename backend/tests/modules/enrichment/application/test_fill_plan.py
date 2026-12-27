@@ -18,11 +18,12 @@ def _row(
     chosen_from: tuple[str, ...] = (),
     ticked: bool = True,
     combined: bool = False,
+    current: object = None,
 ) -> CombinedRow:
     return CombinedRow(
         target=target,
         target_kind=TargetKind.TEXT,
-        current=None,
+        current=current,
         outcome=Outcome.DIFFER,
         offers=offers,
         proposed=proposed,
@@ -74,6 +75,19 @@ def test_a_combined_list_says_what_it_would_become() -> None:
     )
 
     assert default_fill([row], {"tags": "Tags"})[0].value == ["drama", "comedy"]
+
+
+def test_a_combined_list_shows_only_what_it_adds_to_the_item() -> None:
+    """The item's own entries stay; listing them first would hide what is new."""
+    row = _row(
+        "tags",
+        _offer("a", ["drama"]),
+        proposed=["a", "b", "c", "d", "e", "drama"],
+        combined=True,
+        current=["a", "b", "c", "d", "e"],
+    )
+
+    assert default_fill([row], {"tags": "Tags"})[0].value == ["drama"]
 
 
 def test_a_field_the_review_leaves_unticked_is_left_out() -> None:
