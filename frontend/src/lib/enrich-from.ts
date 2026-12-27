@@ -1,3 +1,4 @@
+import { swapped } from '$lib/move';
 import type {
 	EnrichmentProviderResponse,
 	RecordKindResponse,
@@ -53,12 +54,13 @@ export function setKind(rows: SourceRow[], provider: string, kind: string): Sour
 
 /** Move a source one place earlier (`-1`) or later (`1`); the first and last stay put. */
 export function moveSource(rows: SourceRow[], provider: string, by: -1 | 1): SourceRow[] {
-	const from = rows.findIndex((r) => r.provider === provider);
-	const to = from + by;
-	if (from < 0 || to < 0 || to >= rows.length) return rows;
-	const moved = [...rows];
-	[moved[from], moved[to]] = [moved[to], moved[from]];
-	return moved;
+	return (
+		swapped(
+			rows,
+			rows.findIndex((r) => r.provider === provider),
+			by
+		) ?? rows
+	);
 }
 
 export function removeSource(rows: SourceRow[], provider: string): SourceRow[] {

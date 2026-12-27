@@ -3,6 +3,7 @@ import { measuresFromSetting } from '$lib/home-totals';
 import { OFFLINE_PREFERENCES, preferences, type PreferenceOutcome } from '$lib/preferences.svelte';
 import { offlineController } from '$lib/offline.svelte';
 import type { Query } from '$lib/query/types';
+import { swapped } from '$lib/move';
 import { collectionTotalsQuery, type Total } from '$lib/totals';
 
 // The cards on Home: a hidden per-person setting holding a list, so they follow the person to
@@ -91,12 +92,11 @@ export function removeCard(id: string): Promise<PreferenceOutcome> {
 
 /** The cards with one swapped with its neighbour, or null when it cannot go that way. */
 export function movedCards(cards: readonly HomeCard[], id: string, by: -1 | 1): HomeCard[] | null {
-	const from = cards.findIndex((card) => card.id === id);
-	const to = from + by;
-	if (from < 0 || to < 0 || to >= cards.length) return null;
-	const next = [...cards];
-	[next[from], next[to]] = [next[to], next[from]];
-	return next;
+	return swapped(
+		cards,
+		cards.findIndex((card) => card.id === id),
+		by
+	);
 }
 
 /** Which ways a card can move: not up from the top, nor down from the bottom. */

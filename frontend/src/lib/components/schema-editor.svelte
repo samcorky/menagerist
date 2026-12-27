@@ -3,9 +3,11 @@
 </script>
 
 <script lang="ts">
-	import { setContext, untrack } from 'svelte';
+	import { setContext, tick, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import {
+		ArrowDown,
+		ArrowUp,
 		BookmarkPlus,
 		ChevronDown,
 		ChevronUp,
@@ -40,7 +42,10 @@
 		schemaToItems,
 		schemaToArchived,
 		itemsToSchema,
+		movedRow,
+		placeOf,
 		type EditorItem,
+		type RowAt,
 		type EditorSection
 	} from '$lib/schema-editor-items';
 	import { archiveField, restoreField } from '$lib/field-archive';
@@ -120,6 +125,20 @@
 			},
 			duration: 5000
 		});
+	}
+
+	// A keyboard or screen reader user cannot see a row move, so its new place is announced.
+	let announcement = $state('');
+	function moveRow(at: RowAt, by: -1 | 1, label: string) {
+		const next = movedRow(items, at, by);
+		if (!next) return;
+		items = next;
+		const moved =
+			at.field === undefined ? { index: at.index + by } : { ...at, field: at.field + by };
+		const { place, of } = placeOf(items, moved);
+		// Cleared first, so the same words twice in a row are still read out.
+		announcement = '';
+		void tick().then(() => (announcement = `${label} moved to place ${place} of ${of}`));
 	}
 
 	function restoreArchived(field: EditorField) {
@@ -459,7 +478,8 @@
 	onLabelChange: (value: string) => void,
 	onRemove: () => void,
 	onReplace: () => void,
-	onFieldChange: (f: EditorField) => void
+	onFieldChange: (f: EditorField) => void,
+	at: RowAt
 )}
 	<div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start">
 		<div class="min-w-0 sm:flex-1">
@@ -489,46 +509,48 @@
 					<Pin class="size-4 {pinned ? 'fill-current' : ''}" />
 				</Button>
 			{/if}
-			{#if field.kind !== 'opaque' || fieldFlags}
-				<DropdownMenu.Root>
-					<DropdownMenu.Trigger>
-						{#snippet child({ props })}
-							<Button
-								{...props}
-								type="button"
-								variant="ghost"
-								size="icon"
-								aria-label="More field actions"
-							>
-								<MoreVertical class="size-4" />
-							</Button>
-						{/snippet}
-					</DropdownMenu.Trigger>
-					<DropdownMenu.Content align="end" class="min-w-56">
+			<DropdownMenu.Root>
+				<DropdownMenu.Trigger>
+					{#snippet child({ props })}
+						<Button
+							{...props}
+							type="button"
+							variant="ghost"
+							size="icon"
+							aria-label="More field actions"
+						>
+							<MoreVertical class="size-4" />
+						</Button>
+					{/snippet}
+				</DropdownMenu.Trigger>
+				<DropdownMenu.Content align="end" class="min-w-56">
+					{#if fieldFlags}
+						<FieldFlagItems
+							{field}
+							onChange={(next) => onFieldChange(handleFieldRowChange(field, next))}
+						/>
+					{/if}
+					{#if field.kind !== 'opaque'}
 						{#if fieldFlags}
-							<FieldFlagItems
-								{field}
-								onChange={(next) => onFieldChange(handleFieldRowChange(field, next))}
-							/>
+							<DropdownMenu.Separator />
 						{/if}
-						{#if field.kind !== 'opaque'}
-							{#if fieldFlags}
-								<DropdownMenu.Separator />
-							{/if}
-							{#if !field.keyPending}
-								<DropdownMenu.Item onSelect={onReplace}>
-									<Replace class="size-4" />
-									Replace field
-								</DropdownMenu.Item>
-							{/if}
-							<DropdownMenu.Item onSelect={() => (savingField = field)}>
-								<BookmarkPlus class="size-4" />
-								Save field for reuse
+						{#if !field.keyPending}
+							<DropdownMenu.Item onSelect={onReplace}>
+								<Replace class="size-4" />
+								Replace field
 							</DropdownMenu.Item>
 						{/if}
-					</DropdownMenu.Content>
-				</DropdownMenu.Root>
-			{/if}
+						<DropdownMenu.Item onSelect={() => (savingField = field)}>
+							<BookmarkPlus class="size-4" />
+							Save field for reuse
+						</DropdownMenu.Item>
+					{/if}
+					{#if fieldFlags || field.kind !== 'opaque'}
+						<DropdownMenu.Separator />
+					{/if}
+					{@render moveItems(at, field.label || 'Untitled field')}
+				</DropdownMenu.Content>
+			</DropdownMenu.Root>
 			<Button
 				type="button"
 				variant="ghost"
@@ -541,6 +563,19 @@
 		</div>
 	</div>
 {/snippet}
+
+{#snippet moveItems(at: RowAt, label: string)}
+	<DropdownMenu.Item disabled={!movedRow(items, at, -1)} onSelect={() => moveRow(at, -1, label)}>
+		<ArrowUp class="size-4" />
+		Move up
+	</DropdownMenu.Item>
+	<DropdownMenu.Item disabled={!movedRow(items, at, 1)} onSelect={() => moveRow(at, 1, label)}>
+		<ArrowDown class="size-4" />
+		Move down
+	</DropdownMenu.Item>
+{/snippet}
+
+<p class="sr-only" role="status" aria-live="polite">{announcement}</p>
 
 <div class="space-y-3">
 	<Label>Fields</Label>
@@ -586,6 +621,24 @@
 					>
 						<BookmarkPlus class="size-4" />
 					</Button>
+					<DropdownMenu.Root>
+						<DropdownMenu.Trigger>
+							{#snippet child({ props })}
+								<Button
+									{...props}
+									type="button"
+									variant="ghost"
+									size="icon"
+									aria-label="More section actions"
+								>
+									<MoreVertical class="size-4" />
+								</Button>
+							{/snippet}
+						</DropdownMenu.Trigger>
+						<DropdownMenu.Content align="end" class="min-w-48">
+							{@render moveItems({ index: i }, item.sectionLabel || 'Section')}
+						</DropdownMenu.Content>
+					</DropdownMenu.Root>
 					<Button
 						type="button"
 						variant="ghost"
@@ -604,7 +657,8 @@
 							(value) => handleSectionFieldLabelChange(i, fi, value),
 							() => removeFieldFromSection(i, fi),
 							() => replaceSectionField(i, fi),
-							(f) => handleSectionFieldChange(i, fi, f)
+							(f) => handleSectionFieldChange(i, fi, f),
+							{ index: i, field: fi }
 						)}
 					{/each}
 					<Button
@@ -626,7 +680,8 @@
 				(value) => handleFieldLabelChange(i, value),
 				() => removeItem(i),
 				() => replaceItem(i),
-				(f) => handleFieldChange(i, f)
+				(f) => handleFieldChange(i, f),
+				{ index: i }
 			)}
 		{/if}
 	{/each}
