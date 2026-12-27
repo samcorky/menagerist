@@ -34,6 +34,8 @@ MAX_FILE_ITEMS = 50_000
 MAX_FILE_CONNECTIONS = 100_000
 # Mirrors the collections module's name limit; transfer must not import it.
 MAX_COLLECTION_NAME = 120
+# Mirrors the views module's name limit, for the same reason.
+MAX_VIEW_NAME = 120
 MAX_SUMMARY_ENTRIES = 10
 
 COVER_STYLES = ("sleeve", "poster", "box", "card")
@@ -287,6 +289,23 @@ class BundleCollection:
 
 
 @dataclass(kw_only=True, frozen=True, eq=False)
+class BundleView:
+    """A saved view of Explore: a map, connections map or timeline, set up and named.
+
+    `kind` is the view's kind and `setup` what a saved view of it stores, naming
+    types and connection types by slug as a collection's definition does. A
+    connections map starts from the item `start_ref`, when it names one. Its link is
+    made from its name.
+    """
+
+    ref: str
+    name: str
+    kind: str
+    setup: Mapping[str, Any]
+    start_ref: str | None = None
+
+
+@dataclass(kw_only=True, frozen=True, eq=False)
 class BundleSource:
     """A source whose rows can be imported again, such as a database or a sheet.
 
@@ -360,6 +379,7 @@ class Bundle:
     items: tuple[BundleItem, ...] = ()
     connections: tuple[BundleConnection, ...] = ()
     collections: tuple[BundleCollection, ...] = ()
+    views: tuple[BundleView, ...] = ()
     # When and by which version a file was made; only a file the app wrote says.
     exported_at: datetime | None = None
     app_version: str | None = None
@@ -376,12 +396,14 @@ class Bundle:
             ("item type", self.item_types),
             ("item", self.items),
             ("collection", self.collections),
+            ("view", self.views),
         ):
             refs = [s.ref for s in specs]
             if len(set(refs)) != len(refs):
                 raise InvalidBundleError(f"each {name} needs its own ref")
         self._check_size()
         self._check_collections()
+        self._check_views()
         self._check_lookups()
         self._check_source()
         self._check_parents()
@@ -435,6 +457,19 @@ class Bundle:
         ):
             if count > limit:
                 raise InvalidBundleError(f"a bundle may hold at most {limit} {name}")
+
+    def _check_views(self) -> None:
+        items = {item.ref for item in self.items}
+        for view in self.views:
+            if not 1 <= len(view.name.strip()) <= MAX_VIEW_NAME:
+                raise InvalidBundleError(
+                    f"view '{view.ref}' needs a name of 1 to {MAX_VIEW_NAME} characters"
+                )
+            if view.start_ref is not None and view.start_ref not in items:
+                raise InvalidBundleError(
+                    f"view '{view.ref}' starts from '{view.start_ref}', which is not "
+                    + "an item here"
+                )
 
     def _check_collections(self) -> None:
         for collection in self.collections:

@@ -55,7 +55,7 @@ def _mutated(data: dict[str, Any], path: list[str | int], value: object) -> obje
 
 _BAD: list[tuple[list[str | int], object]] = [
     (["format"], "other"),
-    (["version"], 12),
+    (["version"], 13),
     (["surprise"], 1),
     (["items"], "nope"),
     (["items", 0], "nope"),
@@ -278,6 +278,7 @@ def test_a_v3_pack_parses_item_type_covers(pack_data: dict[str, Any]) -> None:
         "items": 2,
         "connections": 1,
         "collections": 0,
+        "views": 0,
     }
 
 
@@ -726,3 +727,87 @@ def test_again_needs_version_11_and_a_yes_or_no(
 
     with pytest.raises(InvalidBundleError):
         parse_pack(pack_data)
+
+
+def _v12_with_view(pack_data: dict[str, Any], **view: object) -> dict[str, Any]:
+    data = copy.deepcopy(pack_data)
+    data["version"] = 12
+    data["views"] = [
+        {
+            "ref": "when",
+            "name": "When",
+            "kind": "timeline",
+            "setup": {"type": "thing"},
+            **view,
+        }
+    ]
+    return data
+
+
+def test_a_v12_pack_parses_its_views(pack_data: dict[str, Any]) -> None:
+    """With what they show, and the item one starts from."""
+    data = _v12_with_view(pack_data, kind="connections", setup={}, start="a")
+
+    pack = parse_pack(data)
+
+    (view,) = pack.views
+    assert (view.ref, view.name, view.kind, view.start_ref) == (
+        "when",
+        "When",
+        "connections",
+        "a",
+    )
+    assert pack.counts.views == 1
+
+
+def test_views_before_v12_are_rejected(pack_data: dict[str, Any]) -> None:
+    """As any key a version does not know is."""
+    data = _v12_with_view(pack_data)
+    data["version"] = 11
+
+    with pytest.raises(InvalidBundleError, match="views"):
+        parse_pack(data)
+
+
+@pytest.mark.parametrize(
+    ("view", "message"),
+    [
+        ({"kind": "list"}, "kind must be one of: connections, map, timeline"),
+        ({"setup": {"kind": "map"}}, "give its kind and start beside it"),
+        ({"setup": {"start": "a"}}, "give its kind and start beside it"),
+        ({"setup": []}, "setup"),
+        ({"start": "nobody"}, "starts from 'nobody', which is not an item here"),
+        ({"name": " "}, "needs a name of 1 to 120 characters"),
+        ({"ref": "Bad Ref"}, "view"),
+        ({"colour": "red"}, "colour"),
+        (
+            {
+                "setup": {
+                    "filter": {
+                        "v": 1,
+                        "where": {
+                            "op": "and",
+                            "children": [{"kind": "collection", "mode": "any"}],
+                        },
+                    }
+                }
+            },
+            r"'when' filter at 'where\.children\[0\]': a collection condition",
+        ),
+    ],
+)
+def test_a_view_that_cannot_be_is_rejected(
+    pack_data: dict[str, Any], view: dict[str, Any], message: str
+) -> None:
+    """Saying which and why."""
+    with pytest.raises(InvalidBundleError, match=message):
+        parse_pack(_v12_with_view(pack_data, **view))
+
+
+def test_two_views_cannot_share_a_ref(pack_data: dict[str, Any]) -> None:
+    """Refs are unique within a kind."""
+    data = _v12_with_view(pack_data)
+    data["views"].append(dict(data["views"][0]))
+
+    with pytest.raises(InvalidBundleError, match="view"):
+        parse_pack(data)

@@ -18,6 +18,11 @@ from app.entrypoints.api.shared.bridges.transfer_targets import (
     in_memory_graph_stores,
     in_memory_preset_stores,
 )
+from app.entrypoints.api.shared.bridges.view_filters import GraphFilterChecker
+from app.entrypoints.api.shared.bridges.view_pack_target import (
+    ViewPackTarget,
+    in_memory_view_pack_target,
+)
 from app.modules.examples.adapters.covers.in_memory_cover_renderer import (
     InMemoryCoverRenderer,
 )
@@ -63,6 +68,10 @@ from app.modules.transfer.domain.bundle import (
 )
 from app.modules.transfer.domain.entity_kind import EntityKind
 from app.modules.transfer.ports.targets import Created, Inspection, RemoveResult
+from app.modules.views.adapters.persistence.in_memory_view_repository import (
+    InMemoryViewRepository,
+)
+from app.modules.views.ports.unit_of_work import ViewsRepos
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.unit_of_work import InMemoryUnitOfWork
 
@@ -254,6 +263,8 @@ class World:
     collections: InMemoryCollectionTarget
     covers: WorldCoverTarget
     storage: InMemoryMediaStorage
+    view_repos: ViewsRepos
+    views: ViewPackTarget
     actor: Actor = USER_A
 
     def as_actor(self, actor: Actor) -> World:
@@ -266,7 +277,10 @@ class World:
             ),
             graph=WorldGraphTarget(
                 in_memory_graph_stores(
-                    self.graph_repos, self.media_repos, self.preset_repos
+                    self.graph_repos,
+                    self.media_repos,
+                    self.preset_repos,
+                    view_repos=self.view_repos,
                 ),
                 self.collections,
                 actor,
@@ -278,7 +292,15 @@ class World:
                 self.collections.events,
                 actor,
             ),
+            views=_view_target(self.view_repos, self.graph_repos, actor),
         )
+
+
+def _view_target(
+    repos: ViewsRepos, graph_repos: GraphRepos, actor: Actor
+) -> ViewPackTarget:
+    """Views saved in memory, their filters checked against the world's types."""
+    return in_memory_view_pack_target(repos, GraphFilterChecker(graph_repos), actor)
 
 
 SamplePack = Callable[..., ExamplePack]
@@ -345,6 +367,7 @@ def _make_world(*packs: ExamplePack, actor: Actor = USER_A) -> World:
         catalogue.add(pack, name=pack.id.title(), description=f"{pack.id} examples")
     collections = InMemoryCollectionTarget()
     storage = InMemoryMediaStorage()
+    view_repos = ViewsRepos(views=InMemoryViewRepository())
     return World(
         graph_repos=graph_repos,
         preset_repos=preset_repos,
@@ -356,7 +379,9 @@ def _make_world(*packs: ExamplePack, actor: Actor = USER_A) -> World:
             in_memory_preset_stores(preset_repos, graph_repos), actor
         ),
         graph=WorldGraphTarget(
-            in_memory_graph_stores(graph_repos, media_repos, preset_repos),
+            in_memory_graph_stores(
+                graph_repos, media_repos, preset_repos, view_repos=view_repos
+            ),
             collections,
             actor,
         ),
@@ -365,6 +390,8 @@ def _make_world(*packs: ExamplePack, actor: Actor = USER_A) -> World:
             media_repos, graph_repos, storage, collections.events, actor
         ),
         storage=storage,
+        view_repos=view_repos,
+        views=_view_target(view_repos, graph_repos, actor),
         actor=actor,
     )
 

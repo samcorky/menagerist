@@ -84,6 +84,7 @@ async def plan_install(
         cover_styles=cover_styles,
         covers=covers,
         collections=targets.collections,
+        views=targets.views,
     )
     report = await plan_bundle(
         pack, targets.presets, targets.graph, clash=ClashPolicy.CONFLICT, extras=extras

@@ -37,6 +37,7 @@ describe('kindName and countOf', () => {
 		expect(kindName('item_type', 1)).toBe('item type');
 		expect(kindName('relationship_type', 2)).toBe('connection types');
 		expect(countOf('preset', 3)).toBe('3 saved items');
+		expect(countOf('view', 2)).toBe('2 saved views');
 	});
 
 	it('stays neutral about a kind it does not know', () => {

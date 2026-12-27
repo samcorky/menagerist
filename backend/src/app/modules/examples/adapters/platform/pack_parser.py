@@ -11,6 +11,7 @@ from app.modules.transfer.domain.bundle import (
     BundleItemType,
     BundlePreset,
     BundleRelationshipType,
+    BundleView,
     parse_summary,
     unportable_condition,
 )
@@ -28,7 +29,8 @@ FORMAT_VERSION = 1
 # type carry an `icon` and a `colour`; v8 lets an item type name a `parent`, the ref
 # of another item type in the pack; v9 lets a relationship type name a `parent` too.
 # v10 adds top-level `sources`; v11 lets a collection carry a `summary`, its totals.
-PACK_VERSIONS = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
+# v12 adds top-level `views`, saved views of Explore.
+PACK_VERSIONS = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
 
 # Same rule as the domain's pack id; ids become file names, so keep it strict.
 PACK_ID = re.compile(r"^[a-z0-9][a-z0-9-]*\Z")
@@ -40,6 +42,9 @@ _V2_SECTIONS = {"collections"}
 _V4_KEYS = {"requires"}
 _V5_KEYS = {"links"}
 _V10_KEYS = {"sources"}
+_V12_KEYS = {"views"}
+# The views module's kinds; a pack names one, and the install checks the rest.
+_VIEW_KINDS = frozenset({"map", "connections", "timeline"})
 
 
 @dataclass(kw_only=True, frozen=True)
@@ -337,6 +342,38 @@ def _parse_all[T](
     return tuple(parse(raw) for raw in _section(root, name))
 
 
+def _parse_view(v: Mapping[str, Any]) -> BundleView:
+    _check_keys(
+        v,
+        required={"ref", "name", "kind", "setup"},
+        optional={"start"},
+        where="a view",
+    )
+    ref = _str(v["ref"], "view ref")
+    kind = _str(v["kind"], f"view '{ref}' kind")
+    if kind not in _VIEW_KINDS:
+        raise InvalidBundleError(
+            f"view '{ref}' kind must be one of: " + ", ".join(sorted(_VIEW_KINDS))
+        )
+    setup = _dict(v["setup"], f"view '{ref}' setup")
+    if "kind" in setup or "start" in setup:
+        raise InvalidBundleError(
+            f"view '{ref}' setup: give its kind and start beside it, not in it"
+        )
+    if isinstance(setup.get("filter"), dict):
+        found = unportable_condition(setup["filter"])
+        if found is not None:
+            path, reason = found
+            raise InvalidBundleError(f"view '{ref}' filter at '{path}': {reason}")
+    return BundleView(
+        ref=ref,
+        name=_str(v["name"], f"view '{ref}' name"),
+        kind=kind,
+        setup=setup,
+        start_ref=_opt_str(v.get("start"), f"view '{ref}' start"),
+    )
+
+
 def _parse_source(s: Mapping[str, Any]) -> PackSource:
     _check_keys(
         s,
@@ -368,6 +405,7 @@ def parse_pack(data: object) -> ExamplePack:
         | (_V4_KEYS if root["version"] >= 4 else set())
         | (_V5_KEYS if root["version"] >= 5 else set())
         | (_V10_KEYS if root["version"] >= 10 else set())
+        | (_V12_KEYS if root["version"] >= 12 else set())
     )
     _check_keys(
         root, required={"format", "version", "id"}, optional=optional, where=_PACK
@@ -390,6 +428,7 @@ def parse_pack(data: object) -> ExamplePack:
         ),
         links=_parse_all(root, "links", _parse_link),
         sources=_parse_all(root, "sources", _parse_source),
+        views=_parse_all(root, "views", _parse_view),
         requires=tuple(
             _str(r, "requires entry")
             for r in _array(root.get("requires", []), "requires")

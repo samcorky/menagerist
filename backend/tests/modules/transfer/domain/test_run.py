@@ -229,8 +229,8 @@ def test_kinds_are_resolved_separately() -> None:
     assert set(adoptable_records([new, old])) == {(EntityKind.ITEM_TYPE, "a")}
 
 
-def test_cover_is_a_kind_removed_first() -> None:
-    """Covers are removed before anything else, items included."""
+def test_views_then_covers_are_removed_first() -> None:
+    """Before anything else, items included: nothing depends on either."""
     assert EntityKind.COVER.value == "cover"
     assert EntityKind("cover") is EntityKind.COVER
-    assert REMOVAL_ORDER[0] is EntityKind.COVER
+    assert REMOVAL_ORDER[:2] == (EntityKind.VIEW, EntityKind.COVER)

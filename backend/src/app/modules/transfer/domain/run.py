@@ -31,6 +31,7 @@ class Outcome(StrEnum):
 
 # The reverse of install order: a thing goes before whatever it depends on.
 REMOVAL_ORDER = (
+    EntityKind.VIEW,
     EntityKind.COVER,
     EntityKind.CONNECTION,
     EntityKind.COLLECTION,

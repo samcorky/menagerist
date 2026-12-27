@@ -13,3 +13,4 @@ class EntityKind(StrEnum):
     CONNECTION = "connection"
     COLLECTION = "collection"
     COVER = "cover"
+    VIEW = "view"

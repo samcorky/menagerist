@@ -23,6 +23,7 @@ from app.modules.transfer.ports.targets import (
     CoverTarget,
     Created,
     PresetOutcome,
+    ViewTarget,
 )
 from app.shared_kernel.slug import slugify
 
@@ -116,6 +117,7 @@ class BundleExtras:
     cover_styles: Mapping[str, str] = field(default_factory=dict)
     covers: CoverTarget | None = None
     collections: CollectionTarget | None = None
+    views: ViewTarget | None = None
     ledger: Ledger | None = None
     links: SourceLinkRepository | None = None
     owner_id: uuid.UUID | None = None
@@ -198,6 +200,7 @@ async def find_adoptions(
         for n in range(len(bundle.connections))
     }
     slugs |= {(EntityKind.COLLECTION, c.ref): None for c in bundle.collections}
+    slugs |= {(EntityKind.VIEW, v.ref): None for v in bundle.views}
     slugs |= {
         (EntityKind.COVER, i.ref): None
         for i in bundle.items

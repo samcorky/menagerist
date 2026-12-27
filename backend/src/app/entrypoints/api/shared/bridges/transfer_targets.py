@@ -200,6 +200,11 @@ from app.modules.transfer.ports.targets import (
     PresetOutcome,
     RemoveResult,
 )
+from app.modules.views.adapters.persistence.in_memory_view_repository import (
+    InMemoryViewRepository,
+)
+from app.modules.views.adapters.persistence.unit_of_work import build_views_repos
+from app.modules.views.ports.unit_of_work import ViewsRepos
 from app.platform.database import get_session_factory
 from app.shared_kernel.actor import SYSTEM_ACTOR, Actor
 from app.shared_kernel.content_filter import ContentFilter
@@ -253,6 +258,7 @@ class GraphStores:
     collections: Callable[[], AbstractAsyncContextManager[CollectionsRepos]]
     collections_uow: Callable[[], CollectionsUnitOfWork]
     enrichment_uow: Callable[[], EnrichmentUnitOfWork]
+    views: Callable[[], AbstractAsyncContextManager[ViewsRepos]]
 
 
 @dataclass(kw_only=True)
@@ -300,9 +306,11 @@ def in_memory_graph_stores(
     preset_repos: PresetRepos,
     collection_repos: CollectionsRepos | None = None,
     enrichment_repos: EnrichmentRepos | None = None,
+    view_repos: ViewsRepos | None = None,
 ) -> GraphStores:
     """Stores over in-memory repositories, for tests."""
     collection_repos = collection_repos or build_in_memory_collections_repos()
+    view_repos = view_repos or ViewsRepos(views=InMemoryViewRepository())
     enrichment_repos = enrichment_repos or EnrichmentRepos(
         links=InMemoryEnrichmentLinkRepository(),
         type_sources=InMemoryTypeSourceRepository(),
@@ -327,7 +335,12 @@ def in_memory_graph_stores(
     async def collections() -> AsyncIterator[CollectionsRepos]:
         yield collection_repos
 
+    @asynccontextmanager
+    async def views() -> AsyncIterator[ViewsRepos]:
+        yield view_repos
+
     return GraphStores(
+        views=views,
         uow=lambda: create_in_memory_graph_uow(graph_repos),
         read=read,
         media=media,
@@ -414,7 +427,13 @@ def build_graph_stores(
         async with session_factory() as session:
             yield build_collections_repos(session)
 
+    @asynccontextmanager
+    async def views() -> AsyncIterator[ViewsRepos]:
+        async with session_factory() as session:
+            yield build_views_repos(session)
+
     return GraphStores(
+        views=views,
         uow=lambda: create_graph_uow(session_factory),
         read=read,
         media=media,
@@ -1157,6 +1176,16 @@ class GraphPackTarget:
         return Inspection(
             content=_node_content(node),
             has_user_data=bool(touched or files or in_collection),
+            still_in_use=await self._starts_a_live_view(node.id),
+        )
+
+    async def _starts_a_live_view(self, item_id: uuid.UUID) -> bool:
+        """Whether a live view starts from the item, such as a kept pack view."""
+        async with self._stores.views() as repos:
+            views = await repos.views.list_every(scope=self._scope)
+        return any(
+            not view.is_deleted and view.setup.get("start") == str(item_id)
+            for view in views
         )
 
     async def _on_live_collection(self, item_id: uuid.UUID) -> bool:

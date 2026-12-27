@@ -27,6 +27,7 @@ from app.modules.transfer.ports.targets import (  # noqa: TC001
     CollectionTarget,
     GraphTarget,
     PresetTarget,
+    ViewTarget,
 )
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
@@ -81,6 +82,8 @@ class UninstallExamplePack(
         graph: GraphTarget,
         collections: CollectionTarget,
         covers: CoverTarget,
+        *,
+        views: ViewTarget | None = None,
     ) -> None:
         super().__init__(uow, guard)
         self._catalogue = catalogue
@@ -93,6 +96,7 @@ class UninstallExamplePack(
             graph=graph,
             collections=collections,
             others={EntityKind.COVER: covers},
+            views=views,
         )
 
     async def _handle(
@@ -175,4 +179,5 @@ def _removed_counts(installation: Run) -> PackCounts:
         items=count(EntityKind.ITEM),
         connections=count(EntityKind.CONNECTION),
         collections=count(EntityKind.COLLECTION),
+        views=count(EntityKind.VIEW),
     )

@@ -297,6 +297,17 @@ def _to_stored(setup: AnySetup) -> dict[str, Any]:
     return setup.model_dump(mode="json", exclude={"kind"})
 
 
+def setup_to_store(raw: dict[str, Any]) -> dict[str, Any]:
+    """Check a setup given whole, with its `kind`, and return it as it is kept.
+
+    For setups that do not come through a request, such as an example pack's.
+
+    Raises:
+        pydantic.ValidationError: If it is not a setup a view can have.
+    """
+    return _to_stored(_SETUP.validate_python(raw))
+
+
 def _from_stored(
     view: View,
 ) -> tuple[AnySetup, list[ViewWarningResponse]]:

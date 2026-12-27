@@ -92,6 +92,7 @@ def test_install_returns_what_was_created(make_world: MakeWorld) -> None:
         "items": 0,
         "connections": 0,
         "collections": 0,
+        "views": 0,
     }
 
 
