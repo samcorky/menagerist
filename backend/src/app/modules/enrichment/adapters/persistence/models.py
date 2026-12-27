@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, Index, String
+from sqlalchemy import DateTime, Index, String, false
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -154,6 +154,7 @@ class EnrichmentRunModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base):
     item_ids: Mapped[list[str]] = mapped_column(JSONB)
     results: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     grants: Mapped[list[str] | None] = mapped_column(JSONB)
+    scheduled: Mapped[bool] = mapped_column(server_default=false())
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     undone_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

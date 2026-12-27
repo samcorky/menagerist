@@ -1,5 +1,6 @@
 """Queue a fill run and a scan for each person whose items are due a check."""
 
+import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, ClassVar, Final
@@ -23,8 +24,6 @@ from app.shared_kernel.content_filter import ContentFilter
 from app.shared_kernel.cqrs import CommandHandler
 
 if TYPE_CHECKING:
-    import uuid
-
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
     from app.shared_kernel.job_queue import JobQueue
@@ -38,11 +37,58 @@ CHECKED_WITHIN: Final = timedelta(days=6)
 
 @dataclass(kw_only=True)
 class ScheduleFillRunsCommand:
-    """Request to queue the fill runs that are due."""
+    """Request to queue the fill runs that are due.
+
+    `every_item` takes every item with sources, however lately it was checked: an
+    administrator's run by hand, where the window would only hide what was asked for.
+    """
+
+    every_item: bool = False
+
+
+@dataclass(kw_only=True, frozen=True)
+class QueuedRuns:
+    """The runs of one kind a pass queued: one per person."""
+
+    people: int = 0
+    items: int = 0
+
+
+@dataclass(kw_only=True, frozen=True)
+class ScheduledCheck:
+    """What a pass queued, and what it left and why.
+
+    `checked_lately` counts the items a fill run covered within `CHECKED_WITHIN`, and
+    `next_due` is when the first of them is due again. `held_over` counts the items
+    past a run's limit, left for the next pass; `turned_off` the people who had items
+    due but have turned the check off.
+    """
+
+    fills: QueuedRuns = QueuedRuns()
+    scans: QueuedRuns = QueuedRuns()
+    checked_lately: int = 0
+    next_due: datetime | None = None
+    held_over: int = 0
+    turned_off: int = 0
+
+    @property
+    def queued(self) -> int:
+        """How many runs were queued."""
+        return self.fills.people + self.scans.people
+
+
+@dataclass(kw_only=True)
+class _Due:
+    """Each person's items due a run of one kind, and what was left out."""
+
+    items: dict[uuid.UUID, list[uuid.UUID]]
+    # When each item left out for being checked lately was last checked.
+    lately: dict[tuple[uuid.UUID, uuid.UUID], datetime]
+    turned_off: set[uuid.UUID]
 
 
 class ScheduleFillRuns(
-    CommandHandler[EnrichmentUnitOfWork, ScheduleFillRunsCommand, int]
+    CommandHandler[EnrichmentUnitOfWork, ScheduleFillRunsCommand, ScheduledCheck]
 ):
     """Queue one fill run and one scan per person over their items not checked lately.
 
@@ -58,7 +104,7 @@ class ScheduleFillRuns(
     The same pass queues a scan over each person's linked items (the gaps and missing
     connections it finds are listed apart from what waits for them), skipping items a
     scan covered lately, so a collection larger than a run is covered across several
-    passes. Returns how many runs were queued.
+    passes. Returns what was queued and what was left (`ScheduledCheck`).
     """
 
     access: ClassVar[Access] = System()
@@ -76,54 +122,86 @@ class ScheduleFillRuns(
         self._settings = settings
         self._item_types = item_types
 
-    async def _handle(self, command: ScheduleFillRunsCommand, actor: Actor) -> int:
+    async def _handle(
+        self, command: ScheduleFillRunsCommand, actor: Actor
+    ) -> ScheduledCheck:
         """Store a run for each person with items due, then ask for the queue's job."""
-        queued = 0
         async with self._uow as repos:
             linked = await repos.links.list_linked_items(scope=ContentFilter.everyone())
             # The ones with a source to ask but no link yet, behind the linked ones.
             fills = [*linked, *await self._unlinked(repos, linked)]
-            for kind, candidates in ((RunKind.FILL, fills), (RunKind.SCAN, linked)):
-                due = await self._due(repos, kind, candidates)
-                for owner_id, items in due.items():
+            fill_due = await self._due(repos, RunKind.FILL, fills, command.every_item)
+            scan_due = await self._due(repos, RunKind.SCAN, linked, command.every_item)
+            for kind, due in ((RunKind.FILL, fill_due), (RunKind.SCAN, scan_due)):
+                for owner_id, items in due.items.items():
                     run = EnrichmentRun.create(
-                        owner_id, kind, items[:MAX_RUN_ITEMS], grants=None
+                        owner_id,
+                        kind,
+                        items[:MAX_RUN_ITEMS],
+                        grants=None,
+                        scheduled=True,
                     )
                     await repos.runs.add(run)
-                queued += len(due)
             await self._uow.commit()
-        if queued:
+        check = ScheduledCheck(
+            fills=_queued(fill_due),
+            scans=_queued(scan_due),
+            checked_lately=len(fill_due.lately),
+            next_due=(
+                min(fill_due.lately.values()) + CHECKED_WITHIN
+                if fill_due.lately
+                else None
+            ),
+            held_over=sum(
+                max(len(items) - MAX_RUN_ITEMS, 0) for items in fill_due.items.values()
+            ),
+            turned_off=len(fill_due.turned_off | scan_due.turned_off),
+        )
+        if check.queued:
             # After the commit, so the job finds them.
             await self._jobs.request(ENRICHMENT_QUEUE_JOB, requested_by=actor.id)
-        return queued
+        return check
 
     async def _due(
         self,
         repos: EnrichmentRepos,
         kind: RunKind,
         candidates: list[tuple[uuid.UUID, uuid.UUID]],
-    ) -> dict[uuid.UUID, list[uuid.UUID]]:
+        every_item: bool,
+    ) -> _Due:
         """Each person's items a run of `kind` has not covered lately.
 
-        People who have opted out are left out.
+        With `every_item` none is left for being covered lately. People who have
+        opted out are left out.
         """
-        since = datetime.now(UTC) - CHECKED_WITHIN
-        checked: dict[uuid.UUID, set[uuid.UUID]] = {}
-        for run in await repos.runs.list_for_owner(scope=ContentFilter.everyone()):
-            if run.kind is kind and run.owner_id and run.created_at >= since:
-                checked.setdefault(run.owner_id, set()).update(run.item_ids)
+        checked: dict[tuple[uuid.UUID, uuid.UUID], datetime] = {}
+        if not every_item:
+            since = datetime.now(UTC) - CHECKED_WITHIN
+            for run in await repos.runs.list_for_owner(scope=ContentFilter.everyone()):
+                if run.kind is kind and run.owner_id and run.created_at >= since:
+                    for item_id in run.item_ids:
+                        key = (run.owner_id, item_id)
+                        last = checked.get(key, run.created_at)
+                        checked[key] = max(last, run.created_at)
         due: dict[uuid.UUID, list[uuid.UUID]] = {}
+        lately: dict[tuple[uuid.UUID, uuid.UUID], datetime] = {}
         for owner_id, item_id in candidates:
-            if item_id not in checked.get(owner_id, ()):
+            key = (owner_id, item_id)
+            if key in checked:
+                lately[key] = checked[key]
+            else:
                 due.setdefault(owner_id, []).append(item_id)
+        people = {owner_id for owner_id, _ in candidates}
         wanted = {
             owner_id
-            for owner_id in due
+            for owner_id in people
             if await self._settings.get(SCHEDULED_CHECK, user_id=owner_id)
         }
-        return {
-            owner_id: items for owner_id, items in due.items() if owner_id in wanted
-        }
+        return _Due(
+            items={o: items for o, items in due.items() if o in wanted},
+            lately={key: at for key, at in lately.items() if key[0] in wanted},
+            turned_off={o for o in due if o not in wanted},
+        )
 
     async def _unlinked(
         self, repos: EnrichmentRepos, linked: list[tuple[uuid.UUID, uuid.UUID]]
@@ -145,3 +223,11 @@ class ScheduleFillRuns(
             )
             if pair not in have
         ]
+
+
+def _queued(due: _Due) -> QueuedRuns:
+    """The runs queued for `due`: one a person, each up to a run's limit."""
+    return QueuedRuns(
+        people=len(due.items),
+        items=sum(min(len(items), MAX_RUN_ITEMS) for items in due.items.values()),
+    )

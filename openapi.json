@@ -38577,6 +38577,7 @@
                   "failed": 2,
                   "created_at": "2026-12-04T19:00:00Z",
                   "started_at": "2026-12-04T19:00:00Z",
+                  "scheduled": false,
                   "results": [
                     {
                       "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
@@ -38884,6 +38885,7 @@
                     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                     "kind": "link",
                     "linked": 61,
+                    "scheduled": false,
                     "started_at": "2026-12-04T19:00:00Z",
                     "status": "running",
                     "to_fill": 0,
@@ -39146,6 +39148,7 @@
                       "written": []
                     }
                   ],
+                  "scheduled": false,
                   "started_at": "2026-12-04T19:00:00Z",
                   "status": "running",
                   "to_fill": 0,
@@ -39403,6 +39406,7 @@
                       "written": []
                     }
                   ],
+                  "scheduled": false,
                   "started_at": "2026-12-04T19:00:00Z",
                   "status": "running",
                   "to_fill": 0,
@@ -39650,6 +39654,7 @@
                       "written": []
                     }
                   ],
+                  "scheduled": false,
                   "started_at": "2026-12-04T19:00:00Z",
                   "status": "running",
                   "to_fill": 0,
@@ -39897,6 +39902,7 @@
                       "written": []
                     }
                   ],
+                  "scheduled": false,
                   "started_at": "2026-12-04T19:00:00Z",
                   "status": "running",
                   "to_fill": 0,
@@ -40157,6 +40163,7 @@
                         "written": []
                       }
                     ],
+                    "scheduled": false,
                     "started_at": "2026-12-04T19:00:00Z",
                     "status": "running",
                     "to_fill": 0,
@@ -40632,6 +40639,7 @@
                       "written": []
                     }
                   ],
+                  "scheduled": false,
                   "started_at": "2026-12-04T19:00:00Z",
                   "status": "running",
                   "to_fill": 0,
@@ -41038,6 +41046,7 @@
                   "failed": 2,
                   "created_at": "2026-12-04T19:00:00Z",
                   "started_at": "2026-12-04T19:00:00Z",
+                  "scheduled": false,
                   "results": [
                     {
                       "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
@@ -62054,6 +62063,7 @@
                   "written": []
                 }
               ],
+              "scheduled": false,
               "started_at": "2026-12-04T19:00:00Z",
               "status": "running",
               "to_fill": 0,
@@ -78066,7 +78076,7 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At",
-            "description": "When it was started by the person."
+            "description": "When it was queued."
           },
           "started_at": {
             "anyOf": [
@@ -78118,6 +78128,12 @@
             ],
             "title": "Failure",
             "description": "Why it could not go on, if it failed."
+          },
+          "scheduled": {
+            "type": "boolean",
+            "title": "Scheduled",
+            "description": "Whether the scheduled source check queued it, not the person.",
+            "default": false
           },
           "results": {
             "items": {
@@ -78177,6 +78193,7 @@
                 "written": []
               }
             ],
+            "scheduled": false,
             "started_at": "2026-12-04T19:00:00Z",
             "status": "running",
             "to_fill": 0,
@@ -78263,7 +78280,7 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At",
-            "description": "When it was started by the person."
+            "description": "When it was queued."
           },
           "started_at": {
             "anyOf": [
@@ -78315,6 +78332,12 @@
             ],
             "title": "Failure",
             "description": "Why it could not go on, if it failed."
+          },
+          "scheduled": {
+            "type": "boolean",
+            "title": "Scheduled",
+            "description": "Whether the scheduled source check queued it, not the person.",
+            "default": false
           }
         },
         "type": "object",
@@ -78346,6 +78369,7 @@
             "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
             "kind": "link",
             "linked": 61,
+            "scheduled": false,
             "started_at": "2026-12-04T19:00:00Z",
             "status": "running",
             "to_fill": 0,
