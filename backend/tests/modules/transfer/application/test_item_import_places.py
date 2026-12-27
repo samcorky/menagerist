@@ -8,6 +8,9 @@ import pytest
 from app.modules.transfer.adapters.persistence.in_memory_import_repository import (
     InMemoryItemImportRepository,
 )
+from app.modules.transfer.adapters.persistence.in_memory_mapping_repository import (
+    InMemorySavedMappingRepository,
+)
 from app.modules.transfer.adapters.persistence.in_memory_source_link_repository import (
     InMemorySourceLinkRepository,
 )
@@ -63,7 +66,9 @@ ONE = (
 
 def _repos() -> TransferRepos:
     return TransferRepos(
-        links=InMemorySourceLinkRepository(), imports=InMemoryItemImportRepository()
+        links=InMemorySourceLinkRepository(),
+        imports=InMemoryItemImportRepository(),
+        mappings=InMemorySavedMappingRepository(),
     )
 
 

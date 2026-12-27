@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any, cast
 from app.shared_kernel.slug_rules import given_slug
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
     from app.modules.graph.domain.edge_type import Holder
 
@@ -18,6 +18,9 @@ from app.modules.graph.domain.node_type import NodeType
 from app.modules.media.domain.media_asset import MediaStatus
 from app.modules.presets.application.preset_definitions import check_definition
 from app.modules.presets.domain.preset import Preset
+from app.modules.transfer.adapters.api.mappings.schemas import MappingSettingsEntry
+from app.modules.transfer.adapters.persistence.import_repository import settings_to_json
+from app.modules.transfer.domain.saved_mapping import SavedMapping
 from app.modules.views.domain.view import RESERVED_SLUGS, View, ViewKind, setup_problem
 from app.shared_kernel.actor import SYSTEM_ACTOR
 from app.shared_kernel.errors import ValidationError
@@ -124,33 +127,65 @@ def _validate_view(row: Mapping[str, object]) -> None:
     )
 
 
+def _validate_mapping(row: Mapping[str, object]) -> None:
+    # Read as the API reads one, so what a restore writes can be returned.
+    stored = _object(row, "settings")
+    settings = MappingSettingsEntry.model_validate(stored)
+    # The row is written as it is, so it must already be what the server writes.
+    if settings_to_json(settings.to_domain()) != stored:
+        raise ValueError("settings must be complete")
+    name = _text(row, "name")
+    mapping = SavedMapping.create(
+        owner_id=SYSTEM_ACTOR.id,
+        name=name,
+        item_type=_text(row, "item_type"),
+        settings=settings.to_domain(),
+    )
+    if mapping.name != name:
+        raise ValueError("name must be tidy")
+
+
+def _validate_preset(row: Mapping[str, object]) -> None:
+    kind, label = _text(row, "kind"), _text(row, "label")
+    definition = _object(row, "definition")
+    check_definition(kind, definition)
+    Preset.create(
+        owner_id=SYSTEM_ACTOR.id,
+        kind=kind,
+        label=label,
+        definition=definition,
+        description=_optional_text(row, "description"),
+    )
+
+
+def _validate_media(row: Mapping[str, object]) -> None:
+    MediaStatus(_text(row, "status"))
+    if not _text(row, "filename").strip():
+        raise ValueError("filename must be provided")
+
+
+# How each table's rows are checked; a table not named needs no check of its own.
+_CHECKS: dict[str, Callable[[Mapping[str, object]], object]] = {
+    "presets": _validate_preset,
+    "node_types": lambda row: _validate_type("node_types", row),
+    "edge_types": lambda row: _validate_type("edge_types", row),
+    "media_assets": _validate_media,
+    "saved_views": _validate_view,
+    "saved_mappings": _validate_mapping,
+    "nodes": lambda row: _schema(row, "extra_schema"),
+}
+
+
 class BackupUserImportValidator:
-    """Check preset, type, media and view values before importing untrusted rows."""
+    """Check preset, type, media, view and mapping values before importing rows."""
 
     async def validate(self, table: str, row: Mapping[str, object]) -> None:
         """Reject invalid domain values without invoking persistence use cases."""
+        check = _CHECKS.get(table)
+        if check is None:
+            return
         try:
-            if table == "presets":
-                kind, label = _text(row, "kind"), _text(row, "label")
-                definition = _object(row, "definition")
-                check_definition(kind, definition)
-                Preset.create(
-                    owner_id=SYSTEM_ACTOR.id,
-                    kind=kind,
-                    label=label,
-                    definition=definition,
-                    description=_optional_text(row, "description"),
-                )
-            elif table in {"node_types", "edge_types"}:
-                _validate_type(table, row)
-            elif table == "media_assets":
-                MediaStatus(_text(row, "status"))
-                if not _text(row, "filename").strip():
-                    raise ValueError("filename must be provided")
-            elif table == "saved_views":
-                _validate_view(row)
-            elif table == "nodes":
-                _schema(row, "extra_schema")
+            check(row)
         except (
             ValidationError,
             jsonschema.SchemaError,

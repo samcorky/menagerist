@@ -70,6 +70,7 @@ class SqlAlchemyUserDatabaseSnapshot(SqlAlchemyDatabaseSnapshot):
             "enrichment_type_sources",
             "areas",
             "saved_views",
+            "saved_mappings",
         ):
             predicates[name] = tables[name].c.owner_id == owner_id
         # Soft-deleted content is left out.

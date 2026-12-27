@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, DateTime, Index, false, text
+from sqlalchemy import BigInteger, DateTime, Index, false, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -91,3 +91,25 @@ class ItemImportModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base):
     undo_attempts: Mapped[int] = mapped_column(server_default="0")
     undone_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class SavedMappingModel(IdentifiableMixin, TimestampedMixin, Base):
+    """ORM row for a column mapping a person kept by name."""
+
+    __tablename__ = "saved_mappings"
+    # A name is the person's own for each item type, ignoring case.
+    __table_args__ = (
+        Index(
+            "uq_saved_mappings_owner_type_name",
+            "owner_id",
+            "item_type",
+            func.lower(text("name")),
+            unique=True,
+        ),
+        Index("ix_saved_mappings_owner_id_id", "owner_id", "id"),
+    )
+
+    owner_id: Mapped[uuid.UUID]
+    name: Mapped[str]
+    item_type: Mapped[str]
+    settings: Mapped[dict[str, Any]] = mapped_column(JSONB)

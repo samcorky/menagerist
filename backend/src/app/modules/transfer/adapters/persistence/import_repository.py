@@ -19,6 +19,7 @@ from app.modules.transfer.domain.item_import import (
     RefusedFile,
     UndoOutcome,
 )
+from app.modules.transfer.domain.saved_mapping import MappingSettings
 from app.modules.transfer.domain.tabular import (
     ColumnMapping,
     ConnectionColumn,
@@ -98,6 +99,28 @@ def options_to_json(options: ImportOptions) -> dict[str, Any]:
         "delete_missing": list(options.delete_missing),
         "leave_out": list(options.leave_out),
     }
+
+
+def settings_to_json(settings: MappingSettings) -> dict[str, Any]:
+    """Plain data for a saved mapping's `settings` column."""
+    return {
+        "mapping": [_mapping_to_json(m) for m in settings.mapping],
+        "connections": [_connection_to_json(c) for c in settings.connections],
+        "list_separator": settings.list_separator,
+        "day_month_order": settings.day_month_order.value,
+        "key_field": settings.key_field,
+    }
+
+
+def settings_from_json(data: dict[str, Any]) -> MappingSettings:
+    """Rebuild what `settings_to_json` stored."""
+    return MappingSettings(
+        mapping=tuple(_mapping_from_json(m) for m in data["mapping"]),
+        connections=tuple(_connection_from_json(c) for c in data["connections"]),
+        list_separator=data["list_separator"],
+        day_month_order=DayMonthOrder(data["day_month_order"]),
+        key_field=data["key_field"],
+    )
 
 
 def options_from_json(data: dict[str, Any]) -> ImportOptions:

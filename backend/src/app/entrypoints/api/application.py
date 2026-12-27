@@ -92,6 +92,9 @@ from app.modules.transfer.adapters.api.bundle.router import router as bundle_rou
 from app.modules.transfer.adapters.api.items.file_router import (
     router as item_import_file_router,
 )
+from app.modules.transfer.adapters.api.mappings.router import (
+    router as saved_mapping_router,
+)
 from app.modules.views.adapters.api.view.router import router as view_router
 from app.platform.app_info import load_app_info
 from app.platform.config import get_api_settings
@@ -141,6 +144,7 @@ api_v1_router.include_router(enrichment_run_router)
 api_v1_router.include_router(enrichment_finding_router)
 api_v1_router.include_router(bundle_router)
 api_v1_router.include_router(item_import_file_router)
+api_v1_router.include_router(saved_mapping_router)
 api_v1_router.include_router(collection_router)
 api_v1_router.include_router(view_router)
 api_v1_router.include_router(auth_router)

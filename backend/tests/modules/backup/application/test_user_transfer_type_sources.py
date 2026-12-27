@@ -48,6 +48,7 @@ class _SnapshotWithoutTypeSources(InMemoryUserDatabaseSnapshot):
                     TABLE,
                     "data/areas.ndjson",
                     "data/saved_views.ndjson",
+                    "data/saved_mappings.ndjson",
                 ):
                     yield member
 

@@ -37,6 +37,9 @@ from app.modules.presets.ports.unit_of_work import PresetRepos
 from app.modules.transfer.adapters.persistence.in_memory_import_repository import (
     InMemoryItemImportRepository,
 )
+from app.modules.transfer.adapters.persistence.in_memory_mapping_repository import (
+    InMemorySavedMappingRepository,
+)
 from app.modules.transfer.adapters.persistence.in_memory_source_link_repository import (
     InMemorySourceLinkRepository,
 )
@@ -70,7 +73,9 @@ class Shared:
         )
         self.catalogue = FileEntryCatalogue()
         self.transfer_repos = TransferRepos(
-            links=InMemorySourceLinkRepository(), imports=InMemoryItemImportRepository()
+            links=InMemorySourceLinkRepository(),
+            imports=InMemoryItemImportRepository(),
+            mappings=InMemorySavedMappingRepository(),
         )
 
     def targets(self, actor: Actor, guard: AccessGuard | None = None) -> Targets:

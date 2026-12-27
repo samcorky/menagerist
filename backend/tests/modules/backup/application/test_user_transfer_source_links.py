@@ -55,6 +55,7 @@ class _SnapshotWithoutLinks(InMemoryUserDatabaseSnapshot):
                     TYPE_SOURCES_TABLE,
                     "data/areas.ndjson",
                     "data/saved_views.ndjson",
+                    "data/saved_mappings.ndjson",
                 }
                 if member.name not in dropped:
                     yield member

@@ -46,3 +46,11 @@ class InvalidImportStateError(ConflictError):
 
 class ImportFileTooLargeError(ValidationError):
     """Raised when an uploaded import file is over the size limit."""
+
+
+class SavedMappingNotFoundError(NotFoundError):
+    """Raised when the person has no saved column mapping with the id."""
+
+
+class InvalidSavedMappingError(ValidationError):
+    """Raised when a saved column mapping's name or columns cannot be kept."""

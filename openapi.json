@@ -45331,6 +45331,1363 @@
         "x-required-permission": "transfer:bundle:import"
       }
     },
+    "/api/v1/imports/mappings": {
+      "post": {
+        "tags": [
+          "v1",
+          "Imports"
+        ],
+        "summary": "Create Saved Mapping",
+        "description": "Keep a CSV import's mapping under a name, to use for files like it.\n\nIt keeps where each column goes, the connected columns, the list separator, the\ndate order and the column that recognises rows imported before. A name you\nalready use for the item type is a 409, ignoring case.\n\n**Requires permission:** `transfer:bundle:import`",
+        "operationId": "create_saved_mapping",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSavedMappingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedMappingResponse"
+                },
+                "example": {
+                  "created_at": "2026-12-27T09:00:00Z",
+                  "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
+                  "item_type": "album",
+                  "name": "Discogs export",
+                  "settings": {
+                    "connections": [],
+                    "day_month_order": "day_first",
+                    "key_field": "catalogue",
+                    "list_separator": ",",
+                    "mapping": [
+                      {
+                        "column": "Title",
+                        "target": "name"
+                      },
+                      {
+                        "column": "Cat. No.",
+                        "target": "catalogue"
+                      },
+                      {
+                        "column": "Notes"
+                      }
+                    ]
+                  },
+                  "updated_at": "2026-12-27T09:00:00Z"
+                }
+              }
+            },
+            "links": {
+              "GetSavedMapping": {
+                "operationId": "get_saved_mapping",
+                "parameters": {
+                  "mapping_id": "$response.body#/id"
+                },
+                "description": "Get saved mapping with the id from this response."
+              },
+              "UpdateSavedMapping": {
+                "operationId": "update_saved_mapping",
+                "parameters": {
+                  "mapping_id": "$response.body#/id"
+                },
+                "description": "Update saved mapping with the id from this response."
+              },
+              "DeleteSavedMapping": {
+                "operationId": "delete_saved_mapping",
+                "parameters": {
+                  "mapping_id": "$response.body#/id"
+                },
+                "description": "Delete saved mapping with the id from this response."
+              }
+            }
+          },
+          "400": {
+            "description": "Returned when a saved column mapping's name or columns cannot be kept.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "InvalidSavedMappingError",
+                  "status": 400,
+                  "detail": "A mapping's name must be 1 to 100 characters.",
+                  "instance": "https://menagerist.example/api/v1/imports/mappings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ConflictError",
+                  "status": 409,
+                  "detail": "You already have a mapping called 'Discogs export' for this item type.",
+                  "instance": "https://menagerist.example/api/v1/imports/mappings"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/imports/mappings"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "transfer:bundle:import"
+      },
+      "get": {
+        "tags": [
+          "v1",
+          "Imports"
+        ],
+        "summary": "List Saved Mappings",
+        "description": "List your saved mappings. `q` keeps those whose name contains it.\n\n**Requires permission:** `transfer:bundle:import`",
+        "operationId": "list_saved_mappings",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 512
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Where the previous page ended. Leave it out for the first page; the `Link` header of each page carries the next one. Pass it back unchanged, with the same `sort` and `order`.",
+              "title": "After"
+            },
+            "description": "Where the previous page ended. Leave it out for the first page; the `Link` header of each page carries the next one. Pass it back unchanged, with the same `sort` and `order`."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Most rows to return on this page.",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Most rows to return on this page."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/SavedMappingSort"
+              },
+              "maxItems": 3,
+              "description": "What to order the rows by. Repeat it for a second and third key, which break ties in the first. Leave it out to order by id, which is creation order. Ties keep a fixed order. Write the parameter once for each key, in the address: `?sort=name&sort=created_at&order=asc&order=desc` orders by name, then newest created first. The list picker in this page sends keys in the list's own order, not the order you chose, so build a request of several keys by hand.",
+              "title": "Sort"
+            },
+            "description": "What to order the rows by. Repeat it for a second and third key, which break ties in the first. Leave it out to order by id, which is creation order. Ties keep a fixed order. Write the parameter once for each key, in the address: `?sort=name&sort=created_at&order=asc&order=desc` orders by name, then newest created first. The list picker in this page sends keys in the list's own order, not the order you chose, so build a request of several keys by hand."
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/SortOrder"
+              },
+              "maxItems": 3,
+              "description": "`asc` (the default) or `desc`. Repeat it to give each `sort` its own direction, in the same order; a key with none is `asc`. With no `sort` it applies to id, so `desc` alone lists the newest first. Directions pair with keys by position, so a picker that cannot keep the order of values cannot pair them.",
+              "title": "Order"
+            },
+            "description": "`asc` (the default) or `desc`. Repeat it to give each `sort` its own direction, in the same order; a key with none is `asc`. With no `sort` it applies to id, so `desc` alone lists the newest first. Directions pair with keys by position, so a picker that cannot keep the order of values cannot pair them."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep the rows whose text contains this, ignoring case and accents.",
+              "title": "Q"
+            },
+            "description": "Keep the rows whose text contains this, ignoring case and accents."
+          },
+          {
+            "name": "item_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep one item type's only.",
+              "title": "Item Type"
+            },
+            "description": "Keep one item type's only."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SavedMappingResponse"
+                  },
+                  "title": "Response List Saved Mappings",
+                  "description": "Each entry is a `SavedMappingResponse`."
+                },
+                "example": [
+                  {
+                    "created_at": "2026-12-27T09:00:00Z",
+                    "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
+                    "item_type": "album",
+                    "name": "Discogs export",
+                    "settings": {
+                      "connections": [],
+                      "day_month_order": "day_first",
+                      "key_field": "catalogue",
+                      "list_separator": ",",
+                      "mapping": [
+                        {
+                          "column": "Title",
+                          "target": "name"
+                        },
+                        {
+                          "column": "Cat. No.",
+                          "target": "catalogue"
+                        },
+                        {
+                          "column": "Notes"
+                        }
+                      ]
+                    },
+                    "updated_at": "2026-12-27T09:00:00Z"
+                  }
+                ]
+              }
+            },
+            "headers": {
+              "Link": {
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Total-Count": {
+                "description": "Saved mappings in total. Always exact.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "links": {
+              "GetSavedMapping": {
+                "operationId": "get_saved_mapping",
+                "parameters": {
+                  "mapping_id": "$response.body#/0/id"
+                },
+                "description": "Get saved mapping with the id from this response."
+              },
+              "UpdateSavedMapping": {
+                "operationId": "update_saved_mapping",
+                "parameters": {
+                  "mapping_id": "$response.body#/0/id"
+                },
+                "description": "Update saved mapping with the id from this response."
+              },
+              "DeleteSavedMapping": {
+                "operationId": "delete_saved_mapping",
+                "parameters": {
+                  "mapping_id": "$response.body#/0/id"
+                },
+                "description": "Delete saved mapping with the id from this response."
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/imports/mappings"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "transfer:bundle:import"
+      }
+    },
+    "/api/v1/imports/mappings/{mapping_id}": {
+      "get": {
+        "tags": [
+          "v1",
+          "Imports"
+        ],
+        "summary": "Get Saved Mapping",
+        "description": "Fetch one of your saved mappings.\n\n**Requires permission:** `transfer:bundle:import`",
+        "operationId": "get_saved_mapping",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "mapping_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The saved mapping's id.",
+              "title": "Mapping Id"
+            },
+            "description": "The saved mapping's id."
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An ETag from an earlier response; 304 if it still matches.",
+              "title": "If-None-Match"
+            },
+            "description": "An ETag from an earlier response; 304 if it still matches."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedMappingResponse"
+                },
+                "example": {
+                  "created_at": "2026-12-27T09:00:00Z",
+                  "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
+                  "item_type": "album",
+                  "name": "Discogs export",
+                  "settings": {
+                    "connections": [],
+                    "day_month_order": "day_first",
+                    "key_field": "catalogue",
+                    "list_separator": ",",
+                    "mapping": [
+                      {
+                        "column": "Title",
+                        "target": "name"
+                      },
+                      {
+                        "column": "Cat. No.",
+                        "target": "catalogue"
+                      },
+                      {
+                        "column": "Notes"
+                      }
+                    ]
+                  },
+                  "updated_at": "2026-12-27T09:00:00Z"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Opaque version token for conditional requests.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Last-Modified": {
+                "description": "RFC 1123 last-modification date.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "links": {
+              "UpdateSavedMapping": {
+                "operationId": "update_saved_mapping",
+                "parameters": {
+                  "mapping_id": "$response.body#/id"
+                },
+                "description": "Update saved mapping with the id from this response."
+              },
+              "DeleteSavedMapping": {
+                "operationId": "delete_saved_mapping",
+                "parameters": {
+                  "mapping_id": "$response.body#/id"
+                },
+                "description": "Delete saved mapping with the id from this response."
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the condition matched, so there is no body."
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when the person has no saved column mapping with the id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "SavedMappingNotFoundError",
+                  "status": 404,
+                  "detail": "You have no saved mapping 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40.",
+                  "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "transfer:bundle:import"
+      },
+      "patch": {
+        "tags": [
+          "v1",
+          "Imports"
+        ],
+        "summary": "Update Saved Mapping",
+        "description": "Rename a saved mapping, or keep new settings in it in place of the old.\n\n**Requires permission:** `transfer:bundle:import`",
+        "operationId": "update_saved_mapping",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "mapping_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The saved mapping's id.",
+              "title": "Mapping Id"
+            },
+            "description": "The saved mapping's id."
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The ETag you last read; 412 if the resource has changed.",
+              "title": "If-Match"
+            },
+            "description": "The ETag you last read; 412 if the resource has changed."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/merge-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSavedMappingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedMappingResponse"
+                },
+                "example": {
+                  "created_at": "2026-12-27T09:00:00Z",
+                  "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
+                  "item_type": "album",
+                  "name": "Discogs export",
+                  "settings": {
+                    "connections": [],
+                    "day_month_order": "day_first",
+                    "key_field": "catalogue",
+                    "list_separator": ",",
+                    "mapping": [
+                      {
+                        "column": "Title",
+                        "target": "name"
+                      },
+                      {
+                        "column": "Cat. No.",
+                        "target": "catalogue"
+                      },
+                      {
+                        "column": "Notes"
+                      }
+                    ]
+                  },
+                  "updated_at": "2026-12-27T09:00:00Z"
+                }
+              }
+            },
+            "links": {
+              "GetSavedMapping": {
+                "operationId": "get_saved_mapping",
+                "parameters": {
+                  "mapping_id": "$response.body#/id"
+                },
+                "description": "Get saved mapping with the id from this response."
+              },
+              "DeleteSavedMapping": {
+                "operationId": "delete_saved_mapping",
+                "parameters": {
+                  "mapping_id": "$response.body#/id"
+                },
+                "description": "Delete saved mapping with the id from this response."
+              }
+            }
+          },
+          "400": {
+            "description": "Returned when a saved column mapping's name or columns cannot be kept.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "InvalidSavedMappingError",
+                  "status": 400,
+                  "detail": "A mapping's name must be 1 to 100 characters.",
+                  "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when the person has no saved column mapping with the id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "SavedMappingNotFoundError",
+                  "status": 404,
+                  "detail": "You have no saved mapping 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40.",
+                  "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ConflictError",
+                  "status": 409,
+                  "detail": "You already have a mapping called 'Discogs export' for this item type.",
+                  "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition failed: `If-Match` or `If-Unmodified-Since` no longer matches.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "PreconditionFailedError",
+                  "status": 412,
+                  "detail": "The resource has changed since you read it. Fetch it again for its current ETag.",
+                  "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Current ETag of the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "transfer:bundle:import"
+      },
+      "delete": {
+        "tags": [
+          "v1",
+          "Imports"
+        ],
+        "summary": "Delete Saved Mapping",
+        "description": "Delete one of your saved mappings. Imports made with it are untouched.\n\n**Requires permission:** `transfer:bundle:import`",
+        "operationId": "delete_saved_mapping",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "mapping_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The saved mapping's id.",
+              "title": "Mapping Id"
+            },
+            "description": "The saved mapping's id."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when the person has no saved column mapping with the id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "SavedMappingNotFoundError",
+                  "status": 404,
+                  "detail": "You have no saved mapping 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40.",
+                  "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/imports/mappings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "transfer:bundle:import"
+      }
+    },
     "/api/v1/collections": {
       "post": {
         "tags": [
@@ -63204,6 +64561,52 @@
           }
         ]
       },
+      "ConnectedColumnResponse": {
+        "properties": {
+          "column": {
+            "type": "string",
+            "title": "Column",
+            "description": "The column's name in the header row."
+          },
+          "relationship_type": {
+            "type": "string",
+            "title": "Relationship Type",
+            "description": "The connection type's slug."
+          },
+          "item_type": {
+            "type": "string",
+            "title": "Item Type",
+            "description": "The slug of the other item's type."
+          },
+          "row_end": {
+            "$ref": "#/components/schemas/ConnectionEnd",
+            "description": "Which end the row's own item is."
+          },
+          "on_missing": {
+            "$ref": "#/components/schemas/NameLookup",
+            "description": "With no item of that name: `create` one, or `skip` it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "column",
+          "relationship_type",
+          "item_type",
+          "row_end",
+          "on_missing"
+        ],
+        "title": "ConnectedColumnResponse",
+        "description": "A column naming another item each row connects to.",
+        "examples": [
+          {
+            "column": "Label",
+            "item_type": "label",
+            "on_missing": "create",
+            "relationship_type": "released_by",
+            "row_end": "source"
+          }
+        ]
+      },
       "ConnectionColumnEntry": {
         "properties": {
           "column": {
@@ -64524,6 +65927,60 @@
             },
             "kind": "field",
             "label": "Condition"
+          }
+        ]
+      },
+      "CreateSavedMappingRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Name",
+            "description": "Its name, unique among your mappings for the item type, ignoring case."
+          },
+          "item_type": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Item Type",
+            "description": "The slug of the item type its rows become."
+          },
+          "settings": {
+            "$ref": "#/components/schemas/MappingSettingsEntry",
+            "description": "What it keeps."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "item_type",
+          "settings"
+        ],
+        "title": "CreateSavedMappingRequest",
+        "description": "Request body for keeping a mapping by name.",
+        "examples": [
+          {
+            "item_type": "album",
+            "name": "Discogs export",
+            "settings": {
+              "connections": [],
+              "day_month_order": "day_first",
+              "key_field": "catalogue",
+              "list_separator": ",",
+              "mapping": [
+                {
+                  "column": "Title",
+                  "target": "name"
+                },
+                {
+                  "column": "Cat. No.",
+                  "target": "catalogue"
+                },
+                {
+                  "column": "Notes"
+                }
+              ]
+            }
           }
         ]
       },
@@ -69721,6 +71178,198 @@
               "zoom": 9
             },
             "type": "film"
+          }
+        ]
+      },
+      "MappedColumnResponse": {
+        "properties": {
+          "column": {
+            "type": "string",
+            "title": "Column",
+            "description": "The column's name in the header row."
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target",
+            "description": "`name`, `description`, `tags`, a field's key, or null to ignore the column."
+          },
+          "extra": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtraFieldEntry"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The column is kept as each item's own field instead."
+          }
+        },
+        "type": "object",
+        "required": [
+          "column"
+        ],
+        "title": "MappedColumnResponse",
+        "description": "Where one column goes.",
+        "examples": [
+          {
+            "column": "Title",
+            "target": "name"
+          }
+        ]
+      },
+      "MappingSettingsEntry": {
+        "properties": {
+          "mapping": {
+            "items": {
+              "$ref": "#/components/schemas/ColumnMappingEntry"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Mapping",
+            "description": "Where each column goes, by the column's name in the header row."
+          },
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionColumnEntry"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Connections",
+            "description": "Columns that connect each row to another item, found by its name; at most 5."
+          },
+          "list_separator": {
+            "type": "string",
+            "maxLength": 5,
+            "title": "List Separator",
+            "description": "What separates several choices or tags in one cell.",
+            "default": ","
+          },
+          "day_month_order": {
+            "$ref": "#/components/schemas/DayMonthOrder",
+            "description": "Which number of a date written as `03/04/2019` is the day.",
+            "default": "day_first"
+          },
+          "key_field": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Field",
+            "description": "The field or kept detail that recognises rows imported before."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mapping"
+        ],
+        "title": "MappingSettingsEntry",
+        "description": "Where each column goes, and how the file is read and recognised.",
+        "examples": [
+          {
+            "connections": [],
+            "day_month_order": "day_first",
+            "key_field": "catalogue",
+            "list_separator": ",",
+            "mapping": [
+              {
+                "column": "Title",
+                "target": "name"
+              },
+              {
+                "column": "Cat. No.",
+                "target": "catalogue"
+              },
+              {
+                "column": "Notes"
+              }
+            ]
+          }
+        ]
+      },
+      "MappingSettingsResponse": {
+        "properties": {
+          "mapping": {
+            "items": {
+              "$ref": "#/components/schemas/MappedColumnResponse"
+            },
+            "type": "array",
+            "title": "Mapping",
+            "description": "Where each column goes."
+          },
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectedColumnResponse"
+            },
+            "type": "array",
+            "title": "Connections",
+            "description": "Columns that connect each row to another item."
+          },
+          "list_separator": {
+            "type": "string",
+            "title": "List Separator",
+            "description": "What separates several choices or tags in one cell."
+          },
+          "day_month_order": {
+            "$ref": "#/components/schemas/DayMonthOrder",
+            "description": "Which number of a date written as `03/04/2019` is the day."
+          },
+          "key_field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Field",
+            "description": "The field or kept detail that recognises rows imported before."
+          }
+        },
+        "type": "object",
+        "required": [
+          "mapping",
+          "connections",
+          "list_separator",
+          "day_month_order",
+          "key_field"
+        ],
+        "title": "MappingSettingsResponse",
+        "description": "What a saved mapping keeps.",
+        "examples": [
+          {
+            "connections": [],
+            "day_month_order": "day_first",
+            "key_field": "catalogue",
+            "list_separator": ",",
+            "mapping": [
+              {
+                "column": "Title",
+                "target": "name"
+              },
+              {
+                "column": "Cat. No.",
+                "target": "catalogue"
+              },
+              {
+                "column": "Notes"
+              }
+            ]
           }
         ]
       },
@@ -75561,6 +77210,91 @@
           }
         ]
       },
+      "SavedMappingResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "The mapping's id."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Its name."
+          },
+          "item_type": {
+            "type": "string",
+            "title": "Item Type",
+            "description": "The slug of the item type its rows become."
+          },
+          "settings": {
+            "$ref": "#/components/schemas/MappingSettingsResponse",
+            "description": "What it keeps."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When it was saved."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "When it last changed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "item_type",
+          "settings",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "SavedMappingResponse",
+        "description": "A column mapping kept by name, as returned by the API.",
+        "examples": [
+          {
+            "created_at": "2026-12-27T09:00:00Z",
+            "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
+            "item_type": "album",
+            "name": "Discogs export",
+            "settings": {
+              "connections": [],
+              "day_month_order": "day_first",
+              "key_field": "catalogue",
+              "list_separator": ",",
+              "mapping": [
+                {
+                  "column": "Title",
+                  "target": "name"
+                },
+                {
+                  "column": "Cat. No.",
+                  "target": "catalogue"
+                },
+                {
+                  "column": "Notes"
+                }
+              ]
+            },
+            "updated_at": "2026-12-27T09:00:00Z"
+          }
+        ]
+      },
+      "SavedMappingSort": {
+        "type": "string",
+        "enum": [
+          "name",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "SavedMappingSort",
+        "description": "What saved mappings can be sorted by: fields of the response."
+      },
       "SavedSourcePictureResponse": {
         "properties": {
           "asset_id": {
@@ -79630,6 +81364,64 @@
         "examples": [
           {
             "label": "Condition (graded)"
+          }
+        ]
+      },
+      "UpdateSavedMappingRequest": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Its new name."
+          },
+          "settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MappingSettingsEntry"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Replaces everything it kept."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "UpdateSavedMappingRequest",
+        "description": "Request body for changing a mapping. Omitted fields are left as they are.",
+        "examples": [
+          {
+            "name": "Discogs CSV"
+          },
+          {
+            "settings": {
+              "connections": [],
+              "day_month_order": "day_first",
+              "key_field": "catalogue",
+              "list_separator": ",",
+              "mapping": [
+                {
+                  "column": "Title",
+                  "target": "name"
+                },
+                {
+                  "column": "Cat. No.",
+                  "target": "catalogue"
+                },
+                {
+                  "column": "Notes"
+                }
+              ]
+            }
           }
         ]
       },
