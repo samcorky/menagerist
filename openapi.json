@@ -43992,7 +43992,11 @@
                 "example": [
                   {
                     "fit": "partial",
-                    "gone": [],
+                    "gone_connections": [],
+                    "gone_details": [],
+                    "gone_fields": [
+                      "venue"
+                    ],
                     "key_missing": true,
                     "mapping": {
                       "created_at": "2026-12-27T09:00:00Z",
@@ -71577,13 +71581,29 @@
             "title": "Missing Columns",
             "description": "The columns it names that the file does not have."
           },
-          "gone": {
+          "gone_fields": {
             "items": {
               "type": "string"
             },
             "type": "array",
-            "title": "Gone",
-            "description": "The fields it fills and connection types it uses that are gone."
+            "title": "Gone Fields",
+            "description": "The keys of fields it fills that the item type no longer has."
+          },
+          "gone_details": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gone Details",
+            "description": "The titles of columns it keeps as an item's own detail that are now fields of the item type, so cannot be kept so."
+          },
+          "gone_connections": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gone Connections",
+            "description": "The connection types it uses that you no longer have, or whose other item type you no longer have."
           },
           "key_missing": {
             "type": "boolean",
@@ -71596,7 +71616,9 @@
           "mapping",
           "fit",
           "missing_columns",
-          "gone",
+          "gone_fields",
+          "gone_details",
+          "gone_connections",
           "key_missing"
         ],
         "title": "MappingFitResponse",
@@ -71604,7 +71626,11 @@
         "examples": [
           {
             "fit": "partial",
-            "gone": [],
+            "gone_connections": [],
+            "gone_details": [],
+            "gone_fields": [
+              "venue"
+            ],
             "key_missing": true,
             "mapping": {
               "created_at": "2026-12-27T09:00:00Z",

@@ -282,7 +282,9 @@ class MappingFitResponse(BaseModel):
                     "mapping": _MAPPING_EXAMPLE,
                     "fit": "partial",
                     "missing_columns": ["Cat. No."],
-                    "gone": [],
+                    "gone_fields": ["venue"],
+                    "gone_details": [],
+                    "gone_connections": [],
                     "key_missing": True,
                 }
             ]
@@ -298,8 +300,16 @@ class MappingFitResponse(BaseModel):
     missing_columns: list[str] = Field(
         description="The columns it names that the file does not have."
     )
-    gone: list[str] = Field(
-        description="The fields it fills and connection types it uses that are gone."
+    gone_fields: list[str] = Field(
+        description="The keys of fields it fills that the item type no longer has."
+    )
+    gone_details: list[str] = Field(
+        description="The titles of columns it keeps as an item's own detail that are "
+        + "now fields of the item type, so cannot be kept so."
+    )
+    gone_connections: list[str] = Field(
+        description="The connection types it uses that you no longer have, or whose "
+        + "other item type you no longer have."
     )
     key_missing: bool = Field(
         description="Its key column cannot be read, so the key has to be chosen again."
@@ -312,6 +322,8 @@ class MappingFitResponse(BaseModel):
             mapping=SavedMappingResponse.from_domain(found.mapping),
             fit=found.fit,
             missing_columns=list(found.missing_columns),
-            gone=list(found.gone),
+            gone_fields=list(found.gone_fields),
+            gone_details=list(found.gone_details),
+            gone_connections=list(found.gone_connections),
             key_missing=found.key_missing,
         )

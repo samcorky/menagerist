@@ -910,7 +910,7 @@ def test_saved_mappings_say_how_well_they_fit_a_file(instance: Instance) -> None
 
     assert found.status_code == 200, found.text
     assert [
-        (f["mapping"]["name"], f["fit"], f["missing_columns"], f["gone"])
+        (f["mapping"]["name"], f["fit"], f["missing_columns"], f["gone_fields"])
         for f in found.json()
     ] == [
         ("Signatures", "full", [], []),
@@ -954,7 +954,7 @@ def test_a_mapping_for_a_type_you_no_longer_have_is_not_offered(
 
     found = client.get(f"{FILES}/{file_id}/mappings").json()
 
-    assert [(f["mapping"]["name"], f["fit"], f["gone"]) for f in found] == [
+    assert [(f["mapping"]["name"], f["fit"], f["gone_connections"]) for f in found] == [
         ("With signer", "full", []),
         ("Gone connection", "partial", ["dedicated"]),
     ]

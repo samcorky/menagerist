@@ -47,15 +47,20 @@ class Fit(StrEnum):
 class MappingFit:
     """A saved mapping the file can use, and what of it cannot be used.
 
-    `gone` names the fields it fills and the connection types it uses that the item
-    type or the person no longer has. `key_missing` says its key column cannot be
+    What the item type or the person no longer has is named by kind, as a field key, a
+    kept detail and a connection type can share a name: `gone_fields` are the keys
+    of fields it fills, `gone_details` the titles of kept details that are now
+    fields of the type, and `gone_connections` the connection types it uses.
+    `key_missing` says its key column cannot be
     read, so the key has to be chosen again rather than the file imported without.
     """
 
     mapping: SavedMapping
     fit: Fit
     missing_columns: tuple[str, ...]
-    gone: tuple[str, ...]
+    gone_fields: tuple[str, ...]
+    gone_details: tuple[str, ...]
+    gone_connections: tuple[str, ...]
     key_missing: bool
 
 
@@ -77,12 +82,13 @@ def judge(
     if not any(column in headers for column in columns):
         return None
     usable: set[str] = set()
-    gone: list[str] = []
+    gone_fields: list[str] = []
+    gone_details: list[str] = []
     for entry in named:
         if entry.extra is not None:
             clash = entry.extra.key in by_key or entry.extra.key in BUILT_IN_TARGETS
             if clash:
-                gone.append(entry.extra.title)
+                gone_details.append(entry.extra.title)
             elif entry.column in headers:
                 usable.add(entry.extra.key)
             continue
@@ -90,11 +96,11 @@ def judge(
         try:
             check_target(target, by_key)
         except InvalidImportFileError:
-            gone.append(target)
+            gone_fields.append(target)
             continue
         if entry.column in headers:
             usable.add(target)
-    gone.extend(
+    connections = tuple(
         c.relationship_type
         for c in settings.connections
         if c.column in gone_connections
@@ -102,12 +108,15 @@ def judge(
     missing = tuple(dict.fromkeys(c for c in columns if c not in headers))
     key = settings.key_field
     key_missing = key is not None and (key not in usable or key in _NOT_KEYS)
+    gone = gone_fields or gone_details or connections
     whole = not missing and not gone and not key_missing
     return MappingFit(
         mapping=mapping,
         fit=Fit.FULL if whole else Fit.PARTIAL,
         missing_columns=missing,
-        gone=tuple(gone),
+        gone_fields=tuple(gone_fields),
+        gone_details=tuple(gone_details),
+        gone_connections=connections,
         key_missing=key_missing,
     )
 

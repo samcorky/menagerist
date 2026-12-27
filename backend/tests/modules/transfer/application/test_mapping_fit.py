@@ -67,12 +67,14 @@ def test_every_column_and_field_there_is_a_full_fit() -> None:
     )
     fit = judge(mapping, HEADERS, FIELDS)
     assert fit is not None
-    assert (fit.fit, fit.missing_columns, fit.gone, fit.key_missing) == (
-        Fit.FULL,
-        (),
-        (),
-        False,
-    )
+    assert (
+        fit.fit,
+        fit.missing_columns,
+        fit.gone_fields,
+        fit.gone_details,
+        fit.gone_connections,
+        fit.key_missing,
+    ) == (Fit.FULL, (), (), (), (), False)
 
 
 def test_a_kept_column_can_be_the_key() -> None:
@@ -114,7 +116,11 @@ def test_a_field_the_type_no_longer_has_is_gone() -> None:
     fields = FIELDS[1:]
     fit = judge(_mapping(TITLE, CATALOGUE, key="catalogue"), HEADERS, fields)
     assert fit is not None
-    assert (fit.fit, fit.gone, fit.key_missing) == (Fit.PARTIAL, ("catalogue",), True)
+    assert (fit.fit, fit.gone_fields, fit.key_missing) == (
+        Fit.PARTIAL,
+        ("catalogue",),
+        True,
+    )
 
 
 def test_a_kept_column_that_is_now_a_field_of_the_type_is_gone() -> None:
@@ -127,7 +133,7 @@ def test_a_kept_column_that_is_now_a_field_of_the_type_is_gone() -> None:
     )
     fit = judge(_mapping(TITLE, PAPER), HEADERS, fields)
     assert fit is not None
-    assert (fit.fit, fit.gone) == (Fit.PARTIAL, ("Paper",))
+    assert (fit.fit, fit.gone_details, fit.gone_fields) == (Fit.PARTIAL, ("Paper",), ())
 
 
 def test_a_key_that_cannot_recognise_rows_is_missing() -> None:
@@ -142,4 +148,22 @@ def test_a_connection_whose_type_is_gone_is_named() -> None:
     """By its connection type."""
     fit = judge(_mapping(TITLE, connections=(LABEL,)), HEADERS, FIELDS, ["Label"])
     assert fit is not None
-    assert (fit.fit, fit.gone) == (Fit.PARTIAL, ("released_by",))
+    assert (fit.fit, fit.gone_connections, fit.gone_fields) == (
+        Fit.PARTIAL,
+        ("released_by",),
+        (),
+    )
+
+
+def test_a_gone_connection_type_named_like_a_field_leaves_the_field() -> None:
+    """Each kind is named apart, so the page clears only the connected column."""
+    catalogue = ConnectionColumn(
+        column="Label",
+        relationship_type="catalogue",
+        item_type="label",
+        row_end=ConnectionEnd.SOURCE,
+    )
+    mapping = _mapping(TITLE, CATALOGUE, connections=(catalogue,))
+    fit = judge(mapping, HEADERS, FIELDS, ["Label"])
+    assert fit is not None
+    assert (fit.gone_fields, fit.gone_connections) == ((), ("catalogue",))
