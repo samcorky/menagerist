@@ -61,6 +61,17 @@ class PlannedEntityResponse(BaseModel):
                     "source_key": "A14",
                     "deleted": False,
                 },
+                {
+                    "kind": "item",
+                    "ref": "row-15",
+                    "label": "Alien",
+                    "action": "create",
+                    "changed": [],
+                    "kept": [],
+                    "deleted": False,
+                    "namesake_id": "0192f4a8-5c3e-7d21-9a6b-3e8f1c2d4b5b",
+                    "namesake_name": "alien",
+                },
             ]
         }
     )
@@ -99,6 +110,14 @@ class PlannedEntityResponse(BaseModel):
         description="Whether it is left out because you deleted it after importing "
         + "it; sending its `source_key` in `restore` brings it back."
     )
+    namesake_id: uuid.UUID | None = Field(
+        default=None,
+        description="For an item to be created, the id of one you have with the same "
+        + "name, case and accents ignored. It is still created unless left out.",
+    )
+    namesake_name: str | None = Field(
+        default=None, description="That item's name, as it is now."
+    )
 
 
 class PlanBlockerResponse(BaseModel):
@@ -131,6 +150,8 @@ def entities_from_domain(plan: Plan) -> list[PlannedEntityResponse]:
             kept=list(e.kept),
             source_key=e.source_key,
             deleted=e.deleted,
+            namesake_id=e.namesake_id,
+            namesake_name=e.namesake_name,
         )
         for e in plan.entities
     ]

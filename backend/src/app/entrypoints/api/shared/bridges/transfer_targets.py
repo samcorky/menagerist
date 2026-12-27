@@ -761,6 +761,13 @@ class GraphPackTarget:
                 is not None
             )
 
+    async def find_namesakes(
+        self, type_slug: str, names: Sequence[str]
+    ) -> Mapping[str, tuple[uuid.UUID, str]]:
+        """For each of `names`, one of the actor's items of `type_slug` called that."""
+        async with self._stores.read() as repos:
+            return await repos.nodes.namesakes(type_slug, names, scope=self._scope)
+
     async def find_items_by_field(
         self,
         type_slug: str,

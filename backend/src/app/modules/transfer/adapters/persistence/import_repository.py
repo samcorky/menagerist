@@ -96,6 +96,7 @@ def options_to_json(options: ImportOptions) -> dict[str, Any]:
         "connections": [_connection_to_json(c) for c in options.connections],
         "whole_source": options.whole_source,
         "delete_missing": list(options.delete_missing),
+        "leave_out": list(options.leave_out),
     }
 
 
@@ -111,6 +112,7 @@ def options_from_json(data: dict[str, Any]) -> ImportOptions:
         connections=tuple(_connection_from_json(c) for c in data["connections"]),
         whole_source=data.get("whole_source", False),
         delete_missing=tuple(data.get("delete_missing", ())),
+        leave_out=tuple(data.get("leave_out", ())),
     )
 
 

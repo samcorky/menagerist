@@ -51,7 +51,9 @@ class PlannedEntity:
     ones both the person and the source changed, which stay as theirs. `source_key`
     is the key the entity has in its source, if it has one, and `deleted` marks one
     left out because the person deleted it after importing it, which sending its
-    key in `restore` brings back.
+    key in `restore` brings back. An item to be created that shares its name with
+    one the person has names that one in `namesake_id` and `namesake_name`; it is
+    still created unless left out.
     """
 
     kind: EntityKind
@@ -65,6 +67,8 @@ class PlannedEntity:
     kept: tuple[str, ...] = ()
     source_key: str | None = None
     deleted: bool = False
+    namesake_id: uuid.UUID | None = None
+    namesake_name: str | None = None
 
 
 @dataclass(kw_only=True, frozen=True, eq=False)

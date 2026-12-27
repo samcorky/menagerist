@@ -85,6 +85,8 @@ def test_plan_import_and_export_round_trip(shared: Shared) -> None:
                 "kept": [],
                 "source_key": None,
                 "deleted": False,
+                "namesake_id": None,
+                "namesake_name": None,
             }
         ],
         "made_at": None,

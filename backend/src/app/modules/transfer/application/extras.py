@@ -105,7 +105,9 @@ class BundleExtras:
     item of that name), which applying reads. `restore` lists the source keys of
     items and connections deleted after an earlier import that are to be created
     again. `delete` lists the source keys of items the source no longer holds that
-    are to be deleted.
+    are to be deleted. With `namesakes`, an item row to be created that shares its
+    name with one the person has says so; `leave_out` lists the refs of item rows
+    the person chose not to create.
     """
 
     adoptions: Mapping[Key, Adoption] = field(default_factory=dict)
@@ -123,6 +125,8 @@ class BundleExtras:
     updates: dict[str, ItemUpdate] = field(default_factory=dict)
     restore: frozenset[str] = frozenset()
     delete: frozenset[str] = frozenset()
+    namesakes: bool = False
+    leave_out: frozenset[str] = frozenset()
 
 
 class RunLedger:

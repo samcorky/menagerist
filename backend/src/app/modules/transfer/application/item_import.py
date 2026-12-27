@@ -42,6 +42,7 @@ from app.modules.transfer.application.picture_attacher import (
     check_files,
 )
 from app.modules.transfer.application.pipeline import (
+    LEFT_OUT_BY_YOU,
     AppliedBundle,
     apply_bundle,
     plan_bundle,
@@ -126,7 +127,8 @@ class ItemImportRequest:
     that are to be created again. Each of `connections` joins every row to an item
     its column names. With `whole_source`, the file is everything the source has, so
     items imported earlier that it no longer holds are listed, and those whose keys are
-    in `delete_missing` are deleted (moved to Recently deleted).
+    in `delete_missing` are deleted (moved to Recently deleted). `leave_out` holds
+    the refs of rows (`row-12`) not to create.
     """
 
     data: bytes
@@ -139,6 +141,7 @@ class ItemImportRequest:
     connections: tuple[ConnectionColumn, ...] = ()
     whole_source: bool = False
     delete_missing: tuple[str, ...] = ()
+    leave_out: tuple[str, ...] = ()
     # What was zipped with the file; None for a CSV on its own.
     zipped: ZippedFiles | None = None
 
@@ -615,8 +618,32 @@ class _Importer:
             addresses,
             request.whole_source,
         )
-        listed = [(p.row, f"Row {p.row}, {p.field}: {p.message}.") for p in problems]
-        rows = [item for item in bundle.items if item.lookup is None]
+        plan = await plan_bundle(
+            bundle, self.presets, self.graph, clash=ClashPolicy.SKIP, extras=extras
+        )
+        # A row left out is not written, so what is wrong with it does not matter. A
+        # row with a bad cell has no item to plan, so it counts as left out too.
+        written = {
+            e.ref
+            for e in plan.entities
+            if e.kind is EntityKind.ITEM
+            and not (e.action is PlanAction.SKIP and e.reason == LEFT_OUT_BY_YOU)
+        }
+        skip = {
+            int(ref.removeprefix("row-"))
+            for ref in request.leave_out
+            if ref not in written and ref.removeprefix("row-").isdigit()
+        }
+        listed = [
+            (p.row, f"Row {p.row}, {p.field}: {p.message}.")
+            for p in problems
+            if p.row not in skip
+        ]
+        rows = [
+            item
+            for item in bundle.items
+            if item.lookup is None and int(item.ref.removeprefix("row-")) not in skip
+        ]
         await progress.start("check", total=len(rows))
         for item in rows:
             await progress.advance()
@@ -627,15 +654,12 @@ class _Importer:
                 {k: v for k, v in item.attributes.items() if k not in own},
             )
             listed.extend((number, f"Row {number}, {text}.") for text in found)
-        plan = await plan_bundle(
-            bundle, self.presets, self.graph, clash=ClashPolicy.SKIP, extras=extras
-        )
         blockers = _blockers([text for _, text in sorted(listed, key=lambda e: e[0])])
         pictures, report = (
             ([], None)
             if zipped is None
             else find_pictures(
-                table, picture_columns, zipped.files, request.list_separator
+                table, picture_columns, zipped.files, request.list_separator, skip
             )
         )
         return (
@@ -664,6 +688,8 @@ def _link_extras(
         owner_id=actor.id,
         restore=frozenset(request.restore),
         delete=frozenset(request.delete_missing),
+        namesakes=True,
+        leave_out=frozenset(request.leave_out),
     )
 
 

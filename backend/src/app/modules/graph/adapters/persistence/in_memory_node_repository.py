@@ -695,6 +695,20 @@ class InMemoryNodeRepository:
         )
         return found[:limit]
 
+    async def namesakes(
+        self,
+        type_slug: str,
+        names: Sequence[str],
+        *,
+        scope: ContentFilter,
+    ) -> dict[str, tuple[uuid.UUID, str]]:
+        """For each of `names`, one live node of `type_slug` called that."""
+        found: dict[str, tuple[uuid.UUID, str]] = {}
+        for node in sorted(self._visible(scope), key=lambda n: n.id):
+            if node.type == type_slug:
+                found.setdefault(fold(node.name), (node.id, node.name))
+        return {name: found[fold(name)] for name in names if fold(name) in found}
+
     async def ids_with_name(
         self,
         type_slug: str,

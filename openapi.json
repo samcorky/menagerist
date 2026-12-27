@@ -67024,6 +67024,16 @@
             "maxItems": 10000,
             "title": "Delete Missing",
             "description": "Keys of items listed as `missing` that are to be deleted. They move to Recently deleted. Keys not listed as missing are ignored, and none is honoured without `whole_source`."
+          },
+          "leave_out": {
+            "items": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "type": "array",
+            "maxItems": 10000,
+            "title": "Leave Out",
+            "description": "Refs of rows not to create, such as `row-12`, for example ones that share a name with an item you have (`namesake_name`). A row recognised by its key is not affected."
           }
         },
         "additionalProperties": false,
@@ -73144,6 +73154,31 @@
             "type": "boolean",
             "title": "Deleted",
             "description": "Whether it is left out because you deleted it after importing it; sending its `source_key` in `restore` brings it back."
+          },
+          "namesake_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Namesake Id",
+            "description": "For an item to be created, the id of one you have with the same name, case and accents ignored. It is still created unless left out."
+          },
+          "namesake_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Namesake Name",
+            "description": "That item's name, as it is now."
           }
         },
         "type": "object",
@@ -73185,6 +73220,17 @@
             "reason": "The source has changed it since it was imported.",
             "ref": "row-14",
             "source_key": "A14"
+          },
+          {
+            "action": "create",
+            "changed": [],
+            "deleted": false,
+            "kept": [],
+            "kind": "item",
+            "label": "Alien",
+            "namesake_id": "0192f4a8-5c3e-7d21-9a6b-3e8f1c2d4b5b",
+            "namesake_name": "alien",
+            "ref": "row-15"
           }
         ]
       },

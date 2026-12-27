@@ -2,10 +2,10 @@
 
 from dataclasses import asdict
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Annotated, Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.entrypoints.api.shared.progress_schemas import (
     SNAPSHOT_EXAMPLE,
@@ -138,6 +138,13 @@ class ImportOptionsBody(RequestModel):
         + "none is honoured without `whole_source`.",
         max_length=10_000,
     )
+    leave_out: list[Annotated[str, StringConstraints(max_length=50)]] = Field(
+        default_factory=list,
+        description="Refs of rows not to create, such as `row-12`, for example ones "
+        + "that share a name with an item you have (`namesake_name`). A row "
+        + "recognised by its key is not affected.",
+        max_length=10_000,
+    )
 
     def to_domain(self) -> ImportOptions:
         """The options the import reads."""
@@ -151,6 +158,7 @@ class ImportOptionsBody(RequestModel):
             connections=tuple(c.to_domain() for c in self.connections),
             whole_source=self.whole_source,
             delete_missing=tuple(self.delete_missing),
+            leave_out=tuple(self.leave_out),
         )
 
 

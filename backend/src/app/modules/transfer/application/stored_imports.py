@@ -113,6 +113,7 @@ def import_request(
         connections=options.connections,
         whole_source=options.whole_source,
         delete_missing=options.delete_missing,
+        leave_out=options.leave_out,
         zipped=zipped,
     )
 
