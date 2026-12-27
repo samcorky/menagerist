@@ -73,6 +73,9 @@ jobs:
       - name: Show the summary
         if: steps.diff.outputs.changed == 'true'
         run: |
+          # oasdiff heads it "API Changelog <base version> vs. <revision version>", and the
+          # schema's version never changes, so the heading says nothing.
+          if [ -f changelog.md ]; then sed -i '/^# API Changelog /d' changelog.md; fi
           {
             echo "## API changes"
             echo
