@@ -73,7 +73,7 @@ repos:
         name: validate pyproject.toml files
 
   - repo: https://github.com/renovatebot/pre-commit-hooks
-    rev: 62f3875c9518c85cd901d10dd43a8417f1bcb26a # frozen: 45.54.0
+    rev: 798ff96ad12f573a5a594a3759c003d339179c17 # frozen: 45.55.0
     hooks:
       - id: renovate-config-validator
         name: Validate Renovate Config
