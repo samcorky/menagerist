@@ -1,6 +1,6 @@
 {
   "format": "menagerist-example-pack",
-  "version": 11,
+  "version": 12,
   "id": "movies",
   "relationship_types": [
     {
@@ -266,6 +266,50 @@
             "x-menagerist": {
               "kind": "text"
             }
+          },
+          "location": {
+            "title": "Location",
+            "type": "object",
+            "properties": {
+              "lat": {
+                "title": "Latitude",
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "lon": {
+                "title": "Longitude",
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              },
+              "label": {
+                "title": "Place",
+                "type": "string"
+              },
+              "source": {
+                "title": "Source",
+                "type": "string",
+                "enum": [
+                  "typed",
+                  "device",
+                  "lookup",
+                  "photo"
+                ]
+              },
+              "accuracy_m": {
+                "title": "Accuracy in metres",
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "x-menagerist": {
+              "kind": "location"
+            }
           }
         },
         "x-menagerist": {
@@ -273,6 +317,9 @@
           "layout": [
             {
               "key": "city"
+            },
+            {
+              "key": "location"
             }
           ],
           "required": [],
@@ -666,7 +713,12 @@
       "name": "The Regent Picture House",
       "description": "A single-screen cinema with a velvet curtain and a very loud heater.",
       "attributes": {
-        "city": "Huddersfield"
+        "city": "Huddersfield",
+        "location": {
+          "lat": 53.6458,
+          "lon": -1.785,
+          "label": "Huddersfield"
+        }
       }
     },
     {
@@ -675,7 +727,12 @@
       "name": "Dockside Multiplex",
       "description": "Eight screens and one working popcorn machine.",
       "attributes": {
-        "city": "Hull"
+        "city": "Hull",
+        "location": {
+          "lat": 53.74,
+          "lon": -0.329,
+          "label": "Hull"
+        }
       }
     },
     {
@@ -690,7 +747,12 @@
       "name": "Northern Film and Comic Fair",
       "description": "A weekend of stalls, queues and slightly damp carpets.",
       "attributes": {
-        "city": "Leeds"
+        "city": "Leeds",
+        "location": {
+          "lat": 53.8008,
+          "lon": -1.543,
+          "label": "Leeds"
+        }
       }
     },
     {
@@ -1147,6 +1209,36 @@
       "mapping": {
         "name": "name",
         "biography": "description"
+      }
+    }
+  ],
+  "views": [
+    {
+      "ref": "viewings-by-film",
+      "name": "Viewings by film",
+      "kind": "timeline",
+      "setup": {
+        "type": "movies-viewing",
+        "field": {
+          "on": "item",
+          "key": "date"
+        },
+        "lanes": {
+          "by": "related",
+          "relationship": "movies-of",
+          "direction": "out",
+          "layout": "columns",
+          "order": "busiest",
+          "shown": []
+        }
+      }
+    },
+    {
+      "ref": "cinemas-map",
+      "name": "Cinemas on the map",
+      "kind": "map",
+      "setup": {
+        "type": "movies-place"
       }
     }
   ]

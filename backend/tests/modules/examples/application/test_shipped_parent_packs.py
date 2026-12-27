@@ -110,6 +110,7 @@ def _install(world: World, pack_id: str) -> InstallExamplePack:
         world.collections,
         world.covers,
         InMemoryTypeSourceTarget(),
+        views=world.views,
     )
 
 
@@ -193,6 +194,7 @@ async def test_installing_makes_the_subtypes_and_removing_takes_them_all(
         world.graph,
         world.collections,
         world.covers,
+        views=world.views,
     ).handle(UninstallExamplePackCommand(pack_id=pack_id), world.actor)
 
     assert await _node_types(world) == {}
@@ -227,6 +229,7 @@ async def test_the_royal_family_pack_groups_its_connections_under_family(
         world.graph,
         world.collections,
         world.covers,
+        views=world.views,
     ).handle(UninstallExamplePackCommand(pack_id="royal-family"), world.actor)
     left = await world.graph_repos.edge_types.list(
         scope=scope, page=PageRequest(limit=50)

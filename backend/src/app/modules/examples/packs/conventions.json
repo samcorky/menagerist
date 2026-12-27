@@ -1,6 +1,6 @@
 {
   "format": "menagerist-example-pack",
-  "version": 11,
+  "version": 12,
   "id": "conventions",
   "relationship_types": [
     {
@@ -377,6 +377,50 @@
             "x-menagerist": {
               "kind": "choice"
             }
+          },
+          "location": {
+            "title": "Location",
+            "type": "object",
+            "properties": {
+              "lat": {
+                "title": "Latitude",
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "lon": {
+                "title": "Longitude",
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              },
+              "label": {
+                "title": "Place",
+                "type": "string"
+              },
+              "source": {
+                "title": "Source",
+                "type": "string",
+                "enum": [
+                  "typed",
+                  "device",
+                  "lookup",
+                  "photo"
+                ]
+              },
+              "accuracy_m": {
+                "title": "Accuracy in metres",
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "x-menagerist": {
+              "kind": "location"
+            }
           }
         },
         "x-menagerist": {
@@ -387,6 +431,9 @@
             },
             {
               "key": "city"
+            },
+            {
+              "key": "location"
             },
             {
               "key": "kind"
@@ -549,7 +596,12 @@
       "attributes": {
         "date": "2018-05-19",
         "city": "Hull",
-        "kind": "Convention"
+        "kind": "Convention",
+        "location": {
+          "lat": 53.7443,
+          "lon": -0.3326,
+          "label": "Hull"
+        }
       }
     },
     {
@@ -559,7 +611,12 @@
       "attributes": {
         "date": "2019-09-14",
         "city": "Leeds",
-        "kind": "Convention"
+        "kind": "Convention",
+        "location": {
+          "lat": 53.7997,
+          "lon": -1.5492,
+          "label": "Leeds"
+        }
       }
     },
     {
@@ -569,7 +626,12 @@
       "attributes": {
         "date": "2022-06-04",
         "city": "Birmingham",
-        "kind": "Convention"
+        "kind": "Convention",
+        "location": {
+          "lat": 52.4796,
+          "lon": -1.9026,
+          "label": "Birmingham"
+        }
       }
     },
     {
@@ -579,7 +641,12 @@
       "attributes": {
         "date": "2023-10-28",
         "city": "London",
-        "kind": "Convention"
+        "kind": "Convention",
+        "location": {
+          "lat": 51.5072,
+          "lon": -0.1276,
+          "label": "London"
+        }
       }
     },
     {
@@ -589,7 +656,12 @@
       "attributes": {
         "date": "2024-03-09",
         "city": "Manchester",
-        "kind": "Signing session"
+        "kind": "Signing session",
+        "location": {
+          "lat": 53.4808,
+          "lon": -2.2426,
+          "label": "Manchester"
+        }
       }
     },
     {
@@ -599,7 +671,12 @@
       "attributes": {
         "date": "2025-04-12",
         "city": "Liverpool",
-        "kind": "Collectors fair"
+        "kind": "Collectors fair",
+        "location": {
+          "lat": 53.4084,
+          "lon": -2.9916,
+          "label": "Liverpool"
+        }
       }
     },
     {
@@ -1347,6 +1424,36 @@
             }
           ]
         }
+      }
+    }
+  ],
+  "views": [
+    {
+      "ref": "signings-by-guest",
+      "name": "Signings by guest",
+      "kind": "timeline",
+      "setup": {
+        "type": "conventions-signature",
+        "field": {
+          "on": "item",
+          "key": "signed_on"
+        },
+        "lanes": {
+          "by": "related",
+          "relationship": "conventions-signed-by",
+          "direction": "out",
+          "layout": "bands",
+          "order": "busiest",
+          "shown": []
+        }
+      }
+    },
+    {
+      "ref": "conventions-map",
+      "name": "Conventions on the map",
+      "kind": "map",
+      "setup": {
+        "type": "conventions-event"
       }
     }
   ]

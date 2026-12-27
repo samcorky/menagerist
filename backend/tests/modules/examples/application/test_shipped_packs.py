@@ -26,7 +26,7 @@ from app.modules.examples.application.uninstall_example_pack import (
     UninstallExamplePack,
     UninstallExamplePackCommand,
 )
-from app.modules.transfer.domain.bundle import preset_refs
+from app.modules.transfer.domain.bundle import BundleItemType, preset_refs
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.content_filter import ContentFilter
 from app.shared_kernel.paging import PageRequest
@@ -221,6 +221,9 @@ async def test_pack_installs_and_removes_cleanly(
     for base_id in reversed(required):
         await _uninstall(world, base_id)
     assert await _live_counts(world) == [0] * 6, f"{pack_id}: entities remain"
+    assert (
+        await world.view_repos.views.list_every(scope=ContentFilter.everyone()) == []
+    ), f"{pack_id}: views remain"
     for base_id in required:
         await _install(world, base_id)
     reinstalled = await _install(world, pack_id)
@@ -259,6 +262,46 @@ async def test_pack_collections_use_known_items_and_unique_names(pack_id: str) -
             assert ref in item_refs, f"{pack_id}: '{collection.ref}' names '{ref}'"
     names = [c.name for c in pack.collections]
     assert len(set(names)) == len(names), f"{pack_id}: duplicate collection name"
+
+
+@pytest.mark.parametrize("pack_id", _PACK_IDS)
+async def test_pack_views_name_what_the_pack_has(pack_id: str) -> None:
+    """A slug or key no type has would save a view that shows nothing."""
+    pack = await _load(pack_id)
+    packs = [pack, *(await _required(pack)).values()]
+    # A subtype has its parent's fields too; a parent is always in the same pack.
+    fields_of: dict[str, dict[str, Any]] = {}
+    for p in packs:
+        by_ref = {t.ref: t for t in p.item_types}
+        for t in p.item_types:
+            parent = by_ref.get(t.parent) if t.parent is not None else None
+            fields_of[t.slug] = {**_fields(parent), **_fields(t)}
+    connections = {t.slug for p in packs for t in p.relationship_types}
+    names = [v.name for v in pack.views]
+    assert len(set(names)) == len(names), f"{pack_id}: duplicate view name"
+    for view in pack.views:
+        where = f"{pack_id}: view '{view.ref}'"
+        setup = dict(view.setup)
+        assert setup.get("type") in (None, *fields_of), f"{where} type"
+        fields = fields_of.get(setup.get("type") or "", {})
+        assert setup.get("connection") in (None, *connections), f"{where} connection"
+        lanes = setup.get("lanes") or {}
+        assert lanes.get("relationship") in (None, *connections), f"{where} lanes"
+        if view.kind == "timeline" and "field" in setup:
+            assert setup["field"]["key"] in fields, f"{where} date field"
+        if view.kind == "map":
+            kinds = {_kind(f) for f in fields.values()}
+            assert "location" in kinds, f"{where} shows a type with no location"
+
+
+def _fields(item_type: BundleItemType | None) -> dict[str, Any]:
+    schema = item_type.attributes_schema if item_type is not None else None
+    return dict((schema or {}).get("properties", {}))
+
+
+def _kind(field: dict[str, Any]) -> str | None:
+    kind = field.get("x-menagerist", {}).get("kind")
+    return kind if isinstance(kind, str) else None
 
 
 @pytest.mark.parametrize("pack_id", _PACK_IDS)

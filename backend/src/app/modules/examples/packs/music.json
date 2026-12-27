@@ -1,6 +1,6 @@
 {
   "format": "menagerist-example-pack",
-  "version": 11,
+  "version": 12,
   "id": "music",
   "presets": [
     {
@@ -415,6 +415,22 @@
             "x-menagerist": {
               "kind": "url"
             }
+          },
+          "members": {
+            "title": "Members",
+            "x-menagerist": {
+              "kind": "computed",
+              "result": "number",
+              "expression": {
+                "v": 1,
+                "expr": {
+                  "op": "related",
+                  "fn": "count",
+                  "relationship": "music-member-of",
+                  "direction": "in"
+                }
+              }
+            }
           }
         },
         "x-menagerist": {
@@ -425,6 +441,9 @@
             },
             {
               "key": "website"
+            },
+            {
+              "key": "members"
             }
           ],
           "required": [],
@@ -432,6 +451,9 @@
             "card": [
               {
                 "key": "started"
+              },
+              {
+                "key": "members"
               }
             ]
           }
@@ -527,6 +549,50 @@
             "x-menagerist": {
               "kind": "url"
             }
+          },
+          "location": {
+            "title": "Location",
+            "type": "object",
+            "properties": {
+              "lat": {
+                "title": "Latitude",
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "lon": {
+                "title": "Longitude",
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              },
+              "label": {
+                "title": "Place",
+                "type": "string"
+              },
+              "source": {
+                "title": "Source",
+                "type": "string",
+                "enum": [
+                  "typed",
+                  "device",
+                  "lookup",
+                  "photo"
+                ]
+              },
+              "accuracy_m": {
+                "title": "Accuracy in metres",
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "x-menagerist": {
+              "kind": "location"
+            }
           }
         },
         "x-menagerist": {
@@ -534,6 +600,9 @@
           "layout": [
             {
               "key": "city"
+            },
+            {
+              "key": "location"
             },
             {
               "key": "website"
@@ -635,7 +704,12 @@
       "description": "A small independent venue in Sheffield with a sticky floor and excellent sound.",
       "attributes": {
         "city": "Sheffield",
-        "website": "https://lamplighter.example"
+        "website": "https://lamplighter.example",
+        "location": {
+          "lat": 53.3811,
+          "lon": -1.4701,
+          "label": "Sheffield"
+        }
       }
     },
     {
@@ -645,7 +719,12 @@
       "description": "A former working men's club in Leeds, still with the original bar and a very good raffle.",
       "attributes": {
         "city": "Leeds",
-        "website": "https://cobblessocial.example"
+        "website": "https://cobblessocial.example",
+        "location": {
+          "lat": 53.795,
+          "lon": -1.556,
+          "label": "Leeds"
+        }
       }
     },
     {
@@ -1078,6 +1157,36 @@
         "birth_date": "started",
         "formed": "started",
         "website": "website"
+      }
+    }
+  ],
+  "views": [
+    {
+      "ref": "gigs-by-artist",
+      "name": "Gigs by artist",
+      "kind": "timeline",
+      "setup": {
+        "type": "music-gig",
+        "field": {
+          "on": "item",
+          "key": "date"
+        },
+        "lanes": {
+          "by": "related",
+          "relationship": "music-featured",
+          "direction": "out",
+          "layout": "columns",
+          "order": "busiest",
+          "shown": []
+        }
+      }
+    },
+    {
+      "ref": "venues-map",
+      "name": "Venues on the map",
+      "kind": "map",
+      "setup": {
+        "type": "music-venue"
       }
     }
   ]

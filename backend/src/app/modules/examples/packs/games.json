@@ -1,6 +1,6 @@
 {
   "format": "menagerist-example-pack",
-  "version": 11,
+  "version": 12,
   "id": "games",
   "relationship_types": [
     {
@@ -1316,6 +1316,28 @@
               }
             }
           ]
+        }
+      }
+    }
+  ],
+  "views": [
+    {
+      "ref": "nights-by-player",
+      "name": "Game nights by player",
+      "kind": "timeline",
+      "setup": {
+        "type": "games-night",
+        "field": {
+          "on": "item",
+          "key": "date"
+        },
+        "lanes": {
+          "by": "related",
+          "relationship": "games-came-to",
+          "direction": "in",
+          "layout": "columns",
+          "order": "busiest",
+          "shown": []
         }
       }
     }

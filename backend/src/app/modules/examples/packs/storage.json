@@ -1,6 +1,6 @@
 {
   "format": "menagerist-example-pack",
-  "version": 11,
+  "version": 12,
   "id": "storage",
   "requires": [
     "games"
@@ -221,6 +221,22 @@
           ]
         }
       }
+    }
+  ],
+  "views": [
+    {
+      "ref": "where-things-are",
+      "name": "Where things are",
+      "kind": "connections",
+      "setup": {
+        "connection": "storage-located-in",
+        "steps": 3,
+        "display": {
+          "names": "always",
+          "arrows": true
+        }
+      },
+      "start": "study"
     }
   ]
 }

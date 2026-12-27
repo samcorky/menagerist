@@ -94,6 +94,7 @@ class Rig:
             self.target,
             self.world.covers,
             InMemoryTypeSourceTarget(),
+            views=self.world.views,
         ).handle(InstallExamplePackCommand(pack_id=pack_id), self.world.actor)
 
     async def uninstall(self, pack_id: str) -> None:
@@ -106,6 +107,7 @@ class Rig:
             self.world.graph,
             self.target,
             self.world.covers,
+            views=self.world.views,
         ).handle(UninstallExamplePackCommand(pack_id=pack_id), self.world.actor)
 
     async def collections(self) -> dict[str, tuple[CollectionKind, dict[str, object]]]:

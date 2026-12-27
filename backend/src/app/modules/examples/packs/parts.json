@@ -149,6 +149,36 @@
             "x-menagerist": {
               "kind": "text"
             }
+          },
+          "stock_value": {
+            "title": "Stock value (\u00a3)",
+            "x-menagerist": {
+              "kind": "computed",
+              "result": "number",
+              "expression": {
+                "v": 1,
+                "expr": {
+                  "op": "call",
+                  "fn": "multiply",
+                  "args": [
+                    {
+                      "op": "field",
+                      "key": "in_stock"
+                    },
+                    {
+                      "op": "call",
+                      "fn": "amount",
+                      "args": [
+                        {
+                          "op": "field",
+                          "key": "typical_price"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "x-menagerist": {
@@ -165,6 +195,9 @@
             },
             {
               "key": "typical_price"
+            },
+            {
+              "key": "stock_value"
             },
             {
               "key": "datasheet"
