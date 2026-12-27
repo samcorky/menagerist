@@ -21,6 +21,7 @@ import {
 	moreLine,
 	pathTo,
 	periodName,
+	readDetails,
 	readField,
 	readPeriod,
 	timelineChoices,
@@ -174,6 +175,18 @@ describe('the connections under an event', () => {
 		expect(kindKey({ type: 'at', outgoing: false })).toBe('from:at');
 		expect(moreLine(3, 3)).toBeNull();
 		expect(moreLine(3, 1204)).toBe('and 1,201 more');
+	});
+
+	it('are read from an address, each once, without what makes no sense', () => {
+		expect(readDetails('to:at,from:signed-by,to:at,up:x,to:,bare,from:a:b')).toEqual([
+			{ type: 'at', outgoing: true },
+			{ type: 'signed-by', outgoing: false },
+			{ type: 'a:b', outgoing: false }
+		]);
+		expect(readDetails(null)).toEqual([]);
+		expect(timelineChoices(new URLSearchParams('details=to:at')).details).toEqual([
+			{ type: 'at', outgoing: true }
+		]);
 	});
 
 	it('are every kind but some, or only some, ticked one at a time', () => {

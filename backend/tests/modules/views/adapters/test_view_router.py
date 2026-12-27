@@ -88,6 +88,10 @@ def test_a_timeline_comes_back_as_it_was_sent(api: Api) -> None:
         "field": {"on": "connection", "key": "signed_on", "sub_key": ""},
         "within": "2020s",
         "oldest_first": True,
+        "connections": [
+            {"type": "at", "outgoing": True},
+            {"type": "signed-by", "outgoing": False},
+        ],
     }
     body = api.client.post(BASE, json={"name": "Signings", "setup": setup}).json()
     assert (body["setup"], body["warnings"]) == (setup, [])
@@ -104,6 +108,7 @@ def test_a_timeline_comes_back_as_it_was_sent(api: Api) -> None:
         "field": None,
         "within": None,
         "oldest_first": False,
+        "connections": None,
     }
 
 
@@ -165,6 +170,8 @@ def test_a_connections_map_has_every_choice_filled_in(api: Api) -> None:
         {"kind": "calendar"},
         {"kind": "timeline", "field": {"on": "person", "key": "born"}},
         {"kind": "timeline", "steps": 2},
+        {"kind": "timeline", "connections": [{"type": "at", "extra": 1}]},
+        {"kind": "timeline", "connections": [{"type": "x"}] * 101},
         {"kind": "map", "steps": 2},
         {"kind": "map", "position": {"longitude": 181, "latitude": 0, "zoom": 1}},
         {"kind": "connections", "steps": 4},

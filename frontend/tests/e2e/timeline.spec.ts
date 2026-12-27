@@ -191,6 +191,18 @@ test('timeline: a page of Explore, kept by name', async ({ page, request }) => {
 	await expect(page).toHaveURL(/period=2010s/);
 	await page.goBack();
 	await expect(line).toHaveText('3 dates');
+	// Who signed the poster, said under its printing.
+	await page.getByRole('button', { name: 'Details' }).click();
+	await page.getByRole('menu').getByRole('menuitemcheckbox', { name: 'Signed by' }).click();
+	await page.keyboard.press('Escape');
+	await expect(page).toHaveURL(new RegExp(`details=to(:|%3A)signed-${slug}`));
+	const printed = page.locator('ol').getByRole('listitem').filter({ hasText: 'Printed' });
+	// In the order they were connected.
+	await expect(printed.getByTestId('event-connections')).toHaveText(
+		new RegExp(`^\\s*Signed by Sigourney Weaver ${word}, Ridley Scott ${word}\\s*$`)
+	);
+	await expect(page.getByRole('button', { name: 'Details (1)' })).toBeVisible();
+	await shoot(page, 'explore-details');
 	await page.getByRole('combobox', { name: 'Which dates' }).selectOption('Signed on');
 	await page.getByRole('button', { name: 'Newest first' }).click();
 	await expect(line).toHaveText('2 dates');
@@ -215,6 +227,7 @@ test('timeline: a page of Explore, kept by name', async ({ page, request }) => {
 	const events = page.locator('ol').getByRole('listitem');
 	await expect(events.first()).toContainText('Ridley Scott');
 	await shoot(page, 'saved-timeline');
+	await expect(page.getByRole('button', { name: 'Details (1)' })).toBeVisible();
 	const bar = page.getByRole('region', { name: 'Changed view' });
 	await expect(bar).toHaveCount(0);
 	await page.getByRole('button', { name: 'Oldest first' }).click();

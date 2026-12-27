@@ -22,16 +22,20 @@
 	import { fetchAllEdgeTypes } from '$lib/edge-types';
 	import { PagedList } from '$lib/paged-list.svelte';
 	import type { Query } from '$lib/query/types';
+	import DetailsMenu from './details-menu.svelte';
+	import { connectionParams } from './details';
 	import TimelineChart from './timeline-chart.svelte';
 	import TimelineEvents from './timeline-events.svelte';
 	import {
 		barsFor,
+		choiceParams,
 		countLine,
 		countWithin,
 		fieldChoices,
 		pathTo,
 		periodName,
 		readField,
+		readDetails,
 		readPeriod,
 		spanOf,
 		undatedLine,
@@ -65,6 +69,8 @@
 	const within = $derived(readPeriod(choices.within));
 	const field = $derived(readField(choices.field));
 	const order = $derived(choices.oldestFirst ? ('asc' as const) : ('desc' as const));
+	// As a string, so that the same kinds read again are not taken for others.
+	const details = $derived(choiceParams(choices).details);
 
 	// Whose dates, as one string so that they are read again only when that changes.
 	const whose = $derived(JSON.stringify({ query: { v: query.v, where: query.where }, field }));
@@ -113,12 +119,18 @@
 		};
 	});
 
-	type Asked = { whose: string; within: string | null; order: 'asc' | 'desc' };
+	type Asked = {
+		whose: string;
+		within: string | null;
+		order: 'asc' | 'desc';
+		details: string;
+	};
 	const list = new PagedList<TimelineEventResponse, Asked>(async ({ after, params }) => {
 		const { data, error, response } = await listTimeline({
 			body: {
 				...JSON.parse(params.whose),
 				...spanOf(params.within),
+				...connectionParams({ every: false, kinds: readDetails(params.details) }),
 				order: params.order,
 				cursor: after,
 				limit: 50
@@ -129,7 +141,7 @@
 	$effect(() => {
 		void changes;
 		void attempt;
-		void list.load({ whose, within, order }, { keepRows: true });
+		void list.load({ whose, within, order, details }, { keepRows: true });
 	});
 
 	// The rows stay while others are read; if those would not load, they are not what was chosen.
@@ -137,7 +149,8 @@
 		list.rowsFor !== null &&
 			(list.rowsFor.whose !== whose ||
 				list.rowsFor.within !== within ||
-				list.rowsFor.order !== order)
+				list.rowsFor.order !== order ||
+				list.rowsFor.details !== details)
 	);
 	const listFailed = $derived(list.failed || (list.nextFailed && outdated));
 
@@ -211,6 +224,12 @@
 				{/each}
 			</NativeSelect.Root>
 		{/if}
+		<DetailsMenu
+			whose={JSON.parse(whose)}
+			shown={{ every: false, kinds: choices.details }}
+			{relationships}
+			onchange={(next) => choose({ details: next.kinds })}
+		/>
 		<Button
 			variant="outline"
 			class="pointer-coarse:h-11"

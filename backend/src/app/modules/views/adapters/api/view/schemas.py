@@ -53,6 +53,7 @@ _TIMELINE_EXAMPLE: dict[str, Any] = {
     "field": {"on": "connection", "key": "signed_on", "sub_key": ""},
     "within": "2020s",
     "oldest_first": True,
+    "connections": [{"type": "at", "outgoing": True}],
 }
 _VIEW_EXAMPLE: dict[str, Any] = {
     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
@@ -182,6 +183,19 @@ class ViewTimelineField(RequestModel):
     )
 
 
+class ViewConnectionKind(RequestModel):
+    """A kind of connection said under a timeline's events."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [_TIMELINE_EXAMPLE["connections"][0]]}
+    )
+
+    type: str = Field(description="The slug of the connection type.", max_length=200)
+    outgoing: bool = Field(
+        default=True, description="Whether it goes from the item to another."
+    )
+
+
 class TimelineViewSetup(_WhatIsShown):
     """A timeline as it was saved."""
 
@@ -197,6 +211,12 @@ class TimelineViewSetup(_WhatIsShown):
         pattern=r"^([0-9]{3}0s|[0-9]{4}(-(0[1-9]|1[0-2]))?)$",
     )
     oldest_first: bool = Field(default=False, description="Which way it reads.")
+    connections: list[ViewConnectionKind] | None = Field(
+        default=None,
+        description="The kinds of connection said under each event, in order; "
+        + "none if null.",
+        max_length=100,
+    )
 
 
 type AnySetup = MapViewSetup | ConnectionsViewSetup | TimelineViewSetup

@@ -14,7 +14,7 @@ import { readSteps } from '$lib/connections-map/words';
 import { DISPLAY, type Display } from '$lib/connections-map/display';
 import { FILTER_PARAM, filterToken, readFilter } from '$lib/query/items-page';
 import { countConditions } from '$lib/query/tree';
-import { readField, timelineChoices } from '$lib/timeline/words';
+import { kindKey, readField, timelineChoices } from '$lib/timeline/words';
 import type { Query } from '$lib/query/types';
 
 // Saved views of Explore: a map, connections map or timeline set up and kept by name. A page of Explore
@@ -79,6 +79,12 @@ export function paramsOf(setup: ViewSetup): URLSearchParams {
 		if (field) put('date', `${field.on}/${field.key}/${field.sub_key ?? ''}`);
 		put('period', setup.within);
 		if (setup.oldest_first) put('order', 'oldest');
+		put(
+			'details',
+			(setup.connections ?? [])
+				.map((kind) => kindKey({ ...kind, outgoing: kind.outgoing ?? true }))
+				.join(',')
+		);
 		return params;
 	}
 	put('start', setup.start);
@@ -120,8 +126,15 @@ export function setupOf(
 		};
 	}
 	if (kind === 'timeline') {
-		const { field, within, oldestFirst } = timelineChoices(params);
-		return { kind, ...shown, field: readField(field), within, oldest_first: oldestFirst };
+		const { field, within, oldestFirst, details } = timelineChoices(params);
+		return {
+			kind,
+			...shown,
+			field: readField(field),
+			within,
+			oldest_first: oldestFirst,
+			connections: details.length ? details : null
+		};
 	}
 	const { bySize, ...display } = besides.display;
 	const start = params.get('start') || null;

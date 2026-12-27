@@ -68,7 +68,11 @@ const TIMELINE: TimelineViewSetup = {
 	filter: FILTER,
 	field: { on: 'connection', key: 'signed_on', sub_key: '' },
 	within: '2020s',
-	oldest_first: true
+	oldest_first: true,
+	connections: [
+		{ type: 'at', outgoing: true },
+		{ type: 'signed-by', outgoing: false }
+	]
 };
 const nowhere = { display: DISPLAY, position: null };
 
@@ -207,12 +211,13 @@ describe('a saved timeline', () => {
 		expect(params.get('date')).toBe('connection/signed_on/');
 		expect(params.get('period')).toBe('2020s');
 		expect(params.get('order')).toBe('oldest');
+		expect(params.get('details')).toBe('to:at,from:signed-by');
 		expect(setupOf('timeline', params, nowhere)).toEqual(TIMELINE);
 		expect(isChanged(TIMELINE, params, nowhere)).toBe(false);
 	});
 
 	it('is changed by its period, its date or its order', () => {
-		for (const name of ['period', 'date', 'order']) {
+		for (const name of ['period', 'date', 'order', 'details']) {
 			const params = paramsOf(TIMELINE);
 			params.delete(name);
 			expect(isChanged(TIMELINE, params, nowhere)).toBe(true);
@@ -220,7 +225,9 @@ describe('a saved timeline', () => {
 	});
 
 	it('leaves out what an address cannot mean', () => {
-		const params = new URLSearchParams('period=soon&date=person/born/&order=sideways');
+		const params = new URLSearchParams(
+			'period=soon&date=person/born/&order=sideways&details=up:at,to:'
+		);
 		expect(setupOf('timeline', params, nowhere)).toEqual({
 			kind: 'timeline',
 			q: null,
@@ -228,7 +235,8 @@ describe('a saved timeline', () => {
 			filter: null,
 			field: null,
 			within: null,
-			oldest_first: false
+			oldest_first: false,
+			connections: null
 		});
 	});
 });
