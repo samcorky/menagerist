@@ -3570,3 +3570,17 @@ A timeline (#123) shows when things happened: a poster gaining its signatures, o
 - **As exact as it was written.** A year sorts before its months, and in a summary by month is counted as the year. Nothing is put in a month it does not name.
 - **No table of dates.** Places have one, but a place can be told by its shape; whether "1984" is a date is for its type to say, so a table would have to be made again whenever a type changed. With 20,000 items, 60,000 connections and 120,000 dates a page takes about 0.2 seconds, and one item's 8 ms. A search by text that matches nearly everything takes 0.7.
 - **Planned for its values every time.** Postgres keeps a plan for a statement it has seen often, made without its values. For the first version of this query that plan took 55 seconds in place of half of one, from the sixth time on. The items at the ends of a connection are now joined by id, which no plan does badly, and the reads ask for a plan of their own (`plan_cache_mode`).
+
+## Saved column mappings for CSV imports (2026-12-27)
+
+**Decision:** A person keeps a CSV import's matching under a name for one item type (#557): where each column goes, the connected columns, the list separator, the date order and the field that recognises rows (`SavedMapping`, table `saved_mappings`, `/imports/mappings`). `GET /imports/items/{file_id}/mappings` says how well each of the person's mappings fits an uploaded file, optionally for one item type. A full fit means the file has every column it names, the type still has every field it fills, every connection type it uses still exists and its key can still be read. A partial fit is one where the file has only some of those columns. A mapping that shares no column with the file is not listed.
+
+**Choices that are not obvious:**
+
+- Columns are kept by their header text, not position, so a re-ordered export still fits. A column not imported is not saved, so a later file without it still fits fully.
+- Names are unique per person and item type, ignoring case and spacing. Saving under a name already used replaces that mapping after the page says so; it is not a separate overwrite step.
+- Fit is worked out on the server, which already reads the file and knows the type's fields, so the page does not fetch every mapping and compare. What is gone (a field, a kept detail whose name is now a field, a connection type renamed or deleted) is named in `gone`, and the page leaves those columns to be matched again rather than refusing the mapping.
+- The import page uploads a CSV as soon as it is chosen when the person has any saved mapping. If the mappings of exactly one item type fit fully, that type is chosen and the page says why. On the matching step a full fit is applied at once and can be changed or turned off; a partial fit is only offered.
+- Deleting a mapping is a hard delete held back for the 5-second Undo window (§14), so mappings need no Recently deleted. Backups carry them as an owned table.
+
+**Rationale:** #557 asks that a regular export, such as Discogs or a spreadsheet kept up by hand, be matched once rather than at every import. Most of the work is in the first match: kept details, connections and the key column.

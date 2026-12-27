@@ -5,11 +5,16 @@
 	import { resolve } from '$app/paths';
 	import { toast } from 'svelte-sonner';
 	import {
+		createSavedMapping,
 		deleteItemImportFile,
+		deleteSavedMapping,
+		fitSavedMappings,
 		getItemImportFile,
 		importItemImportFile,
 		inspectItemImportFile,
+		listSavedMappings,
 		planItemImportFile,
+		updateSavedMapping,
 		uploadItemImportFile,
 		type ConnectionEnd,
 		type DayMonthOrder,
@@ -19,8 +24,12 @@
 		type ItemImportInspectionResponse,
 		type ItemImportPlanResponse,
 		type ItemImportResponse,
-		type NameLookup
+		type MappingFitResponse,
+		type NameLookup,
+		type SavedMappingResponse
 	} from '$lib/api/client';
+	import { deferDelete, UNDO_WINDOW_MS, type DeferredDelete } from '$lib/deferred-delete';
+	import { Input } from '$lib/components/ui/input/index.js';
 	import { errorMessage, uploadErrorMessage } from '$lib/api/errors';
 	import * as Breadcrumb from '$lib/components/ui/breadcrumb/index.js';
 	import BundleImport from '$lib/components/bundle-import.svelte';
@@ -47,6 +56,7 @@
 		addedText,
 		assignTarget,
 		choicesFrom,
+		choicesFromSaved,
 		CONNECT,
 		connectColumn,
 		connectionEntries,
@@ -55,6 +65,7 @@
 		deletedRows,
 		encodingName,
 		fieldTitles,
+		fitProblems,
 		hasName,
 		importText,
 		KEEP,
@@ -73,6 +84,8 @@
 		renameKept,
 		rowEndOptions,
 		rowsAndColumns,
+		savedKeyColumn,
+		savedSettings,
 		setKeptKind,
 		targetOptions,
 		uploadType,
@@ -148,6 +161,29 @@
 	let deleteMissing = $state<string[]>([]);
 	// The person's connection types, loaded once a column is connected.
 	const lookups = new ConnectionLookups();
+	// Whether the person has saved a mapping, so a CSV is worth trying them on as soon as it is chosen.
+	let hasMappings = $state(false);
+	void listSavedMappings({ query: { limit: 1 } }).then((r) => (hasMappings = !!r.data?.length));
+	// Why the item type was chosen for the person, or why it was not.
+	let typeNote = $state<string | null>(null);
+	// The saved mappings this file can use, full fits first, and the one in use.
+	let fits = $state<MappingFitResponse[]>([]);
+	let applied = $state<MappingFitResponse | null>(null);
+	// The person's own list separator while a saved mapping's is in use.
+	let separatorBefore: string | null = null;
+	const problems = $derived(applied ? fitProblems(applied) : []);
+	// Saving the matching under a name, from the preview.
+	let saveOpen = $state(false);
+	let saveName = $state('');
+	let saveError = $state<string | null>(null);
+	let savingMapping = $state(false);
+	let typeMappings = $state<SavedMappingResponse[]>([]);
+	const tidyName = (name: string) => name.trim().split(/\s+/).join(' ');
+	const replacing = $derived(
+		typeMappings.find((m) => m.name.toLowerCase() === tidyName(saveName).toLowerCase()) ?? null
+	);
+	// Deletes waiting out their Undo window; leaving the page sends them at once.
+	const pendingDeletes: { pending: DeferredDelete; toastId: string | number }[] = [];
 
 	let lookupOn = $state(false);
 	void addressLookup().then((on) => (lookupOn = on));
@@ -197,6 +233,11 @@
 		restore = [];
 		wholeSource = false;
 		deleteMissing = [];
+		typeNote = null;
+		fits = [];
+		applied = null;
+		restoreSeparator();
+		saveOpen = false;
 	}
 
 	/** Remove the uploaded copy of a file the person moved on from; it would expire anyway. */
@@ -209,6 +250,11 @@
 	onDestroy(() => {
 		left = true;
 		if (!asked) discardUpload();
+		for (const { pending, toastId } of pendingDeletes) {
+			// Once sent, the delete can no longer be undone, so its toast must not offer it.
+			toast.dismiss(toastId);
+			void pending.flush().catch(() => {});
+		}
 	});
 
 	/** What a file is by its type alone, or null for a zip, which has to be looked into. */
@@ -223,11 +269,50 @@
 		file = files[0] ?? null;
 		kind = file ? kindByName(file) : null;
 		startAgain();
+		if (file && kind === 'csv' && hasMappings && !itemType) void suggestType(file);
 	}
 
+	/**
+	 * Try the person's saved mappings on a CSV as soon as it is chosen. When the mappings of exactly
+	 * one item type fit it fully, that type is chosen; of more, none is, and the note says why.
+	 */
+	async function suggestType(chosen: File) {
+		const id = await uploaded(chosen);
+		if (!id || file !== chosen || itemType) return;
+		const result = await fitSavedMappings({ path: { file_id: id } });
+		if (file !== chosen || !result.data) return;
+		suggested = { fileId: id, fits: result.data };
+		if (itemType) return;
+		const full = result.data.filter((f) => f.fit === 'full');
+		const types = new Set(full.map((f) => f.mapping.item_type));
+		if (types.size === 1) {
+			itemType = full[0].mapping.item_type;
+			typeNote = `Your “${full[0].mapping.name}” mapping fits this file, so its item type is chosen.`;
+		} else if (types.size > 1) {
+			const names = full.map((f) => `“${f.mapping.name}”`).join(', ');
+			typeNote = `Mappings for different item types fit this file (${names}), so choose the type.`;
+		}
+	}
+
+	// The upload under way, and the file it is for: another file chosen meanwhile starts its own.
+	// What fitted the file across every type, so choosing the type needs no second request.
+	let suggested: { fileId: string; fits: MappingFitResponse[] } | null = null;
+
+	let uploading: { file: File; done: Promise<string | null> } | null = null;
+
 	/** Upload the chosen file once; later steps name it by id. */
-	async function uploaded(chosen: File): Promise<string | null> {
-		if (fileId) return fileId;
+	function uploaded(chosen: File): Promise<string | null> {
+		if (fileId) return Promise.resolve(fileId);
+		if (uploading?.file !== chosen) {
+			const done = upload(chosen).finally(() => {
+				if (uploading?.done === done) uploading = null;
+			});
+			uploading = { file: chosen, done };
+		}
+		return uploading.done;
+	}
+
+	async function upload(chosen: File): Promise<string | null> {
 		const type = uploadType(chosen);
 		const result = await uploadItemImportFile({
 			body: chosen,
@@ -237,14 +322,15 @@
 			}
 		});
 		if (result.error || !result.data) {
-			fileError = uploadErrorMessage(result);
+			if (file === chosen) fileError = uploadErrorMessage(result);
+			return null;
+		}
+		// Gone from the page, or another file chosen while this one went up.
+		if (left || file !== chosen) {
+			void deleteItemImportFile({ path: { file_id: result.data.id } });
 			return null;
 		}
 		fileId = result.data.id;
-		if (left) {
-			discardUpload();
-			return null;
-		}
 		kind = result.data.kind;
 		return fileId;
 	}
@@ -273,9 +359,10 @@
 			return;
 		}
 		// The type's existing details come with the file, so a kept column can join one at once.
-		const [result, fields] = await Promise.all([
+		const [result, fields, fitted] = await Promise.all([
 			inspectItemImportFile({ path: { file_id: id }, body: { item_type: itemType } }),
-			fetchItemFields(itemType)
+			fetchItemFields(itemType),
+			fitsFor(id, itemType)
 		]);
 		loading = false;
 		if (result.error || !result.data) {
@@ -287,7 +374,117 @@
 		// Suggestions only; the import works the same without them.
 		itemFields = fields ?? [];
 		dateOrder = result.data.day_month_order ?? 'day_first';
+		fits = fitted;
+		applied = null;
+		// A mapping that fits fully is used at once; one that fits partly only offered.
+		if (fits[0]?.fit === 'full') useMapping(fits[0]);
 		step = 'match';
+	}
+
+	/** The saved mappings that fit the file for `type`, asking the server only if it has not been. */
+	async function fitsFor(id: string, type: string): Promise<MappingFitResponse[]> {
+		if (suggested?.fileId === id) return suggested.fits.filter((f) => f.mapping.item_type === type);
+		if (!hasMappings) return [];
+		const result = await fitSavedMappings({ path: { file_id: id }, query: { item_type: type } });
+		return result.data ?? [];
+	}
+
+	/** Match the columns as a saved mapping does, leaving what it cannot use to be matched again. */
+	function useMapping(fit: MappingFitResponse) {
+		if (!inspection) return;
+		const settings = fit.mapping.settings;
+		choices = choicesFromSaved(inspection.headers, settings, fit.gone);
+		separatorBefore ??= separator;
+		separator = settings.list_separator;
+		dateOrder = settings.day_month_order;
+		keyColumn = savedKeyColumn(choices, settings.key_field);
+		if (settings.connections.length > 0) void lookups.loadRelationships();
+		applied = fit;
+	}
+
+	/** Put back the list separator the person had before a saved mapping set its own. */
+	function restoreSeparator() {
+		if (separatorBefore !== null) separator = separatorBefore;
+		separatorBefore = null;
+	}
+
+	/** Go back to matching by the columns' names. */
+	function stopUsingMapping() {
+		if (!inspection) return;
+		applied = null;
+		restoreSeparator();
+		choices = choicesFrom(inspection.suggested_mapping);
+		dateOrder = inspection.day_month_order ?? 'day_first';
+		keyColumn = null;
+	}
+
+	function chooseMapping(id: string) {
+		const fit = fits.find((f) => f.mapping.id === id);
+		if (fit) useMapping(fit);
+		else stopUsingMapping();
+	}
+
+	/** Delete the mapping in use, with Undo: nothing is sent until the window ends. */
+	function deleteMapping(fit: MappingFitResponse) {
+		const at = fits.indexOf(fit);
+		const forFile = fileId;
+		// Only into the list it came from: another file or type has not been checked against it.
+		const putBack = () => {
+			if (fileId === forFile && itemType === fit.mapping.item_type) {
+				fits = [...fits.slice(0, at), fit, ...fits.slice(at)];
+			}
+		};
+		stopUsingMapping();
+		fits = fits.filter((f) => f !== fit);
+		const pending = deferDelete(async () => {
+			const result = await deleteSavedMapping({ path: { mapping_id: fit.mapping.id } });
+			if (result.error) {
+				putBack();
+				toast.error("Couldn't delete the mapping", { description: errorMessage(result.error) });
+			}
+		});
+		const toastId = toast.success(`Deleted “${fit.mapping.name}”`, {
+			duration: UNDO_WINDOW_MS,
+			action: {
+				label: 'Undo',
+				onClick: () => {
+					pending.undo();
+					putBack();
+				}
+			}
+		});
+		pendingDeletes.push({ pending, toastId });
+	}
+
+	async function openSave() {
+		saveOpen = true;
+		saveError = null;
+		saveName = applied?.mapping.name ?? '';
+		const result = await listSavedMappings({ query: { item_type: itemType!, limit: 100 } });
+		typeMappings = result.data ?? [];
+	}
+
+	/** Keep the matching under its name, replacing the type's mapping of that name. */
+	async function saveMapping(event: SubmitEvent) {
+		event.preventDefault();
+		const name = tidyName(saveName);
+		if (!name || savingMapping || !itemType) return;
+		savingMapping = true;
+		saveError = null;
+		const settings = savedSettings(importOptions());
+		const result = replacing
+			? await updateSavedMapping({ path: { mapping_id: replacing.id }, body: { name, settings } })
+			: await createSavedMapping({ body: { name, item_type: itemType, settings } });
+		savingMapping = false;
+		if (result.error) {
+			saveError = errorMessage(result.error);
+			return;
+		}
+		saveOpen = false;
+		hasMappings = true;
+		toast.success(`Saved “${name}”`, {
+			description: 'Files like this one are matched the same way from now on.'
+		});
 	}
 
 	function samples(column: string): string {
@@ -552,6 +749,9 @@
 						<p class="text-xs text-muted-foreground">
 							The items are added under this type. Make the type first if it does not exist yet.
 						</p>
+						{#if typeNote}
+							<p class="text-xs text-muted-foreground" role="status">{typeNote}</p>
+						{/if}
 					</div>
 
 					<CollapsibleSection id="csv-import-options" title="More options" defaultOpen={false}>
@@ -594,6 +794,51 @@
 			{:else if step === 'bundle' && bundleId}
 				<BundleImport fileId={bundleId} onBack={() => (step = 'choose')} onGone={tryAgain} />
 			{:else if step === 'match'}
+				{#if fits.length > 0 || applied}
+					<div class="space-y-1.5">
+						<label class="text-sm font-medium" for="csv-saved-mapping">Saved mapping</label>
+						<div class="flex flex-wrap items-center gap-2">
+							<NativeSelect
+								id="csv-saved-mapping"
+								class="w-full sm:w-80 pointer-coarse:[&_select]:min-h-11"
+								value={applied?.mapping.id ?? ''}
+								onchange={(e) => chooseMapping(e.currentTarget.value)}
+							>
+								<NativeSelectOption value="">None: match the columns here</NativeSelectOption>
+								{#each fits as fit (fit.mapping.id)}
+									<NativeSelectOption value={fit.mapping.id}>
+										{fit.mapping.name}{fit.fit === 'partial' ? ' (fits partly)' : ''}
+									</NativeSelectOption>
+								{/each}
+							</NativeSelect>
+							{#if applied}
+								{const inUse = $derived(applied)}
+								<Button
+									variant="outline"
+									size="sm"
+									class="pointer-coarse:h-11"
+									onclick={() => deleteMapping(inUse)}
+								>
+									Delete
+								</Button>
+							{/if}
+						</div>
+						{#if applied}
+							<p class="text-xs text-muted-foreground" role="status">
+								Using your “{applied.mapping.name}” mapping. Change any column below as usual.
+							</p>
+							{#each problems as problem (problem)}
+								<p class="text-xs text-amber-700 dark:text-amber-400">{problem}</p>
+							{/each}
+						{:else}
+							<p class="text-xs text-muted-foreground">
+								{fits.some((f) => f.fit === 'full')
+									? 'A mapping you saved fits this file.'
+									: 'A mapping you saved fits this file partly.'}
+							</p>
+						{/if}
+					</div>
+				{/if}
 				<div class="space-y-3">
 					<div
 						class="hidden gap-3 text-xs font-medium text-muted-foreground sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_14rem]"
@@ -1036,6 +1281,54 @@
 				{#if plan?.pictures}
 					<ImportPictures pictures={plan.pictures} again={recognised} />
 				{/if}
+				<section class="space-y-2" aria-label="Save this mapping">
+					{#if saveOpen}
+						<form class="flex flex-wrap items-end gap-2" onsubmit={saveMapping}>
+							<div class="w-full space-y-1 sm:w-80">
+								<label class="text-sm font-medium" for="csv-mapping-name">Mapping name</label>
+								<Input
+									id="csv-mapping-name"
+									bind:value={saveName}
+									maxlength={100}
+									placeholder="Such as Discogs export"
+									class="pointer-coarse:h-11"
+								/>
+							</div>
+							<Button
+								type="submit"
+								class="pointer-coarse:h-11"
+								disabled={!tidyName(saveName) || savingMapping}
+							>
+								{replacing ? 'Replace' : 'Save'}
+							</Button>
+							<Button
+								type="button"
+								variant="ghost"
+								class="pointer-coarse:h-11"
+								onclick={() => (saveOpen = false)}
+							>
+								Cancel
+							</Button>
+						</form>
+						{#if replacing}
+							<p class="text-xs text-muted-foreground">
+								You already have “{replacing.name}” for this item type. Saving replaces it.
+							</p>
+						{:else}
+							<p class="text-xs text-muted-foreground">
+								Keeps where each column goes, how the file is read and the column that recognises
+								rows, for files like this one.
+							</p>
+						{/if}
+						{#if saveError}
+							<p class="text-sm text-destructive" role="alert">{saveError}</p>
+						{/if}
+					{:else}
+						<Button variant="outline" size="sm" class="pointer-coarse:h-11" onclick={openSave}>
+							Save this mapping…
+						</Button>
+					{/if}
+				</section>
 				<PlanPreview
 					plan={shown}
 					{loading}
