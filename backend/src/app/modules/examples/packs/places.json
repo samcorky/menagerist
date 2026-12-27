@@ -1,6 +1,6 @@
 {
   "format": "menagerist-example-pack",
-  "version": 11,
+  "version": 12,
   "id": "places",
   "presets": [],
   "relationship_types": [
@@ -359,6 +359,16 @@
             }
           ]
         }
+      }
+    }
+  ],
+  "views": [
+    {
+      "ref": "places-map",
+      "name": "Places to visit",
+      "kind": "map",
+      "setup": {
+        "type": "places-place"
       }
     }
   ]

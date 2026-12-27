@@ -47,6 +47,7 @@ async def _install(world: World, pack_id: str) -> InstallResult:
         world.collections,
         world.covers,
         InMemoryTypeSourceTarget(),
+        views=world.views,
     ).handle(InstallExamplePackCommand(pack_id=pack_id), world.actor)
 
 
@@ -59,6 +60,7 @@ async def _uninstall(world: World, pack_id: str) -> UninstallResult:
         world.graph,
         world.collections,
         world.covers,
+        views=world.views,
     ).handle(UninstallExamplePackCommand(pack_id=pack_id), world.actor)
 
 

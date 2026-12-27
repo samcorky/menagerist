@@ -89,6 +89,7 @@ async def test_installing_gives_each_new_type_its_sources(
         world.collections,
         world.covers,
         target,
+        views=world.views,
     ).handle(InstallExamplePackCommand(pack_id=pack.id), world.actor)
 
     given = sorted(s.type_ref for held in target.sources.values() for s in held)

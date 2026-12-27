@@ -143,6 +143,12 @@ async def install_example_pack(
     it, so items created this time are not added to it. `linked` counts connections
     to other added sets that were made because of this install.
 
+    Everything is made as you, so an API token also needs the write grant for each
+    kind of thing the set makes: `graph:type:write` and `graph:item:write`, and as
+    the set has them `presets:preset:write`, `collections:collection:write`,
+    `media:item:write` for covers and `views:view:write` for saved views. Without
+    one, the install fails and nothing is kept.
+
     Returns 409 if the set is already added, if you already have an item type or
     relationship type with a name it needs that is not a kept example, or if it is an
     add-on and a set it needs is not added yet (nothing is created in any case).

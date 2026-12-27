@@ -1,6 +1,6 @@
 {
   "format": "menagerist-example-pack",
-  "version": 11,
+  "version": 12,
   "id": "royal-family",
   "relationship_types": [
     {
@@ -1167,6 +1167,39 @@
           ]
         }
       }
+    }
+  ],
+  "views": [
+    {
+      "ref": "births-by-parent",
+      "name": "Births by parent",
+      "kind": "timeline",
+      "setup": {
+        "type": "royal-family-person",
+        "field": {
+          "on": "item",
+          "key": "born"
+        },
+        "oldest_first": true,
+        "lanes": {
+          "by": "related",
+          "relationship": "royal-family-parent-of",
+          "direction": "in",
+          "layout": "bands",
+          "order": "busiest",
+          "shown": []
+        }
+      }
+    },
+    {
+      "ref": "family-tree",
+      "name": "Family of George V",
+      "kind": "connections",
+      "setup": {
+        "connection": "royal-family-parent-of",
+        "steps": 3
+      },
+      "start": "george-v"
     }
   ]
 }
