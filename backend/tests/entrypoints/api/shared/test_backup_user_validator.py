@@ -88,6 +88,14 @@ _MAP: dict[str, object] = {
                 "settings": {"mapping": [{"column": 3, "target": "name"}]},
             },
         ),
+        (
+            "saved_mappings",
+            {
+                "name": "A",
+                "item_type": "album",
+                "settings": {"mapping": [{"column": "Title", "target": "name"}]},
+            },
+        ),
     ],
 )
 async def test_rejects_invalid_user_rows(table: str, row: dict[str, object]) -> None:

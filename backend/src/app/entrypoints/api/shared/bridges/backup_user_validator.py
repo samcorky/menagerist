@@ -19,6 +19,7 @@ from app.modules.media.domain.media_asset import MediaStatus
 from app.modules.presets.application.preset_definitions import check_definition
 from app.modules.presets.domain.preset import Preset
 from app.modules.transfer.adapters.api.mappings.schemas import MappingSettingsEntry
+from app.modules.transfer.adapters.persistence.import_repository import settings_to_json
 from app.modules.transfer.domain.saved_mapping import SavedMapping
 from app.modules.views.domain.view import RESERVED_SLUGS, View, ViewKind, setup_problem
 from app.shared_kernel.actor import SYSTEM_ACTOR
@@ -128,7 +129,11 @@ def _validate_view(row: Mapping[str, object]) -> None:
 
 def _validate_mapping(row: Mapping[str, object]) -> None:
     # Read as the API reads one, so what a restore writes can be returned.
-    settings = MappingSettingsEntry.model_validate(_object(row, "settings"))
+    stored = _object(row, "settings")
+    settings = MappingSettingsEntry.model_validate(stored)
+    # The row is written as it is, so it must already be what the server writes.
+    if settings_to_json(settings.to_domain()) != stored:
+        raise ValueError("settings must be complete")
     name = _text(row, "name")
     mapping = SavedMapping.create(
         owner_id=SYSTEM_ACTOR.id,
