@@ -17,7 +17,7 @@ from app.modules.transfer.domain.table_files import (
 from app.shared_kernel.field_names import plain
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Collection, Sequence
 
     from app.modules.transfer.application.csv_rows import CsvTable
     from app.modules.transfer.domain.tabular import ColumnMapping, FieldSpec
@@ -128,12 +128,18 @@ def find_pictures(
     columns: Sequence[PictureColumn],
     files: Sequence[TableFile],
     list_separator: str,
+    skip: Collection[int] = (),
 ) -> tuple[list[RowFile], PictureReport]:
-    """Find the file each cell names, and sum up what was found and what was not."""
+    """Find the file each cell names, and sum up what was found and what was not.
+
+    The rows numbered in `skip` are not imported, so what they name is not read.
+    """
     index = FileIndex(files)
     found: list[RowFile] = []
     problems: list[PictureProblem] = []
     for number, cells in zip(table.numbers, table.rows, strict=True):
+        if number in skip:
+            continue
         row = _Row(number)
         for column in columns:
             named = _named(cells[column.index], index, list_separator)

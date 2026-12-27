@@ -842,3 +842,41 @@ async def test_an_import_is_undone_and_says_what_it_kept(instance: Instance) -> 
     assert body["undo"]["kept"] == [
         {"kind": "item", "id": str(kept.id), "label": "Alien #1", "reason": "edited"}
     ]
+
+
+def test_a_bad_cell_in_a_row_left_out_does_not_block(instance: Instance) -> None:
+    """Only the rows imported are checked."""
+    bad = b"title,signed_on,authenticated\nAlien,19th Aug,yes\nHulk,2021,no\n"
+    client = _with_type(instance)
+
+    blocked = _plan(client, bad).json()
+    left = _plan(client, bad, leave_out=["row-2"]).json()
+
+    assert blocked["ready"] is False
+    assert left["ready"] is True
+    assert [(e["label"], e["action"]) for e in left["entities"]] == [("Hulk", "create")]
+
+
+async def test_a_row_named_like_an_item_you_have_is_flagged_and_can_be_left_out(
+    instance: Instance, shared: Shared
+) -> None:
+    """The plan names the item; a row sent in `leave_out` is skipped and not made."""
+    client = _with_type(instance)
+    await _run(instance, client, b"title,signed_on,authenticated\nalien #1,2019,no\n")
+
+    plan = _plan(client).json()
+    left = _plan(client, leave_out=["row-2"]).json()
+    body = await _run(instance, client, leave_out=["row-2"])
+
+    flagged = {e["ref"]: e["namesake_name"] for e in plan["entities"]}
+    assert flagged == {"row-2": "alien #1", "row-3": None}
+    assert plan["entities"][0]["namesake_id"] is not None
+    assert [(e["action"], e["reason"]) for e in left["entities"]] == [
+        ("skip", "You left it out."),
+        ("create", None),
+    ]
+    assert body["result"]["items_added"] == 1
+    nodes = await shared.graph_repos.nodes.list(
+        after=None, limit=10, scope=ContentFilter.everyone()
+    )
+    assert sorted(n.name for n in nodes) == ["Hulk 181", "alien #1"]

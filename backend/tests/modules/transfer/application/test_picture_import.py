@@ -396,6 +396,28 @@ async def test_a_missing_picture_does_not_stop_the_import(world: World) -> None:
     assert outcome.refused[0].reason == "Row 3, Cover: it is not in the zip."
 
 
+async def test_a_row_you_leave_out_is_not_read_for_pictures(world: World) -> None:
+    """What a left-out row names is not looked for, so it cannot stop anything."""
+    table = "title,cover\nA,alien.jpg\nB,brasil.jpg\n"
+    options: dict[str, Any] = {
+        "mapping": (TITLE, COVER),
+        "key_field": None,
+        "leave_out": ("row-3",),
+    }
+    item = await world.upload(table)
+
+    plan = await world.plan(item, **options)
+    outcome = await world.outcome(item, **options)
+
+    assert plan.pictures is not None
+    assert (plan.pictures.files, plan.pictures.problems) == (1, ())
+    assert (outcome.items_added, outcome.files_added, outcome.files_refused) == (
+        1,
+        1,
+        0,
+    )
+
+
 async def test_importing_again_adds_only_what_is_new(world: World) -> None:
     """Files already there are not repeated, and the cover stays as it is."""
     await world.outcome(await world.upload())

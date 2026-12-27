@@ -230,6 +230,8 @@ def test_plan_lists_what_adding_would_do_and_writes_nothing(
         "kept": [],
         "source_key": None,
         "deleted": False,
+        "namesake_id": None,
+        "namesake_name": None,
     }
     assert {e["action"] for e in body["entities"]} == {"create"}
     assert (

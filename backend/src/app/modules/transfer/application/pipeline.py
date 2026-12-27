@@ -6,9 +6,9 @@ does. What only some sources need travels in `BundleExtras`.
 """
 
 import uuid
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, cast
 
 from app.modules.transfer.application.content_hash import (
@@ -65,6 +65,7 @@ _DELETING = "You chose to delete it. It goes to Recently deleted."
 _NO_KEY = "No key."
 _LEFT_OUT = "Left out: an item it joins is not being imported."
 _NAME_FOUND = "Matches your existing item."
+LEFT_OUT_BY_YOU = "You left it out."
 _NOT_FOUND = "Not found, and this column does not create items."
 _REPEATED = "Repeats a connection earlier in this file."
 _CONNECTED = "You already have this connection."
@@ -144,6 +145,20 @@ async def plan_bundle(
         made_at=bundle.exported_at,
         made_by_version=bundle.app_version,
     )
+
+
+def _is_new_row(entity: PlannedEntity, rows: Mapping[str, BundleItem]) -> bool:
+    """Whether `entity` is one of the file's rows, to be created."""
+    return (
+        entity.kind is EntityKind.ITEM
+        and entity.action is PlanAction.CREATE
+        and entity.ref in rows
+    )
+
+
+def _spaced(name: str) -> str:
+    """`name` trimmed, with each run of spaces one space."""
+    return " ".join(name.split())
 
 
 def _fields_used(items: Sequence[BundleItem], type_ref: str) -> set[str]:
@@ -383,6 +398,8 @@ class _Planner:
                 self._add(EntityKind.ITEM, spec.ref, spec.name, PlanAction.CREATE)
             else:
                 await self._keyed_item(spec, keyed, graph)
+        # Before the names columns give, so a row left out needs none of them.
+        await self.namesakes(graph)
         await self._read_connection_links(keyed, graph)
         await self._named_items(graph)
 
@@ -491,6 +508,58 @@ class _Planner:
             self._add(EntityKind.ITEM, ref, name, PlanAction.CREATE)
         else:
             self._leave_out(ref, name, _NOT_FOUND)
+
+    async def namesakes(self, graph: GraphTarget) -> None:
+        """Leave out the rows the person chose to, and say which others they have.
+
+        Only the file's own rows count, not items a column names, and only those to
+        be created: a row recognised as an item is not a second one. A row left out
+        keeps its namesake, so the person still sees why.
+        """
+        rows = {s.ref: s for s in self._bundle.items if s.lookup is None}
+        if self._extras.namesakes:
+            await self._mark_namesakes(rows, graph)
+        self._leave_out_chosen(rows)
+
+    async def _mark_namesakes(
+        self, rows: Mapping[str, BundleItem], graph: GraphTarget
+    ) -> None:
+        """Name, on each row to be created, an item of its type the person has."""
+        slugs = {ref: self._item_type_slug(spec.type_ref) for ref, spec in rows.items()}
+        names: dict[str, set[str]] = defaultdict(set)
+        for entity in self.entities:
+            slug = slugs.get(entity.ref)
+            if _is_new_row(entity, rows) and slug is not None:
+                names[slug].add(_spaced(entity.label))
+        found = {
+            slug: await graph.find_namesakes(slug, sorted(wanted))
+            for slug, wanted in names.items()
+        }
+        for n, entity in enumerate(self.entities):
+            if not _is_new_row(entity, rows):
+                continue
+            hit = found.get(slugs[entity.ref] or "", {}).get(_spaced(entity.label))
+            if hit is not None:
+                self.entities[n] = replace(
+                    entity, namesake_id=hit[0], namesake_name=hit[1]
+                )
+
+    def _left_out(self) -> set[str]:
+        """The rows planned as left out because the person chose to."""
+        return {
+            e.ref
+            for e in self.entities
+            if e.action is PlanAction.SKIP and e.reason == LEFT_OUT_BY_YOU
+        }
+
+    def _leave_out_chosen(self, rows: Mapping[str, BundleItem]) -> None:
+        """Plan the rows to be created that the person left out as left out."""
+        for n, entity in enumerate(self.entities):
+            if _is_new_row(entity, rows) and entity.ref in self._extras.leave_out:
+                self._not_created.add(entity.ref)
+                self.entities[n] = replace(
+                    entity, action=PlanAction.SKIP, reason=LEFT_OUT_BY_YOU
+                )
 
     def _keyed_items(self) -> _Keyed | None:
         """Return what planning needs to link items, or `None` if it cannot."""
@@ -701,8 +770,10 @@ class _Planner:
         A taken slug keeps the person's own type. Items written for a type with other
         fields would be refused part-way through applying, so the plan says so first.
         """
+        # A row left out is not written, so its fields need not fit.
+        written = [i for i in self._bundle.items if i.ref not in self._left_out()]
         for ref, slug in self._reused_types.items():
-            used = _fields_used(self._bundle.items, ref)
+            used = _fields_used(written, ref)
             if not used:
                 continue
             have = await graph.item_type_field_keys(slug) or frozenset()

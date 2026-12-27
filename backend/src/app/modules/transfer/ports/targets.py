@@ -128,6 +128,15 @@ class GraphTarget(Protocol):
         """
         ...
 
+    async def find_namesakes(
+        self, type_slug: str, names: Sequence[str]
+    ) -> Mapping[str, tuple[uuid.UUID, str]]:
+        """For each of `names`, one of the person's items of `type_slug` called that.
+
+        Case and accents are ignored. Each found name maps to the item's id and name.
+        """
+        ...
+
     async def find_items_by_field(
         self,
         type_slug: str,

@@ -56,6 +56,7 @@ OPTIONS = ImportOptions(
     restore=("A14",),
     whole_source=True,
     delete_missing=("A2",),
+    leave_out=("row-3",),
     connections=(
         ConnectionColumn(
             column="signer",

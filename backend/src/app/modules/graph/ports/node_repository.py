@@ -414,6 +414,20 @@ class NodeRepository(Protocol):
         """
         ...
 
+    async def namesakes(
+        self,
+        type_slug: str,
+        names: Sequence[str],
+        *,
+        scope: ContentFilter,
+    ) -> dict[str, tuple[uuid.UUID, str]]:
+        """For each of `names`, one live node of `type_slug` called that: id and name.
+
+        Case and accents are ignored. Of several, the one with the lowest id; a name
+        none has is left out. The keys are the names as given.
+        """
+        ...
+
     async def ids_with_name(
         self,
         type_slug: str,

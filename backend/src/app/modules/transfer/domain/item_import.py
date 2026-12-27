@@ -93,6 +93,7 @@ class ImportOptions:
     connections: tuple[ConnectionColumn, ...] = ()
     whole_source: bool = False
     delete_missing: tuple[str, ...] = ()
+    leave_out: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)

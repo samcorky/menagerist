@@ -26,7 +26,7 @@ from sqlalchemy.dialects.postgresql import (
     aggregate_order_by,
     insert,
 )
-from sqlalchemy.orm import aliased
+from sqlalchemy.orm import Mapped, aliased
 
 from app.modules.graph.adapters.persistence.aggregate_sql import (
     CONNECTIONS,
@@ -1054,6 +1054,34 @@ class SqlAlchemyNodeRepository:
             .limit(limit)
         )
         return list((await self._session.execute(stmt)).scalars())
+
+    async def namesakes(
+        self,
+        type_slug: str,
+        names: Sequence[str],
+        *,
+        scope: ContentFilter,
+    ) -> dict[str, tuple[uuid.UUID, str]]:
+        """For each of `names`, one live node of `type_slug` called that."""
+        if not names:
+            return {}
+
+        # Folded as the index on (owner, folded name) is, so it can serve this.
+        def folded(text: ColumnElement[str] | Mapped[str]) -> ColumnElement[str]:
+            return func.lower(func.immutable_unaccent(text)).collate("C")
+
+        wanted = select(
+            func.unnest(cast(list(dict.fromkeys(names)), ARRAY(Text))).label("name")
+        ).subquery("wanted")
+        stmt = (
+            select(wanted.c.name, NodeModel.id, NodeModel.name)
+            .join(NodeModel, folded(NodeModel.name) == folded(wanted.c.name))
+            .where(_in_scope(scope), NodeModel.type == type_slug)
+            .distinct(wanted.c.name)
+            .order_by(wanted.c.name, NodeModel.id)
+        )
+        rows = await self._session.execute(stmt)
+        return {given: (node_id, name) for given, node_id, name in rows}
 
     async def ids_with_name(
         self,
