@@ -3,7 +3,9 @@ name: API breaking changes
 # Compares the pull request's openapi.json (the committed API contract, kept
 # current by the "Generated files (API schema is current)" check in ci.yml) with the base branch's, and
 # fails on a breaking change unless the pull request carries the `breaking-change` label.
-# It is a separate workflow so adding or removing that label re-runs only this check,
+# The breaking changes, or that there are none, are also kept in one pull request
+# comment that each run updates. It is a separate workflow so adding or removing
+# that label re-runs only this check,
 # not the whole of CI. The check runs on every pull request and passes at once when the
 # schema is unchanged, so it can be made a required check.
 on:
@@ -16,7 +18,8 @@ concurrency:
 
 permissions:
   contents: read
-  pull-requests: read
+  # To keep the comment that lists the breaking changes.
+  pull-requests: write
 
 jobs:
   breaking-changes:
@@ -93,9 +96,70 @@ jobs:
             echo "exempt=false" >> "$GITHUB_OUTPUT"
           fi
 
-      # The label does not hide the breaking changes: they are still listed in the log,
-      # but no longer fail the check. Two steps rather than one `fail-on` expression,
-      # because an empty string is falsy in `a && '' || b`, which would always pick `b`.
+      - name: List breaking changes
+        if: steps.diff.outputs.changed == 'true'
+        uses: oasdiff/oasdiff-action/breaking@3fe3c9d05cf99c7b9e85983096bba7cfada9d1d9 # v0.2.8
+        with:
+          base: base/${{ env.SCHEMA }}
+          revision: ${{ env.SCHEMA }}
+          output-to-file: breaking.txt
+          review: "false"
+          github-token: ""
+
+      # One comment per pull request, found by its marker and rewritten on each run, so
+      # it never lists changes the pull request no longer makes. None is added while the
+      # API has no breaking change. A fork's token cannot comment, so forks skip it and
+      # keep the log.
+      - name: Comment with the breaking changes
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EXEMPT: ${{ steps.label.outputs.exempt }}
+        run: |
+          marker='<!-- api-breaking-changes -->'
+          existing=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" --paginate \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"${marker}\"))) | .id")
+          existing=${existing%%$'\n'*}
+          # oasdiff writes "No changes detected" when nothing breaks, and a count first when something does.
+          breaking=false
+          if [ -f breaking.txt ] && grep -qE '^[0-9]+ changes?:' breaking.txt; then breaking=true; fi
+          {
+            echo "${marker}"
+            echo "## API breaking changes"
+            echo
+            if [ "${breaking}" = "true" ]; then
+              if [ "${EXEMPT}" = "true" ]; then
+                echo "Labelled \`breaking-change\`, so these do not fail the check."
+              else
+                echo "These fail the check until the pull request is labelled \`breaking-change\`."
+              fi
+              echo
+              echo '~~~text'
+              cat breaking.txt
+              echo '~~~'
+            else
+              echo "None. The API schema is unchanged, or changes only in ways that keep existing clients working."
+            fi
+            if [ -s changelog.md ]; then
+              echo
+              echo "<details><summary>Every API change</summary>"
+              echo
+              cat changelog.md
+              echo
+              echo "</details>"
+            fi
+          } > comment.md
+          if [ -n "${existing}" ]; then
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${existing}" -F body=@comment.md > /dev/null
+          elif [ "${breaking}" = "true" ]; then
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" -F body=@comment.md > /dev/null
+          fi
+
+      # The label does not hide the breaking changes: they are still listed above and in
+      # the comment, but no longer fail the check. Two steps rather than one `fail-on`
+      # expression, because an empty string is falsy in `a && '' || b`, which would
+      # always pick `b`.
       - name: Fail on breaking changes
         if: steps.diff.outputs.changed == 'true' && steps.label.outputs.exempt != 'true'
         uses: oasdiff/oasdiff-action/breaking@3fe3c9d05cf99c7b9e85983096bba7cfada9d1d9 # v0.2.8
@@ -103,14 +167,5 @@ jobs:
           base: base/${{ env.SCHEMA }}
           revision: ${{ env.SCHEMA }}
           fail-on: ERR
-          review: "false"
-          github-token: ""
-
-      - name: List breaking changes (labelled breaking-change)
-        if: steps.diff.outputs.changed == 'true' && steps.label.outputs.exempt == 'true'
-        uses: oasdiff/oasdiff-action/breaking@3fe3c9d05cf99c7b9e85983096bba7cfada9d1d9 # v0.2.8
-        with:
-          base: base/${{ env.SCHEMA }}
-          revision: ${{ env.SCHEMA }}
           review: "false"
           github-token: ""
