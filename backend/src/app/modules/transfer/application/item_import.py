@@ -97,7 +97,7 @@ if TYPE_CHECKING:
 
 logger = structlog.get_logger()
 
-_BUILT_IN = ("name", "description", "tags")
+BUILT_IN_TARGETS = ("name", "description", "tags")
 # A column mapped to `field.lat` or `field.lon` is half of a location field's place.
 _PART = "."
 _SAMPLE_ROWS = 5
@@ -211,7 +211,7 @@ def build_item_bundle(
     filled: list[tuple[int, FieldSpec, dict[str, Any] | None]] = [
         (index, by_key[key], None)
         for key, index in columns.items()
-        if key not in _BUILT_IN and _PART not in key
+        if key not in BUILT_IN_TARGETS and _PART not in key
     ]
     filled.extend(_extras(table, kept))
     reading = _Reading(
@@ -385,7 +385,7 @@ def _columns(
             raise InvalidImportFileError(f"The file has no column '{entry.column}'.")
         if entry.target in columns:
             raise InvalidImportFileError(f"'{entry.target}' is mapped more than once.")
-        _check_target(entry.target, by_key)
+        check_target(entry.target, by_key)
         columns[entry.target] = index[entry.column]
     if "name" not in columns:
         raise InvalidImportFileError("Map a column to name: every item needs one.")
@@ -486,7 +486,7 @@ def _check_kept(
             raise InvalidImportFileError(
                 f"The field kept as '{extra.key}' needs a name."
             )
-        if extra.key in by_key or extra.key in _BUILT_IN:
+        if extra.key in by_key or extra.key in BUILT_IN_TARGETS:
             raise InvalidImportFileError(
                 f"'{extra.key}' is already a field of this item type."
             )
@@ -515,9 +515,9 @@ def _extras(
     return found
 
 
-def _check_target(target: str, by_key: dict[str, FieldSpec]) -> None:
+def check_target(target: str, by_key: dict[str, FieldSpec]) -> None:
     """Refuse a target that is not a field of the type or cannot be filled."""
-    if target in _BUILT_IN:
+    if target in BUILT_IN_TARGETS:
         return
     key, _, part = target.rpartition(_PART)
     if part in {"lat", "lon", "address"}:

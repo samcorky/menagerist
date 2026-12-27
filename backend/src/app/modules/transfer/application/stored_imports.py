@@ -31,6 +31,11 @@ from app.modules.transfer.application.item_import import (
     PlanItemImport,
     ZippedFiles,
 )
+from app.modules.transfer.application.mapping_fit import (
+    FitMappings,
+    FitMappingsRequest,
+    MappingFit,
+)
 from app.modules.transfer.application.permissions import TransferPermission
 from app.modules.transfer.application.undo_item_import import (
     UndoItemImport,
@@ -452,6 +457,56 @@ class InspectStoredItemImport(
                 ItemImportRequest(
                     data=data, item_type=request.item_type, zipped=zipped
                 ),
+                actor,
+            )
+
+
+@dataclass(frozen=True, kw_only=True)
+class FitStoredMappingsQuery:
+    """An uploaded file, and the item type whose mappings to try, or all of them."""
+
+    import_id: uuid.UUID
+    item_type: str | None = None
+
+
+class FitStoredMappings(
+    QueryHandler[TransferRepos, FitStoredMappingsQuery, tuple[MappingFit, ...]]
+):
+    """`FitMappings` for an uploaded file and the person's saved mappings.
+
+    Raises:
+        ImportNotFoundError: the person has no such file.
+        InvalidImportStateError: the file is no longer stored.
+        ValidationError: as `FitMappings`.
+    """
+
+    access: ClassVar[Access] = _ACCESS
+
+    def __init__(
+        self,
+        repos: TransferRepos,
+        guard: AccessGuard,
+        uploads: TableUploads,
+        fit: FitMappings,
+    ) -> None:
+        """Initialise with the repositories, the file store and the fitting."""
+        super().__init__(repos, guard)
+        self._uploads = uploads
+        self._fit = fit
+
+    async def _handle(
+        self, request: FitStoredMappingsQuery, actor: Actor
+    ) -> tuple[MappingFit, ...]:
+        """Read the stored file and try each of the person's mappings on it."""
+        item = await _stored_table(self._repos, request.import_id, actor)
+        mappings = await self._repos.mappings.every(
+            scope=_own(actor), item_type=request.item_type
+        )
+        if not mappings:
+            return ()
+        async with self._uploads.open(item, actor.id) as (data, zipped):
+            return await self._fit.handle(
+                FitMappingsRequest(data=data, mappings=tuple(mappings), zipped=zipped),
                 actor,
             )
 

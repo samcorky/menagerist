@@ -253,6 +253,8 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "transfer.DeleteSavedMapping": "transfer:bundle:import",
     "transfer.GetSavedMapping": "transfer:bundle:import",
     "transfer.UpdateSavedMapping": "transfer:bundle:import",
+    "transfer.FitMappings": "transfer:bundle:import",
+    "transfer.FitStoredMappings": "transfer:bundle:import",
     "transfer.ListItemImports": "transfer:bundle:import",
     "transfer.ListSavedMappings": "transfer:bundle:import",
     "transfer.InspectItemImport": "transfer:bundle:import",

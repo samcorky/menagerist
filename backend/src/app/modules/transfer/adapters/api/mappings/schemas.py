@@ -11,6 +11,7 @@ from app.modules.transfer.adapters.api.items.schemas import (
     ConnectionColumnEntry,
     ExtraFieldEntry,
 )
+from app.modules.transfer.application.mapping_fit import Fit, MappingFit
 from app.modules.transfer.application.saved_mappings import (
     CreateSavedMappingCommand,
     UpdateSavedMappingCommand,
@@ -268,4 +269,61 @@ class SavedMappingResponse(BaseModel):
             settings=MappingSettingsResponse.from_domain(mapping.settings),
             created_at=mapping.created_at,
             updated_at=mapping.updated_at,
+        )
+
+
+class MappingFitResponse(BaseModel):
+    """A saved mapping an uploaded file can use, and what of it it cannot."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "mapping": _MAPPING_EXAMPLE,
+                    "fit": "partial",
+                    "missing_columns": ["Cat. No."],
+                    "gone_fields": ["venue"],
+                    "gone_details": [],
+                    "gone_connections": [],
+                    "key_missing": True,
+                }
+            ]
+        }
+    )
+
+    mapping: SavedMappingResponse = Field(description="The saved mapping.")
+    fit: Fit = Field(
+        description="`full`: the file has every column it names, the item type every "
+        + "field it fills, and its key can be read. `partial`: the file has some of "
+        + "its columns."
+    )
+    missing_columns: list[str] = Field(
+        description="The columns it names that the file does not have."
+    )
+    gone_fields: list[str] = Field(
+        description="The keys of fields it fills that the item type no longer has."
+    )
+    gone_details: list[str] = Field(
+        description="The titles of columns it keeps as an item's own detail that are "
+        + "now fields of the item type, so cannot be kept so."
+    )
+    gone_connections: list[str] = Field(
+        description="The connection types it uses that you no longer have, or whose "
+        + "other item type you no longer have."
+    )
+    key_missing: bool = Field(
+        description="Its key column cannot be read, so the key has to be chosen again."
+    )
+
+    @classmethod
+    def from_domain(cls, found: MappingFit) -> MappingFitResponse:
+        """Build a response from a domain `MappingFit`."""
+        return cls(
+            mapping=SavedMappingResponse.from_domain(found.mapping),
+            fit=found.fit,
+            missing_columns=list(found.missing_columns),
+            gone_fields=list(found.gone_fields),
+            gone_details=list(found.gone_details),
+            gone_connections=list(found.gone_connections),
+            key_missing=found.key_missing,
         )

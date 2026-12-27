@@ -34,6 +34,7 @@ from app.modules.transfer.adapters.api.bundle.schemas import (
 )
 from app.modules.transfer.adapters.api.dependencies import (
     get_delete_item_import_use_case,
+    get_fit_stored_mappings_use_case,
     get_get_item_import_use_case,
     get_inspect_stored_item_import_use_case,
     get_list_item_imports_use_case,
@@ -52,8 +53,11 @@ from app.modules.transfer.adapters.api.items.schemas import (
     INSPECT_EXAMPLE,
     ItemImportInspectionResponse,
 )
+from app.modules.transfer.adapters.api.mappings.schemas import MappingFitResponse
 from app.modules.transfer.application.stored_imports import (
     DeleteItemImport,
+    FitStoredMappings,
+    FitStoredMappingsQuery,
     GetItemImport,
     InspectStoredImportQuery,
     InspectStoredItemImport,
@@ -286,6 +290,35 @@ async def inspect_item_import_file(
             actor,
         )
     )
+
+
+@router.get(
+    "/{file_id}/mappings",
+    response_model=list[MappingFitResponse],
+    operation_id="fit_saved_mappings",
+    dependencies=[Depends(rate_limited(RateLimitBucket.IMPORTS))],
+    responses={**_NOT_FOUND, **_GONE, **_INVALID, **RATE_LIMITED_RESPONSE},
+)
+async def fit_saved_mappings(
+    file_id: _FILE_ID,
+    use_case: Annotated[FitStoredMappings, Depends(get_fit_stored_mappings_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+    item_type: Annotated[
+        str | None,
+        Query(description="Try only this item type's mappings.", max_length=200),
+    ] = None,
+) -> list[MappingFitResponse]:
+    """Say which of your saved mappings an uploaded CSV can use.
+
+    Each mapping that fits fully comes first, then those that fit partly, each by
+    name, with the columns the file lacks and what of the item type is gone. A
+    mapping the file has none of the columns of is left out, and so is one for an
+    item type you no longer have. Not paged: it is one per saved mapping at most.
+    """
+    found = await use_case.handle(
+        FitStoredMappingsQuery(import_id=file_id, item_type=item_type), actor
+    )
+    return [MappingFitResponse.from_domain(fit) for fit in found]
 
 
 @router.post(
