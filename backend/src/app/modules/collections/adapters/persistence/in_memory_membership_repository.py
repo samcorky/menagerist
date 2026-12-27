@@ -2,6 +2,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     import uuid
+    from collections.abc import Collection
 
     from app.modules.collections.adapters.persistence.in_memory_collection_repository import (  # noqa: E501
         InMemoryCollectionRepository,
@@ -54,6 +55,17 @@ class InMemoryMembershipRepository:
         if not self._covered(collection_id, scope):
             return set()
         return {i for c, i in self._memberships if c == collection_id}
+
+    async def item_ids_by_collection(
+        self, collection_ids: Collection[uuid.UUID], *, scope: ContentFilter
+    ) -> dict[uuid.UUID, set[uuid.UUID]]:
+        """Return the item ids on each of `collection_ids` in `scope`, in one read."""
+        wanted = set(collection_ids)
+        found: dict[uuid.UUID, set[uuid.UUID]] = {}
+        for c, i in self._memberships:
+            if c in wanted and self._covered(c, scope):
+                found.setdefault(c, set()).add(i)
+        return found
 
     async def collection_ids_for(
         self, item_id: uuid.UUID, *, scope: ContentFilter

@@ -62,7 +62,7 @@ export function nothingToAddTo(hasSmart: boolean): string {
 /** Whether the person has a smart collection, read as one row; a failure counts as none. */
 export async function hasSmartCollections(): Promise<boolean> {
 	try {
-		const { data } = await listCollections({ query: { kind: 'dynamic', limit: 1 } });
+		const { data } = await listCollections({ query: { kind: 'dynamic', limit: 1, counts: false } });
 		return (data?.length ?? 0) > 0;
 	} catch {
 		return false;

@@ -38,12 +38,13 @@ class CollectionSummary:
     """A collection with the number of its members that are live items.
 
     For a smart collection the count stops at `ITEM_COUNT_CAP`, and
-    `item_count_capped` says so. `warnings` lists the parts of its definition
+    `item_count_capped` says so. `item_count` is None where a list was asked not to
+    count. `warnings` lists the parts of its definition
     that no longer apply; only `GetCollection` fills them.
     """
 
     collection: Collection
-    item_count: int
+    item_count: int | None
     item_count_capped: bool = False
     warnings: tuple[DefinitionWarning, ...] = ()
 
@@ -79,6 +80,39 @@ async def summarise(
     member_ids = await repos.memberships.item_ids(collection.id, scope=scope)
     live = await items.live_ids(list(member_ids), scope)
     return CollectionSummary(collection=collection, item_count=len(live))
+
+
+async def summarise_all(
+    repos: CollectionsRepos,
+    items: ItemLookup,
+    connections: ConnectionLookup,
+    collections: list[Collection],
+    scope: ContentFilter,
+) -> list[CollectionSummary]:
+    """Count each of `collections` as `summarise` does, reading manual ones together.
+
+    Every manual collection's members are read, and checked for being live, in one
+    go each, so a page costs the same however many manual collections are on it. A
+    smart collection still runs its own search.
+    """
+    manual = [c for c in collections if c.kind is CollectionKind.MANUAL]
+    members = await repos.memberships.item_ids_by_collection(
+        [c.id for c in manual], scope=scope
+    )
+    every = {item for ids in members.values() for item in ids}
+    live = set(await items.live_ids(list(every), scope)) if every else set()
+    summaries: list[CollectionSummary] = []
+    for collection in collections:
+        if collection.kind is CollectionKind.MANUAL:
+            held = members.get(collection.id, set())
+            summaries.append(
+                CollectionSummary(collection=collection, item_count=len(held & live))
+            )
+        else:
+            summaries.append(
+                await summarise(repos, items, connections, collection, scope)
+            )
+    return summaries
 
 
 @dataclass(kw_only=True)

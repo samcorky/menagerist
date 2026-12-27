@@ -11,7 +11,6 @@
 	import { toast } from 'svelte-sonner';
 	import {
 		createCollection,
-		listCollections,
 		type CollectionResponse,
 		type CollectionSort,
 		type NodeTypeResponse
@@ -23,6 +22,7 @@
 		collectionSaveErrorMessage,
 		favouritesOnly,
 		fetchAllCollections,
+		listCountedCollections,
 		validateCollectionName
 	} from '$lib/collections';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -103,14 +103,12 @@
 		CollectionResponse,
 		{ q: string; sort: TableSort<CollectionSort> | null; favourite: boolean }
 	>(({ after, params }) =>
-		listCollections({
-			query: {
-				after,
-				limit: PAGE_SIZE,
-				q: params.q || undefined,
-				favourite: params.favourite || undefined,
-				...sortQuery(params.sort)
-			}
+		listCountedCollections({
+			after,
+			limit: PAGE_SIZE,
+			q: params.q || undefined,
+			favourite: params.favourite || undefined,
+			...sortQuery(params.sort)
 		})
 	);
 	const collections = $derived(list.rows);

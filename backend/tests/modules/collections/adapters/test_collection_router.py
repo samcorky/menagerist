@@ -308,6 +308,19 @@ def test_list_empty_and_no_link_when_all_fit(api: Api) -> None:
     assert 'rel="next"' not in response.headers.get("Link", "")
 
 
+def test_list_without_counts_leaves_every_count_null(api: Api) -> None:
+    """?counts=false lists the same collections with no count; the default counts."""
+    shelf = api.create("Shelf")
+    item = api.live_item()
+    api.client.put(f"{BASE}/{shelf['id']}/items", json={"item_ids": [item]})
+
+    bare = api.client.get(BASE, params={"counts": "false"}).json()
+    counted = api.client.get(BASE).json()
+
+    assert [(c["id"], c["item_count"]) for c in bare] == [(shelf["id"], None)]
+    assert counted[0]["item_count"] == 1
+
+
 def test_list_item_id_filter_returns_only_shelves_holding_it(api: Api) -> None:
     """?item_id= lists only the collections that hold the item."""
     holding = api.create("Holding")

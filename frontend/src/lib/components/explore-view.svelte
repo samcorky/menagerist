@@ -294,7 +294,7 @@
 
 	async function loadCollections() {
 		collectionsFailed = false;
-		const all = await fetchAllCollections();
+		const all = await fetchAllCollections({ counts: false });
 		collections = all;
 		collectionsFailed = all === null;
 	}

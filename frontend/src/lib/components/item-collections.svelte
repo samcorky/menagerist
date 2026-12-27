@@ -8,7 +8,7 @@
 		createCollection,
 		listCollections,
 		removeItemFromCollection,
-		type CollectionResponse
+		type CollectionListEntry
 	} from '$lib/api/client';
 	import { networkAwareError } from '$lib/api/errors';
 	import { readPages } from '$lib/paging';
@@ -36,13 +36,13 @@
 
 	let { itemId }: { itemId: string } = $props();
 
-	let memberOf = $state<CollectionResponse[]>([]);
-	let matchedBy = $state<CollectionResponse[]>([]);
+	let memberOf = $state<CollectionListEntry[]>([]);
+	let matchedBy = $state<CollectionListEntry[]>([]);
 	let loading = $state(true);
 	let loadFailed = $state(false);
 
 	let pickerOpen = $state(false);
-	let allCollections = $state<CollectionResponse[]>([]);
+	let allCollections = $state<CollectionListEntry[]>([]);
 	// Whether the person has smart collections, which are not offered here.
 	let hasSmart = $state(false);
 	let pickerLoading = $state(false);
@@ -61,9 +61,10 @@
 	async function fetchAll(query: {
 		item_id?: string;
 		kind?: 'manual';
-	}): Promise<CollectionResponse[] | null> {
-		const { rows, ok } = await readPages<CollectionResponse>(
-			(after) => listCollections({ query: { ...query, after, limit: PAGE_SIZE } }),
+	}): Promise<CollectionListEntry[] | null> {
+		const { rows, ok } = await readPages<CollectionListEntry>(
+			// Only names are shown, so nothing is counted.
+			(after) => listCollections({ query: { ...query, after, limit: PAGE_SIZE, counts: false } }),
 			{ maxPages: MAX_PAGES }
 		);
 		return ok ? rows : null;
@@ -115,7 +116,7 @@
 		if (!open) void tick().then(() => trigger?.focus());
 	}
 
-	async function addTo(collection: CollectionResponse) {
+	async function addTo(collection: CollectionListEntry) {
 		busyId = collection.id;
 		const result = await addItemsToCollection({
 			path: { collection_id: collection.id },
@@ -163,7 +164,7 @@
 		void loadMemberOf(itemId);
 	}
 
-	async function removeFrom(collection: CollectionResponse) {
+	async function removeFrom(collection: CollectionListEntry) {
 		busyId = collection.id;
 		const result = await removeItemFromCollection({
 			path: { collection_id: collection.id, item_id: itemId }

@@ -7,7 +7,7 @@ import structlog
 
 from app.modules.collections.application.get_collection import (
     CollectionSummary,
-    summarise,
+    summarise_all,
 )
 from app.modules.collections.application.permissions import CollectionPermission
 
@@ -45,12 +45,14 @@ class ListCollectionsQuery(SearchedPagedQuery[CollectionSort]):
     direction. A `kind` keeps one kind only; the other kind is not loaded or
     counted. `item_id` keeps the collections that item is in: manual ones holding
     it and smart ones whose definition matches it. A `favourite` keeps only the
-    caller's favourites (true) or only the rest (false).
+    caller's favourites (true) or only the rest (false). `counts` false leaves
+    every count out, for a caller that needs only the collections.
     """
 
     item_id: uuid.UUID | None = None
     kind: CollectionKind | None = None
     favourite: bool | None = None
+    counts: bool = True
 
 
 @dataclass(kw_only=True, frozen=True)
@@ -90,10 +92,14 @@ class ListCollections(
         """Return a page of collections after `query.after`, up to `query.limit`."""
         scope = self.scope(actor)
         page = await self._page(query, scope)
-        summaries = [
-            await summarise(self._repos, self._items, self._connections, c, scope)
-            for c in page.items
-        ]
+        if query.counts:
+            summaries = await summarise_all(
+                self._repos, self._items, self._connections, page.items, scope
+            )
+        else:
+            summaries = [
+                CollectionSummary(collection=c, item_count=None) for c in page.items
+            ]
         logger.debug("collections listed", count=len(summaries))
         return ListCollectionsResult(items=summaries, next=page.next, total=page.total)
 

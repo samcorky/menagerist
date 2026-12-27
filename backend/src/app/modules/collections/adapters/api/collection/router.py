@@ -32,6 +32,7 @@ from app.modules.collections.adapters.api.collection.schemas import (
     AddItemsResponse,
     CollectionCountResponse,
     CollectionHistoryEntryResponse,
+    CollectionListEntry,
     CollectionResponse,
     CollectionUndoRequest,
     CollectionUndoResponse,
@@ -221,7 +222,7 @@ async def create_collection(
 
 @router.get(
     "",
-    response_model=list[CollectionResponse],
+    response_model=list[CollectionListEntry],
     operation_id="list_collections",
     responses={**paging_responses("Collections")},
 )
@@ -254,7 +255,17 @@ async def list_collections(
         bool | None,
         Query(description="Keep only your favourites, or only the rest."),
     ] = None,
-) -> list[CollectionResponse]:
+    counts: Annotated[
+        bool,
+        Query(
+            description=(
+                "Count each collection's items. `false` leaves `item_count` null and "
+                + "skips running every smart collection's search, for a caller that "
+                + "needs only names."
+            )
+        ),
+    ] = True,
+) -> list[CollectionListEntry]:
     """List collections with item counts, optionally only those an item is in."""
     result = await use_case.handle(
         ListCollectionsQuery(
@@ -267,11 +278,12 @@ async def list_collections(
             q=page.q,
             kind=kind,
             favourite=favourite,
+            counts=counts,
         ),
         actor,
     )
     set_page_headers(request, response, result)
-    return [CollectionResponse.from_domain(s) for s in result.items]
+    return [CollectionListEntry.from_domain(s) for s in result.items]
 
 
 @router.get(

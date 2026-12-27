@@ -1,4 +1,9 @@
-import { listCollections, type CollectionResponse } from '$lib/api/client';
+import {
+	listCollections,
+	type CollectionListEntry,
+	type CollectionResponse,
+	type ListCollectionsData
+} from '$lib/api/client';
 import { readPages } from '$lib/paging';
 
 export const MAX_COLLECTION_NAME_LENGTH = 120;
@@ -98,10 +103,30 @@ export function collectionAddress(
 export const COLLECTIONS_PAGE_SIZE = 50;
 const MAX_COLLECTION_PAGES = 20;
 
-/** Read every collection (manual and smart), following the next link; null if any page fails. */
-export async function fetchAllCollections(): Promise<CollectionResponse[] | null> {
-	const { rows, ok } = await readPages<CollectionResponse>(
-		(after) => listCollections({ query: { after, limit: COLLECTIONS_PAGE_SIZE } }),
+/** A page of collections with their counts, which a list gives unless asked not to. */
+export async function listCountedCollections(
+	query: Omit<NonNullable<ListCollectionsData['query']>, 'counts'>
+) {
+	const result = await listCollections({ query });
+	return result as typeof result & { data?: CollectionResponse[] };
+}
+
+/**
+ * Read every collection (manual and smart), following the next link; null if any page fails.
+ * `counts: false` is for a caller that needs only names and kinds: it leaves `item_count`
+ * null and saves running every smart collection's search.
+ */
+export async function fetchAllCollections(options?: {
+	counts?: true;
+}): Promise<CollectionResponse[] | null>;
+export async function fetchAllCollections(options: {
+	counts: false;
+}): Promise<CollectionListEntry[] | null>;
+export async function fetchAllCollections({ counts = true }: { counts?: boolean } = {}): Promise<
+	CollectionListEntry[] | null
+> {
+	const { rows, ok } = await readPages<CollectionListEntry>(
+		(after) => listCollections({ query: { after, limit: COLLECTIONS_PAGE_SIZE, counts } }),
 		{ maxPages: MAX_COLLECTION_PAGES }
 	);
 	return ok ? rows : null;
