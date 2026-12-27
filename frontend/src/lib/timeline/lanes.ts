@@ -13,7 +13,11 @@ import { PLACE_PARTS, type PlacePart } from '$lib/totals';
 // server says which lanes each event is in and how many each lane has; which lanes get a column
 // of their own, in what order, is chosen here and kept with the rest of the timeline's choices.
 
-export type LaneLayout = 'columns' | 'one';
+export type LaneLayout = 'columns' | 'bands' | 'one';
+const LAYOUTS: readonly LaneLayout[] = ['columns', 'bands', 'one'];
+/** A layout as an address or a select gives it; side by side for one it cannot be. */
+export const readLayout = (value: string | null): LaneLayout =>
+	LAYOUTS.find((layout) => layout === value) ?? 'columns';
 export type LaneOrder = 'busiest' | 'name' | 'earliest' | 'own';
 
 /** How a timeline is split into lanes. */
@@ -92,7 +96,7 @@ export function readLanes(params: URLSearchParams): LaneChoice | null {
 	const most = Number(params.get('lane-most'));
 	return {
 		by,
-		layout: params.get('lane-layout') === 'one' ? 'one' : 'columns',
+		layout: readLayout(params.get('lane-layout')),
 		order: ORDERS.includes(order as LaneOrder) ? (order as LaneOrder) : 'busiest',
 		shown: (params.get('lane-shown') ?? '')
 			.split(',')
@@ -119,7 +123,7 @@ export function laneParams(lanes: LaneChoice | null): Record<string, string> {
 	}
 	return {
 		lanes: lanes.by,
-		'lane-layout': lanes.layout === 'one' ? 'one' : '',
+		'lane-layout': lanes.layout === 'columns' ? '' : lanes.layout,
 		'lane-order': lanes.order === 'busiest' ? '' : lanes.order,
 		'lane-shown': lanes.shown.map((key) => encodeURIComponent(key)).join(','),
 		'lane-most': lanes.most === 4 ? '' : String(lanes.most),

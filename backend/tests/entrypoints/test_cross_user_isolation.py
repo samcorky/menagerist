@@ -830,6 +830,9 @@ BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
     "TimelineLanesRequest": lambda s: {
         "json": {"about": s.item, "lanes": {"by": "type"}}
     },
+    "TimelineBandsRequest": lambda s: {
+        "json": {"about": s.item, "lanes": {"by": "type"}, "bands": [{"only": [None]}]}
+    },
     "UndatedRequest": lambda s: {"json": {"about": s.item}},
     "ConnectionsMapRequest": lambda s: {"json": {"start": s.item, "steps": 2}},
     "DeleteNodesRequest": lambda s: {"json": {"ids": [s.item2]}},

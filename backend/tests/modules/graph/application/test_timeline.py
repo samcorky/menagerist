@@ -22,7 +22,10 @@ from app.modules.graph.application.timeline import (
     ListUndated,
     ListUndatedQuery,
     SummariseTimeline,
+    SummariseTimelineLanes,
+    SummariseTimelineLanesQuery,
     SummariseTimelineQuery,
+    TimelineBands,
     TimelineLanes,
     TimelinePage,
     TimelineSummary,
@@ -159,6 +162,12 @@ class World:
         """Ask which lanes there are."""
         return await ListTimelineLanes(self.repos, InMemoryAccessGuard()).handle(
             ListTimelineLanesQuery(**{"query": {"v": 1}, **options}), ME
+        )
+
+    async def bands(self, **options: Any) -> TimelineBands:  # noqa: ANN401
+        """Ask how each band's events are spread."""
+        return await SummariseTimelineLanes(self.repos, InMemoryAccessGuard()).handle(
+            SummariseTimelineLanesQuery(**{"query": {"v": 1}, **options}), ME
         )
 
     async def undated(self, **options: Any) -> UndatedPage:  # noqa: ANN401
@@ -750,6 +759,47 @@ async def test_listing_lanes_needs_them_and_a_limit_in_range(world: World) -> No
     for limit in (0, timeline.MAX_LANES + 1):
         with pytest.raises(InvalidQueryError, match="The limit"):
             await world.lanes(lanes=BY_SIGNER, limit=limit)
+
+
+async def test_bands_are_counted_whatever_the_lanes_keep(world: World) -> None:
+    """Each band by month, in the order asked; `keep` is for a page, not for bands."""
+    ann, bo, _ = await _signers(world)
+    bands = [
+        LaneFilter(keys=frozenset({str(ann.id)})),
+        LaneFilter(beyond=frozenset({str(ann.id)})),
+    ]
+
+    found = await world.bands(
+        lanes=BY_SIGNER, keep=LaneFilter(keys=frozenset({str(bo.id)})), bands=bands
+    )
+
+    assert [[(p.start, p.count) for p in band] for band in found.bands] == [
+        [("1979", 1), ("2001", 1), ("2004", 1)],
+        [("1979", 1), ("2002", 1), ("2003", 1)],
+    ]
+    assert found.warnings == []
+
+
+async def test_bands_of_lanes_gone_are_empty_and_warned_of(world: World) -> None:
+    """One empty band for each asked."""
+    await _signers(world)
+    gone = {**BY_SIGNER, "relationship": "made-by"}
+    every = LaneFilter(beyond=frozenset())
+
+    found = await world.bands(lanes=gone, bands=[every, every])
+
+    assert (found.bands, [w.path for w in found.warnings]) == ([[], []], ["lanes"])
+
+
+async def test_bands_need_lanes_and_a_few_bands(world: World) -> None:
+    """At least one, and no more than there can be."""
+    every = LaneFilter(beyond=frozenset())
+    with pytest.raises(InvalidQueryError, match="Say what the lanes are"):
+        await world.bands(bands=[every])
+    for count in (0, timeline.MAX_BANDS + 1):
+        with pytest.raises(InvalidQueryError, match="bands") as raised:
+            await world.bands(lanes=BY_SIGNER, bands=[every] * count)
+        assert raised.value.path == "bands"
 
 
 def test_the_values_a_type_highlights() -> None:

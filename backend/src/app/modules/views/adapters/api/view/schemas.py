@@ -236,14 +236,14 @@ class ViewTimelineLanes(RequestModel):
     part: Literal["city", "country", "region"] | None = Field(
         default=None, description="With `by` of a location field: which part."
     )
-    layout: Literal["columns", "one"] = Field(
-        description="Side by side, or one lane at a time."
+    layout: Literal["columns", "bands", "one"] = Field(
+        description="Side by side, along time a band each, or one lane at a time."
     )
     order: Literal["busiest", "name", "earliest", "own"] = Field(
         description="Of the lanes: most events first, by name, by their first date, "
         + "or as in `shown`.",
     )
-    shown: list[Annotated[str, Field(max_length=2000)]] = Field(
+    shown: list[Annotated[str, Field(max_length=10_000)]] = Field(
         description="The keys of the lanes chosen to be shown; the busiest if none.",
         max_length=100,
     )

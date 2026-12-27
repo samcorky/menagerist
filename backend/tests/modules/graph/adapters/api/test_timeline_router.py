@@ -261,7 +261,7 @@ def test_some_lanes_events_are_kept(shelf: Shelf) -> None:
     "lanes",
     [
         {"by": "connection"},
-        {"by": "type", "only": ["x" * 2001]},
+        {"by": "type", "only": ["x" * 10_001]},
         {"by": "type", "order": "count"},
     ],
 )
@@ -279,3 +279,52 @@ def test_a_field_that_cannot_name_lanes_is_refused(shelf: Shelf) -> None:
     )
     assert response.status_code == 400, response.text
     assert response.json()["detail"].startswith("lanes: ")
+
+
+def test_bands_are_counted_by_month(shelf: Shelf) -> None:
+    """In the order asked, by month unless another scale is."""
+    ridley = shelf.ask("/lanes", lanes=SIGNERS)["lanes"][0]["key"]
+    bands = [{"only": [ridley]}, {"beyond": [ridley]}, {"only": [None]}]
+
+    found = shelf.ask("/lanes/periods", lanes=SIGNERS, bands=bands)
+
+    assert found == {
+        "bands": [
+            {
+                "count": 2,
+                "periods": [
+                    {"start": "1979", "count": 1},
+                    {"start": "2019-10", "count": 1},
+                ],
+            },
+            {
+                "count": 2,
+                "periods": [
+                    {"start": "1979", "count": 1},
+                    {"start": "2023-05", "count": 1},
+                ],
+            },
+            {"count": 0, "periods": []},
+        ],
+        "warnings": [],
+    }
+    by_decade = shelf.ask("/lanes/periods", lanes=SIGNERS, bands=bands, scale="decade")
+    assert by_decade["bands"][0]["periods"] == [
+        {"start": "1970", "count": 1},
+        {"start": "2010", "count": 1},
+    ]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"bands": [{"only": [None]}]},
+        {"lanes": SIGNERS, "bands": []},
+        {"lanes": SIGNERS, "bands": [{"only": [None]}] * 21},
+        {"lanes": SIGNERS, "bands": [{"every": True}]},
+    ],
+)
+def test_bands_that_cannot_be_are_refused(shelf: Shelf, body: object) -> None:
+    """Without lanes, or with none, too many or one malformed."""
+    response = shelf.client.post("/api/v1/nodes/timeline/lanes/periods", json=body)
+    assert response.status_code == 422, response.text

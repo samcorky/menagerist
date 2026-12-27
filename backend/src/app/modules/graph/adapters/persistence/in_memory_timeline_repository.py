@@ -23,7 +23,7 @@ from app.modules.graph.domain.timeline import (
 if TYPE_CHECKING:
     import builtins
     import uuid
-    from collections.abc import Collection, Iterable, Iterator, Mapping
+    from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 
     from app.modules.graph.adapters.persistence.in_memory_node_repository import (
         InMemoryNodeRepository,
@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from app.modules.graph.domain.aggregate import ResolvedGroup
     from app.modules.graph.domain.edge import Edge
     from app.modules.graph.domain.node import Node
+    from app.modules.graph.domain.timeline import LaneFilter
     from app.modules.graph.ports.timeline_repository import TimelineOf
     from app.shared_kernel.content_filter import ContentFilter
 
@@ -209,6 +210,21 @@ class InMemoryTimelineRepository:
     ) -> builtins.list[PeriodCount]:
         """Return how many dates each period with any has, the earliest first."""
         return count_periods((d.value for d in self._laned(of, scope)), scale)
+
+    async def band_counts(
+        self,
+        of: TimelineOf,
+        *,
+        scope: ContentFilter,
+        scale: TimelineScale,
+        bands: Sequence[LaneFilter],
+    ) -> builtins.list[builtins.list[PeriodCount]]:
+        """Return the periods of the events each of `bands` keeps, in the same order."""
+        laned = [*self._laned(replace(of, keep=None), scope)]
+        return [
+            count_periods((d.value for d in laned if band.keeps(d.lanes)), scale)
+            for band in bands
+        ]
 
     async def lanes(
         self, of: TimelineOf, *, scope: ContentFilter
