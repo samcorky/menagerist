@@ -6,15 +6,18 @@
 	// The records a source offers for an item, wherever one is chosen to link it to: the item's
 	// Sources card, the find dialog and the link dialog. One list, so every screen shows the same
 	// record the same way: its card, how many of your other items it is on, its Link button
-	// ("Linking…" while it works) and, where the screen offers it, Not a match.
+	// ("Linking…" while it works) and, where the screen offers them, Link and enrich and Not a match.
+	// While one record is worked, the others wait.
 	let {
 		records,
 		source,
 		linking = null,
+		enriching = null,
 		ruling = null,
 		disabled = false,
 		linkWord = 'Link',
 		onlink,
+		onlinkandenrich,
 		onnotamatch
 	}: {
 		records: { record: CandidateResponse; otherItems: number }[];
@@ -22,6 +25,8 @@
 		source: string;
 		/** The record being linked, by its id at the source. */
 		linking?: string | null;
+		/** The record being linked and enriched, by its id at the source. */
+		enriching?: string | null;
 		/** The record being ruled out, by its id at the source. */
 		ruling?: string | null;
 		/** Hold every button, while something else is under way. */
@@ -29,12 +34,16 @@
 		/** What the button says: "Link", or "Choose" where it opens the record first. */
 		linkWord?: string;
 		onlink: (record: CandidateResponse) => void;
+		/** Offers Link and enrich when given: link, then fill the item's empty fields at once. */
+		onlinkandenrich?: (record: CandidateResponse) => void;
 		/** Offers Not a match when given. */
 		onnotamatch?: (record: CandidateResponse) => void;
 	} = $props();
 
 	const withPictures = $derived(records.some(({ record }) => record.image_url !== null));
-	const held = $derived(disabled || linking !== null || ruling !== null);
+	const held = $derived(disabled || linking !== null || enriching !== null || ruling !== null);
+	// With more than one button, none may stretch over the card.
+	const one = $derived(!onnotamatch && !onlinkandenrich);
 </script>
 
 <ul class="divide-y overflow-hidden rounded-xl border">
@@ -42,13 +51,13 @@
 		<li>
 			<SourceRecordCard candidate={record} {withPictures} {source} alsoMatched={otherItems}>
 				{#snippet action({ describedby, stretch })}
-					<div class="flex shrink-0 gap-2">
+					<div class="flex shrink-0 flex-wrap justify-end gap-2">
 						<button
 							type="button"
 							class={[
 								'shrink-0 rounded-md border px-3 py-1.5 text-sm font-medium focus-visible:outline-2 disabled:opacity-60 pointer-coarse:min-h-11',
 								// With one button it may answer a press anywhere on the card.
-								stretch && !onnotamatch && 'after:absolute after:inset-0'
+								stretch && one && 'after:absolute after:inset-0'
 							]}
 							aria-label="{linkWord} {record.title} at {source}"
 							aria-describedby={describedby}
@@ -63,6 +72,25 @@
 								{linkWord}
 							{/if}
 						</button>
+						{#if onlinkandenrich}
+							<button
+								type="button"
+								class="shrink-0 rounded-md border px-3 py-1.5 text-sm font-medium focus-visible:outline-2 disabled:opacity-60 pointer-coarse:min-h-11"
+								aria-label="Link and enrich {record.title} at {source}"
+								aria-describedby={describedby}
+								aria-busy={enriching === record.external_id}
+								disabled={held}
+								onclick={() => onlinkandenrich(record)}
+							>
+								{#if enriching === record.external_id}
+									<span class="flex items-center gap-1.5">
+										<Spinner class="size-4" />Linking and enriching…
+									</span>
+								{:else}
+									Link and enrich
+								{/if}
+							</button>
+						{/if}
 						{#if onnotamatch}
 							<button
 								type="button"

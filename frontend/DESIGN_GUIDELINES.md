@@ -163,6 +163,8 @@ Incomplete data is better than blocking a save. Only information truly necessary
 
 An item's type can be changed or removed at any time from the picker under its name (the same picker as §9a, with "No item type"). Values are never deleted by a type change. When the new type has no field for some of the item's values, a confirmation lists them and says they stay on the item as plain fields; otherwise the change applies at once with an Undo in the toast (§14). If the item has a field of its own with the same name as a field of the new type, the change is refused with an explanation instead of guessing which wins.
 
+An item's **Sources** card lists its actions in the order the item needs them, each with a short line saying what it does. Once linked: **Enrich** ("Fills empty fields from your linked sources") leads, then **Fill in from all sources** ("Choose each field from every linked source") and **Look for possible matches** ("Search your other sources by name"). With nothing linked, **Look for possible matches** leads and Enrich follows, since it can then only link by an id the item holds, such as an ISBN. A record offered to link has **Link** (link only) and **Link and enrich** (link, then fill the item's empty fields at once with Undo, as Enrich does); the pressed one shows its progress (§13a) and the others wait.
+
 Put important information first. Group advanced or rarely used information into expandable sections; do not show a wall of empty fields. Keep the experience consistent across item types.
 
 ## 11. Empty States

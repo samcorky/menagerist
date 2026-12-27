@@ -10,6 +10,7 @@ import {
 	gaveFields,
 	enrichLabel,
 	linkedTo,
+	sourceSteps,
 	canSuggest,
 	relatedLabel,
 	enrichSummary,
@@ -388,5 +389,36 @@ describe('recognised', () => {
 		expect(recognised('Dune', source)).toBeNull();
 		expect(recognised('1984', source)).toBeNull();
 		expect(recognised('', source)).toBeNull();
+	});
+});
+
+describe('sourceSteps', () => {
+	const actions = (linked: boolean, combine: boolean, unlinked: boolean) =>
+		sourceSteps({ linked, combine, unlinked }).map((step) => step.action);
+
+	it('leads with looking for a match when nothing is linked', () => {
+		expect(actions(false, false, true)).toEqual(['look', 'enrich']);
+		expect(sourceSteps({ linked: false, combine: false, unlinked: true })[1].line).toMatch(
+			/id the item holds/
+		);
+	});
+
+	it('leads with Enrich once linked, then filling in and looking', () => {
+		expect(actions(true, true, true)).toEqual(['enrich', 'fill', 'look']);
+	});
+
+	it('offers only what applies', () => {
+		expect(actions(true, false, false)).toEqual(['enrich']);
+		expect(actions(true, false, true)).toEqual(['enrich', 'look']);
+	});
+
+	it('says what each does', () => {
+		expect(
+			sourceSteps({ linked: true, combine: true, unlinked: true }).map((step) => step.line)
+		).toEqual([
+			'Fills empty fields from your linked sources',
+			'Choose each field from every linked source',
+			'Search your other sources by name'
+		]);
 	});
 });

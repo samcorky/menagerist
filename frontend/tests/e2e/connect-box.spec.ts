@@ -386,7 +386,7 @@ test('a newly created item is found at its sources, linked and filled in (#1149)
 	await request.delete(`/api/v1/nodes/${edges[0].target_id}`);
 });
 
-test('finding a new item at its sources offers Not a match and says what else is linked', async ({
+test('finding a new item at its sources offers Not a match, Link and enrich, and says what else is linked', async ({
 	page,
 	request
 }) => {
@@ -466,4 +466,36 @@ test('finding a new item at its sources offers Not a match and says what else is
 		await page.screenshot({
 			path: `${shots}/find-judge-${process.env.SHOTS_PHONE ? 'phone' : 'desktop'}.png`
 		});
+
+	// Link and enrich links the record, then fills the new item in at once, with Undo.
+	const asked: string[] = [];
+	await page.route('**/enrichment/items/*/links/*', (route) => {
+		asked.push('link');
+		return route.fulfill({
+			json: {
+				external_id: 'tmdb-1',
+				kind: 'person',
+				fetched_at: '2026-12-05T12:00:00Z',
+				applied_at: null
+			}
+		});
+	});
+	await page.route('**/enrichment/items/*/enrich', (route) => {
+		asked.push('enrich');
+		return route.fulfill({
+			json: {
+				outcome: 'filled',
+				linked: [],
+				applied: ['born'],
+				skipped: [],
+				filled_by: { tmdb: 1 },
+				review: {},
+				group_id: '00000000-0000-7000-8000-0000000000a2'
+			}
+		});
+	});
+	await dialog.getByRole('button', { name: `Link and enrich ${name} at TMDB` }).click();
+	await expect(dialog.getByText(`Linked to ${name}`)).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+	expect(asked).toEqual(['link', 'enrich']);
 });
