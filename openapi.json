@@ -3554,6 +3554,7 @@
                         "name": "Alien poster",
                         "type": "poster"
                       },
+                      "lanes": [],
                       "other": {
                         "id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5c",
                         "name": "Sigourney Weaver",
@@ -4287,6 +4288,271 @@
                       "status": 500,
                       "detail": "An unexpected error occurred.",
                       "instance": "https://menagerist.example/api/v1/nodes/timeline/connections"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "graph:item:read"
+      }
+    },
+    "/api/v1/nodes/timeline/lanes": {
+      "post": {
+        "tags": [
+          "v1",
+          "Nodes"
+        ],
+        "summary": "List Timeline Lanes",
+        "description": "List the lanes `lanes` splits a timeline into, with how many events each has.\n\nThe busiest first; the lane of events in no other comes last. `only` and `beyond`\nare not read: every lane is counted.\n\n**Requires permission:** `graph:item:read`",
+        "operationId": "list_timeline_lanes",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Time-Zone",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An IANA time zone, such as `Europe/London`, for relative dates like 'the last 30 days'. Missing or unknown means the server's zone (`MENAGERIST_TIME_ZONE`).",
+              "title": "Time-Zone"
+            },
+            "description": "An IANA time zone, such as `Europe/London`, for relative dates like 'the last 30 days'. Missing or unknown means the server's zone (`MENAGERIST_TIME_ZONE`)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimelineLanesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelineLanesResponse"
+                },
+                "example": {
+                  "lanes": [
+                    {
+                      "count": 7,
+                      "first": "1982",
+                      "key": "poster",
+                      "last": "2023-11"
+                    }
+                  ],
+                  "more": 0,
+                  "warnings": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Returned when a query is malformed or does not fit the item types.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "InvalidQueryError",
+                  "status": 400,
+                  "detail": "where.children[0]: Unknown condition kind.",
+                  "instance": "https://menagerist.example/api/v1/nodes/timeline/lanes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/nodes/timeline/lanes"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/nodes/timeline/lanes"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/nodes/timeline/lanes"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/nodes/timeline/lanes"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/nodes/timeline/lanes"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/nodes/timeline/lanes"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a requested node does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "NodeNotFoundError",
+                  "status": 404,
+                  "detail": "Node 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10 not found",
+                  "instance": "https://menagerist.example/api/v1/nodes/timeline/lanes"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/nodes/timeline/lanes"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests recently; wait for `Retry-After` seconds.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "RateLimitedError",
+                  "status": 429,
+                  "detail": "Too many requests. Try again later.",
+                  "instance": "https://menagerist.example/api/v1/nodes/timeline/lanes"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/nodes/timeline/lanes"
                     }
                   }
                 }
@@ -79623,6 +79889,17 @@
               }
             ],
             "description": "Only this field's dates; every date if null."
+          },
+          "lanes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimelineLanesSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Split the events into lanes, and keep some lanes' events. Not for the items with no date."
           }
         },
         "additionalProperties": false,
@@ -79782,6 +80059,14 @@
             "type": "array",
             "title": "Connections",
             "description": "What an item is connected to, in the ways asked for; none for a date on a connection or of the item the timeline is about."
+          },
+          "lanes": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineLaneResponse"
+            },
+            "type": "array",
+            "title": "Lanes",
+            "description": "With `lanes`, the lanes it is in, by name; otherwise none."
           }
         },
         "type": "object",
@@ -79793,7 +80078,8 @@
           "other",
           "connection_id",
           "attributes",
-          "connections"
+          "connections",
+          "lanes"
         ],
         "title": "TimelineEventResponse",
         "description": "One date, and the item or the two connected items it is about.",
@@ -79817,6 +80103,7 @@
               "name": "Alien poster",
               "type": "poster"
             },
+            "lanes": [],
             "other": {
               "id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5c",
               "name": "Sigourney Weaver",
@@ -79859,6 +80146,396 @@
             "key": "signed_on",
             "on": "connection",
             "sub_key": ""
+          }
+        ]
+      },
+      "TimelineLaneCountResponse": {
+        "properties": {
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key",
+            "description": "What names it: a value, a type or tag slug, or a related item's id. Null for the events in no other lane."
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label",
+            "description": "A related item's name; otherwise null."
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "How many events it has."
+          },
+          "first": {
+            "type": "string",
+            "title": "First",
+            "description": "The earliest of their dates."
+          },
+          "last": {
+            "type": "string",
+            "title": "Last",
+            "description": "The latest of their dates."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "count",
+          "first",
+          "last"
+        ],
+        "title": "TimelineLaneCountResponse",
+        "description": "One lane, with how many events it has and when.",
+        "examples": [
+          {
+            "count": 7,
+            "first": "1982",
+            "key": "poster",
+            "last": "2023-11"
+          }
+        ]
+      },
+      "TimelineLaneResponse": {
+        "properties": {
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key",
+            "description": "What names it: a value, a type or tag slug, or a related item's id. Null for the events in no other lane."
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label",
+            "description": "A related item's name; otherwise null."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "TimelineLaneResponse",
+        "description": "One lane an event is in.",
+        "examples": [
+          {
+            "key": "poster"
+          }
+        ]
+      },
+      "TimelineLanesRequest": {
+        "properties": {
+          "query": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Query",
+            "description": "Which items: `v` and an optional `where` group. A connection counts with such an item at either end. With `about`, which connected items count."
+          },
+          "about": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "About",
+            "description": "One item to read the dates of, with those of its connections."
+          },
+          "connected": {
+            "type": "boolean",
+            "title": "Connected",
+            "description": "With `about`, add the dates of the items it is connected to by a connection with none of its own.",
+            "default": false
+          },
+          "field": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimelineFieldSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only this field's dates; every date if null."
+          },
+          "lanes": {
+            "$ref": "#/components/schemas/TimelineLanesSchema",
+            "description": "What splits the timeline into lanes. `only` and `beyond` are not read: every lane is counted."
+          },
+          "limit": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "description": "The most lanes, the busiest first, beside the lane of events in no other, which is always listed.",
+            "default": 100
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lanes"
+        ],
+        "title": "TimelineLanesRequest",
+        "description": "Request body for the lanes a timeline splits into.",
+        "examples": [
+          {
+            "lanes": {
+              "by": "related",
+              "direction": "out",
+              "relationship": "signed-by"
+            },
+            "limit": 100,
+            "query": {
+              "v": 1
+            }
+          }
+        ]
+      },
+      "TimelineLanesResponse": {
+        "properties": {
+          "lanes": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineLaneCountResponse"
+            },
+            "type": "array",
+            "title": "Lanes",
+            "description": "Those with any events; the lane of events in no other comes last."
+          },
+          "more": {
+            "type": "integer",
+            "title": "More",
+            "description": "How many more lanes with a key there are than were listed."
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/QueryWarningResponse"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Parts of the query that no longer apply."
+          }
+        },
+        "type": "object",
+        "required": [
+          "lanes",
+          "more",
+          "warnings"
+        ],
+        "title": "TimelineLanesResponse",
+        "description": "The lanes a timeline splits into, the busiest first.",
+        "examples": [
+          {
+            "lanes": [
+              {
+                "count": 7,
+                "first": "1982",
+                "key": "poster",
+                "last": "2023-11"
+              }
+            ],
+            "more": 0,
+            "warnings": []
+          }
+        ]
+      },
+      "TimelineLanesSchema": {
+        "properties": {
+          "by": {
+            "type": "string",
+            "enum": [
+              "field",
+              "related",
+              "tag",
+              "type"
+            ],
+            "title": "By",
+            "description": "`field` for a text, choice, multiple-choice, yes/no or location field (named with `type` and `key`, or `origin`), `related` for the item at the other end of a `relationship`, `type` for the item type, `tag` for the tags. An event is in the lanes of the item it is on, or of the items at both ends of its connection; a connection of the `relationship` itself is in the lane of the item at its far end alone."
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type",
+            "description": "With `by` of field: the item type."
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key",
+            "description": "With `by` of field: the field named by its key."
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin",
+            "description": "With `by` of field: the saved field, instead of `type`."
+          },
+          "relationship": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relationship",
+            "description": "With `by` of related: the slug of the relationship."
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "out",
+                  "in",
+                  "any"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction",
+            "description": "With `by` of related: `out` for the items an item points to, `in` for those pointing to it, `any` (the default) for either."
+          },
+          "part": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "city",
+                  "country",
+                  "region"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part",
+            "description": "With `by` of a location field: the part of the address that names a lane."
+          },
+          "only": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Only",
+            "description": "Keep the events in these lanes, by key; null among them for the events in no lane. Null for every lane's."
+          },
+          "beyond": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beyond",
+            "description": "Keep too the events in a lane that is not one of these, as an Everything else lane would."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "by"
+        ],
+        "title": "TimelineLanesSchema",
+        "description": "What splits a timeline into lanes, and which lanes' events to keep.",
+        "examples": [
+          {
+            "by": "related",
+            "direction": "out",
+            "relationship": "signed-by"
+          },
+          {
+            "by": "type",
+            "only": [
+              "poster"
+            ]
+          },
+          {
+            "beyond": [
+              "Bristol",
+              "Cardiff"
+            ],
+            "by": "field",
+            "key": "venue",
+            "part": "city",
+            "type": "gig"
           }
         ]
       },
@@ -79954,6 +80631,17 @@
               }
             ],
             "description": "Only this field's dates; every date if null."
+          },
+          "lanes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimelineLanesSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Split the events into lanes, and keep some lanes' events. Not for the items with no date."
           },
           "connections": {
             "anyOf": [
@@ -80123,6 +80811,7 @@
                   "name": "Alien poster",
                   "type": "poster"
                 },
+                "lanes": [],
                 "other": {
                   "id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5c",
                   "name": "Sigourney Weaver",
@@ -80183,6 +80872,17 @@
               }
             ],
             "description": "Only this field's dates; every date if null."
+          },
+          "lanes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimelineLanesSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Split the events into lanes, and keep some lanes' events. Not for the items with no date."
           },
           "scale": {
             "$ref": "#/components/schemas/TimelineScale",
@@ -80703,6 +81403,17 @@
               }
             ],
             "description": "Only this field's dates; every date if null."
+          },
+          "lanes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimelineLanesSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Split the events into lanes, and keep some lanes' events. Not for the items with no date."
           },
           "limit": {
             "type": "integer",

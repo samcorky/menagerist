@@ -16,11 +16,14 @@ from app.modules.graph.application.timeline import (
     ListTimeline,
     ListTimelineConnections,
     ListTimelineConnectionsQuery,
+    ListTimelineLanes,
+    ListTimelineLanesQuery,
     ListTimelineQuery,
     ListUndated,
     ListUndatedQuery,
     SummariseTimeline,
     SummariseTimelineQuery,
+    TimelineLanes,
     TimelinePage,
     TimelineSummary,
     UndatedPage,
@@ -34,6 +37,7 @@ from app.modules.graph.domain.query import InvalidQueryError
 from app.modules.graph.domain.timeline import (
     ConnectionKind,
     DateOn,
+    LaneFilter,
     Span,
     TimelineScale,
 )
@@ -149,6 +153,12 @@ class World:
         """Ask how the events are spread."""
         return await SummariseTimeline(self.repos, InMemoryAccessGuard()).handle(
             SummariseTimelineQuery(**{"query": {"v": 1}, **options}), ME
+        )
+
+    async def lanes(self, **options: Any) -> TimelineLanes:  # noqa: ANN401
+        """Ask which lanes there are."""
+        return await ListTimelineLanes(self.repos, InMemoryAccessGuard()).handle(
+            ListTimelineLanesQuery(**{"query": {"v": 1}, **options}), ME
         )
 
     async def undated(self, **options: Any) -> UndatedPage:  # noqa: ANN401
@@ -644,6 +654,102 @@ async def test_a_row_taken_out_meanwhile_leaves_its_table_out(world: World) -> N
     world.repos.nodes.list = emptied  # type: ignore[method-assign]
     (details,) = (await world.list()).details
     assert details.attributes == {}
+
+
+BY_SIGNER: dict[str, Any] = {
+    "by": "related",
+    "relationship": "signed-by",
+    "direction": "out",
+}
+
+
+async def _signers(world: World) -> list[Node]:
+    """Alien, signed by three; Heat, by no one."""
+    alien = await world.item("Alien", released="1979")
+    await world.item("Heat", released="1995")
+    people = [await world.item(name, "person") for name in ("Ann", "Bo", "Cy")]
+    for year, person in zip(("2001", "2002", "2003"), people, strict=True):
+        await world.signed(alien, person, year)
+    await world.signed(alien, people[0], "2004")
+    return people
+
+
+async def test_lanes_come_busiest_first_and_the_keyless_last(world: World) -> None:
+    """Ties by name; a limit leaves the keyless lane and says how many more."""
+    ann, bo, cy = await _signers(world)
+
+    found = await world.lanes(lanes=BY_SIGNER)
+    assert [(c.lane.label, c.count) for c in found.lanes] == [
+        ("Ann", 3),
+        ("Bo", 2),
+        ("Cy", 2),
+        (None, 1),
+    ]
+    assert found.more == 0
+    assert found.lanes[0].lane.key == str(ann.id)
+    limited = await world.lanes(lanes=BY_SIGNER, limit=2)
+    assert [c.lane.key for c in limited.lanes] == [str(ann.id), str(bo.id), None]
+    assert limited.more == 1
+    assert cy.name == "Cy"
+
+
+async def test_events_say_their_lanes_and_can_be_kept_to_some(world: World) -> None:
+    """In a page and in a summary's periods; not in the items with no date."""
+    ann, _, _ = await _signers(world)
+    await world.item("Blank")
+    keep = LaneFilter(keys=frozenset({str(ann.id)}))
+
+    page = await world.list(lanes=BY_SIGNER, keep=keep)
+    assert _dates(page) == ["1979", "2001", "2004"]
+    assert [lane.label for lane in page.events[1].lanes] == ["Ann"]
+    summary = await world.summary(
+        lanes=BY_SIGNER, keep=keep, scale=TimelineScale.DECADE
+    )
+    assert [(p.start, p.count) for p in summary.periods] == [("1970", 1), ("2000", 2)]
+    assert summary.undated == 1
+
+
+async def test_lanes_of_a_relationship_gone_are_warned_of(world: World) -> None:
+    """The events are then in no lanes, and there are none to list."""
+    await _signers(world)
+    gone = {**BY_SIGNER, "relationship": "made-by"}
+
+    page = await world.list(lanes=gone, keep=LaneFilter(keys=frozenset({None})))
+    assert len(page.events) == 6
+    assert page.events[0].lanes == ()
+    assert [w.path for w in page.warnings] == ["lanes"]
+    found = await world.lanes(lanes=gone)
+    assert (found.lanes, found.more, [w.path for w in found.warnings]) == (
+        [],
+        0,
+        ["lanes"],
+    )
+
+
+@pytest.mark.parametrize(
+    ("lanes", "message"),
+    [
+        ({"by": "connection"}, "Lanes are of items"),
+        ({"by": "field", "type": "film", "key": "released"}, "partialdate field"),
+        ({"by": "nothing"}, "`by` is one of"),
+    ],
+)
+async def test_lanes_that_cannot_be_are_refused(
+    world: World, lanes: dict[str, Any], message: str
+) -> None:
+    """At `lanes`."""
+    with pytest.raises(InvalidQueryError, match=message) as raised:
+        await world.list(lanes=lanes)
+    assert raised.value.path == "lanes"
+
+
+async def test_listing_lanes_needs_them_and_a_limit_in_range(world: World) -> None:
+    """From 1 to the most there may be."""
+    with pytest.raises(InvalidQueryError, match="Say what the lanes are"):
+        await world.lanes()
+    for limit in (0, timeline.MAX_LANES + 1):
+        with pytest.raises(InvalidQueryError, match="The limit"):
+            await world.lanes(lanes=BY_SIGNER, limit=limit)
 
 
 def test_the_values_a_type_highlights() -> None:

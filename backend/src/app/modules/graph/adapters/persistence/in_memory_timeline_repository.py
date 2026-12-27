@@ -1,6 +1,7 @@
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
+from app.modules.graph.adapters.persistence.aggregate_eval import group_members
 from app.modules.graph.application.schema_meta import NAMESPACE
 from app.modules.graph.domain.timeline import (
     DATE_KINDS,
@@ -9,11 +10,14 @@ from app.modules.graph.domain.timeline import (
     DateField,
     DateOn,
     JoinedItems,
+    Lane,
+    LaneCount,
     PeriodCount,
     Span,
     TimelineScale,
     count_periods,
     is_date,
+    lanes_in_order,
 )
 
 if TYPE_CHECKING:
@@ -24,6 +28,7 @@ if TYPE_CHECKING:
     from app.modules.graph.adapters.persistence.in_memory_node_repository import (
         InMemoryNodeRepository,
     )
+    from app.modules.graph.domain.aggregate import ResolvedGroup
     from app.modules.graph.domain.edge import Edge
     from app.modules.graph.domain.node import Node
     from app.modules.graph.ports.timeline_repository import TimelineOf
@@ -127,6 +132,53 @@ class InMemoryTimelineRepository:
                     )
                 )
 
+    def _lanes(
+        self, dated: DatedValue, group: ResolvedGroup, scope: ContentFilter
+    ) -> tuple[Lane, ...]:
+        """The lanes one event is in."""
+        info, direction = group.related, group.group.direction
+        if group.group.by == "related" and dated.field.on is DateOn.CONNECTION:
+            assert info is not None
+            # A connection of the kind the lanes follow: the item at its far end.
+            sides: tuple[tuple[uuid.UUID | None, Literal["out", "in"]], ...] = (
+                (dated.target_id, "out"),
+                (dated.source_id, "in"),
+            )
+            far = [
+                end
+                for end, side in sides
+                if dated.field.type in info.ends_at(side, direction)
+            ]
+            if far:
+                return lanes_in_order(
+                    Lane(key=str(node.id), label=node.name)
+                    for node in self._nodes.live(
+                        {end for end in far if end is not None}, scope
+                    )
+                )
+        ends = (
+            (dated.holder_id,)
+            if dated.field.on is DateOn.ITEM
+            else (dated.source_id, dated.target_id)
+        )
+        return lanes_in_order(
+            Lane(key=key, label=label)
+            for node in self._nodes.live({e for e in ends if e is not None}, scope)
+            for key, label in group_members(
+                node, group, lambda n: self._nodes.connected(n.id, scope)
+            )
+        )
+
+    def _laned(self, of: TimelineOf, scope: ContentFilter) -> Iterator[DatedValue]:
+        """The dates, each with its lanes when there are any, as `keep` keeps them."""
+        for dated in self._dates(of, scope):
+            if of.lanes is None:
+                yield dated
+                continue
+            laned = replace(dated, lanes=self._lanes(dated, of.lanes, scope))
+            if of.keep is None or of.keep.keeps(laned.lanes):
+                yield laned
+
     async def events(
         self,
         of: TimelineOf,
@@ -139,7 +191,7 @@ class InMemoryTimelineRepository:
     ) -> builtins.list[DatedValue]:
         """Return the dates inside `span` in order, up to `limit`, following `after`."""
         found = sorted(
-            (d for d in self._dates(of, scope) if span.holds(d.value)),
+            (d for d in self._laned(of, scope) if span.holds(d.value)),
             key=lambda d: d.sort_key,
             reverse=newest_first,
         )
@@ -156,7 +208,24 @@ class InMemoryTimelineRepository:
         self, of: TimelineOf, *, scope: ContentFilter, scale: TimelineScale
     ) -> builtins.list[PeriodCount]:
         """Return how many dates each period with any has, the earliest first."""
-        return count_periods((d.value for d in self._dates(of, scope)), scale)
+        return count_periods((d.value for d in self._laned(of, scope)), scale)
+
+    async def lanes(
+        self, of: TimelineOf, *, scope: ContentFilter
+    ) -> builtins.list[LaneCount]:
+        """Return each lane with any events, with how many and its first and last."""
+        found: dict[str | None, builtins.list[str]] = {}
+        named: dict[str | None, Lane] = {}
+        for dated in self._laned(replace(of, keep=None), scope):
+            for lane in dated.lanes:
+                named.setdefault(lane.key, lane)
+                found.setdefault(lane.key, []).append(dated.value)
+        return [
+            LaneCount(
+                lane=named[key], count=len(values), first=min(values), last=max(values)
+            )
+            for key, values in found.items()
+        ]
 
     async def undated(
         self,

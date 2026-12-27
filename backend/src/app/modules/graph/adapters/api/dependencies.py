@@ -109,6 +109,7 @@ from app.modules.graph.application.tag_nodes import TagNodes
 from app.modules.graph.application.timeline import (
     ListTimeline,
     ListTimelineConnections,
+    ListTimelineLanes,
     ListUndated,
     SummariseTimeline,
 )
@@ -266,6 +267,14 @@ def get_list_timeline_connections_use_case(
     today: Annotated[Today, Depends(get_today)],
 ) -> ListTimelineConnections:
     return ListTimelineConnections(repos, guard, today=today)
+
+
+def get_list_timeline_lanes_use_case(
+    repos: Annotated[GraphRepos, Depends(get_graph_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    today: Annotated[Today, Depends(get_today)],
+) -> ListTimelineLanes:
+    return ListTimelineLanes(repos, guard, today=today)
 
 
 def get_summarise_timeline_use_case(

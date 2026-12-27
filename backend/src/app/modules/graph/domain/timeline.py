@@ -63,6 +63,8 @@ class DatedValue:
     source_id: uuid.UUID | None = None
     target_id: uuid.UUID | None = None
     through: str | None = None
+    # The lanes it is in, when a timeline is split into lanes; one with no key for none.
+    lanes: tuple[Lane, ...] = ()
 
     @property
     def place(self) -> str:
@@ -73,6 +75,82 @@ class DatedValue:
     def sort_key(self) -> tuple[str, uuid.UUID, str]:
         """In time order, a year on its own before its months and they before days."""
         return self.value, self.holder_id, self.place
+
+
+@dataclass(frozen=True, kw_only=True)
+class Lane:
+    """One lane a timeline is split into: a group of its items, named by `key`.
+
+    `key` is as a grouping's (`GroupBy`) is; `None` is the lane of events in no other.
+    A lane of related items has the item's name as `label`.
+    """
+
+    key: str | None
+    label: str | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class LaneFilter:
+    """Which lanes' events to keep: those in `keys`, and any in a lane not in `beyond`.
+
+    `None` among `keys` keeps the events in no lane. `beyond` keeps what a few chosen
+    lanes leave over, so an event in one of them and in another is kept too.
+    """
+
+    keys: frozenset[str | None] = frozenset()
+    beyond: frozenset[str] | None = None
+
+    def keeps(self, lanes: Iterable[Lane]) -> bool:
+        """Whether an event in `lanes` is kept."""
+        keys = {lane.key for lane in lanes}
+        named = keys - {None}
+        if not named:
+            keys = {None}
+        return bool(keys & self.keys) or (
+            self.beyond is not None and bool(named - self.beyond)
+        )
+
+
+@dataclass(frozen=True, kw_only=True)
+class LaneCount:
+    """How many events one lane has, and its first and last date."""
+
+    lane: Lane
+    count: int
+    first: str
+    last: str
+
+
+def lanes_in_order(found: Iterable[Lane]) -> tuple[Lane, ...]:
+    """The lanes an event is in, each once, by name; the one with no key for none."""
+    named = {lane.key: lane for lane in found if lane.key is not None}
+    if not named:
+        return (Lane(key=None),)
+    return tuple(
+        sorted(
+            named.values(),
+            key=lambda lane: (
+                (lane.label or lane.key or "").casefold(),
+                lane.key or "",
+            ),
+        )
+    )
+
+
+def busiest_first(lanes: Iterable[LaneCount]) -> list[LaneCount]:
+    """The lanes with the most events first; the lane of events in no other last.
+
+    Ties go by name, then key, so the order is the same however they were counted.
+    """
+    return sorted(
+        lanes,
+        key=lambda c: (
+            c.lane.key is None,
+            -c.count,
+            (c.lane.label or c.lane.key or "").casefold(),
+            c.lane.key or "",
+        ),
+    )
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Final, Literal
 
 import structlog
 
+from app.modules.graph.application.aggregate_nodes import resolve_group
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.prepare_query import prepare_query, utc_today
 from app.modules.graph.application.schema_meta import (
@@ -21,7 +22,8 @@ from app.modules.graph.application.type_catalogue import (
     load_edge_types,
     load_node_types,
 )
-from app.modules.graph.application.type_families import type_views
+from app.modules.graph.application.type_families import relationship_infos, type_views
+from app.modules.graph.domain.aggregate import parse_group_by
 from app.modules.graph.domain.edge_type import EdgeType
 from app.modules.graph.domain.errors import NodeNotFoundError
 from app.modules.graph.domain.expression import ValueType
@@ -32,9 +34,12 @@ from app.modules.graph.domain.timeline import (
     DatedValue,
     DateField,
     DateOn,
+    LaneCount,
+    LaneFilter,
     PeriodCount,
     Span,
     TimelineScale,
+    busiest_first,
     is_date,
 )
 from app.modules.graph.ports.item_covers import ItemCovers  # noqa: TC001
@@ -58,6 +63,8 @@ if TYPE_CHECKING:
 logger = structlog.get_logger()
 
 MAX_EVENTS: Final = 100
+# Most lanes listed; how many more there are is said.
+MAX_LANES: Final = 500
 # Items with no date are counted up to here.
 UNDATED_CAP: Final = 1000
 # Under an event: the items named for each kind of connection, and the kinds chosen.
@@ -83,12 +90,18 @@ class WhoseDates:
     With `about` it is that item's own dates and those of its connections, and the tree
     says which connected items count; `connected` adds the dates of those
     items, where the connection has none of its own.
+
+    `lanes` splits the events into lanes, a grouping as `parse_group_by` reads it, and
+    `keep` keeps some lanes' events: for a page of events and a summary's periods, not
+    for the items with no date.
     """
 
     query: Mapping[str, Any]
     about: uuid.UUID | None = None
     connected: bool = False
     field: ChosenField | None = None
+    lanes: Mapping[str, Any] | None = None
+    keep: LaneFilter | None = None
 
 
 @dataclass(kw_only=True)
@@ -115,6 +128,22 @@ class SummariseTimelineQuery(WhoseDates):
     """Request for how many events each period has."""
 
     scale: TimelineScale = TimelineScale.YEAR
+
+
+@dataclass(kw_only=True)
+class ListTimelineLanesQuery(WhoseDates):
+    """Request for the lanes a timeline splits into, the busiest first."""
+
+    limit: int = 100
+
+
+@dataclass(frozen=True, kw_only=True)
+class TimelineLanes:
+    """Lanes with how many events each has, and how many more there are."""
+
+    lanes: list[LaneCount]
+    more: int
+    warnings: list[QueryWarning]
 
 
 @dataclass(kw_only=True)
@@ -298,7 +327,7 @@ class _TimelineRead[Q: WhoseDates, R](QueryHandler[GraphRepos, Q, R]):
         resolved, warnings = await prepare_query(
             self._repos, query.query, self._today(), scope=scope
         )
-        items, _ = type_views(await load_node_types(self._repos, scope))
+        items, families = type_views(await load_node_types(self._repos, scope))
         connection_types = await load_edge_types(self._repos, scope)
         connections, _ = type_views(connection_types)
         chosen = query.field
@@ -313,6 +342,24 @@ class _TimelineRead[Q: WhoseDates, R](QueryHandler[GraphRepos, Q, R]):
             fields = tuple(f for f in every if (f.on, f.key, f.sub_key) == wanted)
             own = chosen.on is DateOn.ITEM and not chosen.sub_key
             extra_keys = frozenset({chosen.key} if own else ())
+        lanes = None
+        if query.lanes is not None:
+            grouping = parse_group_by(query.lanes, "lanes")
+            if grouping.by == "connection":
+                raise InvalidQueryError(
+                    "Lanes are of items: by a field, type, tag or related item.",
+                    path="lanes",
+                )
+            lanes = resolve_group(
+                grouping,
+                items,
+                families,
+                relationship_infos(connection_types),
+                "lanes",
+            )
+            if lanes is None:
+                lost = "relationship" if grouping.by == "related" else "field"
+                warnings.append(QueryWarning("lanes", f"That {lost} no longer exists."))
         return _Resolved(
             of=TimelineOf(
                 fields=fields,
@@ -320,6 +367,8 @@ class _TimelineRead[Q: WhoseDates, R](QueryHandler[GraphRepos, Q, R]):
                 about=query.about,
                 connected=query.connected,
                 extra_keys=extra_keys,
+                lanes=lanes,
+                keep=query.keep if lanes is not None else None,
             ),
             fields=every,
             warnings=warnings,
@@ -534,6 +583,42 @@ class SummariseTimeline(_TimelineRead[SummariseTimelineQuery, TimelineSummary]):
             undated=min(len(undated), UNDATED_CAP),
             undated_capped=len(undated) > UNDATED_CAP,
             fields=list(asked.fields),
+            warnings=asked.warnings,
+        )
+
+
+class ListTimelineLanes(_TimelineRead[ListTimelineLanesQuery, TimelineLanes]):
+    """List the lanes a timeline splits into, with how many events each has."""
+
+    async def _handle(
+        self, query: ListTimelineLanesQuery, actor: Actor
+    ) -> TimelineLanes:
+        """Return the busiest lanes first, the lane of events in no other last.
+
+        That lane is there whatever the limit, which counts the others.
+
+        Raises:
+            InvalidQueryError: For a malformed query, a field that cannot name lanes,
+                or a limit out of range.
+            NodeNotFoundError: If `about` is not one of the caller's live items.
+        """
+        if not 1 <= query.limit <= MAX_LANES:
+            raise InvalidQueryError(
+                f"The limit must be 1 to {MAX_LANES}.", path="limit"
+            )
+        if query.lanes is None:
+            raise InvalidQueryError("Say what the lanes are.", path="lanes")
+        scope = self.scope(actor)
+        asked = await self._of(query, scope)
+        if asked.of.lanes is None:
+            return TimelineLanes(lanes=[], more=0, warnings=asked.warnings)
+        found = busiest_first(await self._timeline.lanes(asked.of, scope=scope))
+        named = [c for c in found if c.lane.key is not None]
+        # The lane of events in no other is always there, beyond the limit.
+        keyless = [c for c in found if c.lane.key is None]
+        return TimelineLanes(
+            lanes=named[: query.limit] + keyless,
+            more=max(len(named) - query.limit, 0),
             warnings=asked.warnings,
         )
 

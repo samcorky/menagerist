@@ -2,8 +2,9 @@ import uuid
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
+from app.modules.graph.domain.aggregate import ResolvedGroup
 from app.modules.graph.domain.query import ResolvedQuery
-from app.modules.graph.domain.timeline import DateField
+from app.modules.graph.domain.timeline import DateField, LaneFilter
 
 if TYPE_CHECKING:
     import builtins
@@ -13,6 +14,7 @@ if TYPE_CHECKING:
         ConnectionKind,
         DatedValue,
         JoinedItems,
+        LaneCount,
         PeriodCount,
         Span,
         TimelineScale,
@@ -31,6 +33,12 @@ class TimelineOf:
 
     An item can have date fields of its own beyond its type's (`Node.extra_schema`).
     `extra_keys` keeps to the ones called that; `None` counts them all.
+
+    With `lanes` each event is in the lanes of the item it is on, or of the items at
+    both ends of its connection. A connection of the kind a lane of related items
+    follows is in the lane of the item at its far end alone: a signature is under the
+    person who signed. An event in none is in the lane with no key. `keep` keeps the
+    events of some lanes, for `events` and `counts`.
     """
 
     fields: tuple[DateField, ...]
@@ -38,6 +46,8 @@ class TimelineOf:
     about: uuid.UUID | None = None
     connected: bool = False
     extra_keys: frozenset[str] | None = None
+    lanes: ResolvedGroup | None = None
+    keep: LaneFilter | None = None
 
 
 class TimelineRepository(Protocol):
@@ -60,7 +70,7 @@ class TimelineRepository(Protocol):
         """Return the dates inside `span` in order, up to `limit`, following `after`.
 
         They are ordered by `DatedValue.sort_key`, the other way round with
-        `newest_first`.
+        `newest_first`. With `of.lanes` each says its lanes.
         """
         ...
 
@@ -68,6 +78,15 @@ class TimelineRepository(Protocol):
         self, of: TimelineOf, *, scope: ContentFilter, scale: TimelineScale
     ) -> builtins.list[PeriodCount]:
         """Return how many dates each period with any has, the earliest first."""
+        ...
+
+    async def lanes(
+        self, of: TimelineOf, *, scope: ContentFilter
+    ) -> builtins.list[LaneCount]:
+        """Return each lane with any events, with how many and its first and last date.
+
+        Every lane, whatever `keep` says, in no particular order. `of.lanes` is set.
+        """
         ...
 
     async def undated(

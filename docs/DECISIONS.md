@@ -3571,6 +3571,16 @@ A timeline (#123) shows when things happened: a poster gaining its signatures, o
 - **No table of dates.** Places have one, but a place can be told by its shape; whether "1984" is a date is for its type to say, so a table would have to be made again whenever a type changed. With 20,000 items, 60,000 connections and 120,000 dates a page takes about 0.2 seconds, and one item's 8 ms. A search by text that matches nearly everything takes 0.7.
 - **Planned for its values every time.** Postgres keeps a plan for a statement it has seen often, made without its values. For the first version of this query that plan took 55 seconds in place of half of one, from the sixth time on. The items at the ends of a connection are now joined by id, which no plan does badly, and the reads ask for a plan of their own (`plan_cache_mode`).
 
+## Timeline lanes are groups of items (2026-12-27)
+
+A timeline can be split into lanes (#143): one per person who signed, artist seen, venue, item type, tag or value of a field. A lane is a group as totals already have them (`group_by`), so lanes are by whatever totals can split by, read by the same SQL and in-memory code.
+
+- **An event is in the lanes of what it is about.** An item's own date is in that item's lanes, so a poster's printing is under each person who signed it. A connection's date is in the lanes of the items at both its ends, except a connection of the kind the lanes follow: a signature is under the person who signed, not under everyone else who signed the same poster. An event in no lane is in the lane with no key ("No signer").
+- **Lanes are said, not laid out.** Each event lists its lanes, and `POST /nodes/timeline/lanes` counts each lane's events with its first and last date, the busiest first. Which lanes get a column, in what order and how the rest are shown is the page's to choose and a saved view's to keep.
+- **Keeping some lanes' events** (`only`, `beyond`) serves one lane at a time on a phone and the "Everything else" lane, which keeps what the chosen lanes leave over. It applies to the events and the summary, not to the items with no date.
+- **Computed fields do not name lanes,** as they do not name groups; lanes by a worked-out value are left for later.
+- **Timed** with 20,000 items, 2,000 people and 60,000 signatures: a page with its lanes takes 0.4 seconds (0.3 without), one lane's page 0.6, Everything else 0.75, and counting every lane 1.2. The kept events are joined to, not looked up one by one: looking up "every lane but these eight" took 221 seconds.
+
 ## Saved column mappings for CSV imports (2026-12-27)
 
 **Decision:** A person keeps a CSV import's matching under a name for one item type (#557): where each column goes, the connected columns, the list separator, the date order and the field that recognises rows (`SavedMapping`, table `saved_mappings`, `/imports/mappings`). `GET /imports/items/{file_id}/mappings` says how well each of the person's mappings fits an uploaded file, optionally for one item type. A full fit means the file has every column it names, the type still has every field it fills, every connection type it uses still exists and its key can still be read. A partial fit is one where the file has only some of those columns. A mapping that shares no column with the file is not listed.
