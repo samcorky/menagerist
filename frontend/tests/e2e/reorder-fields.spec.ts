@@ -132,3 +132,69 @@ test('reorder fields: move fields and a section up and down, kept everywhere', a
 	await expect(page.getByLabel('Shop')).toBeVisible();
 	expect(await orderIn(page.locator('main form'), order)).toEqual(order);
 });
+
+test('reorder fields: move a field into a section and out of one', async ({ page, request }) => {
+	const type = await makeType(request);
+	await page.goto('/library/item-types');
+	await page
+		.getByRole('listitem')
+		.filter({ hasText: type.label })
+		.getByRole('button', { name: 'Edit item type' })
+		.click();
+	const form = page
+		.locator('form')
+		.filter({ has: page.getByRole('button', { name: 'Save', exact: true }) });
+	const labels = form.getByLabel('Field label');
+	const menus = form.getByRole('button', { name: 'More field actions' });
+	const said = page.getByRole('status').filter({ hasText: 'moved' });
+	await expect(labels).toHaveCount(4);
+
+	// Colour into Buying, at its end.
+	await menus.nth(0).click();
+	await page.getByRole('menuitem', { name: 'Move to Buying' }).click();
+	await expect(said).toHaveText('Colour moved to Buying');
+	await expect(menus.nth(3)).toBeFocused();
+	await expect(page.getByRole('menuitem', { name: 'Move out of section' })).toBeHidden();
+
+	// Price out of Buying, just below it.
+	await menus.nth(1).click();
+	await page.getByRole('menuitem', { name: 'Move out of section' }).click();
+	await expect(said).toHaveText('Price moved out of Buying');
+	await expect(menus.nth(3)).toBeFocused();
+	const order = ['Size', 'Shop', 'Colour', 'Price'];
+	for (const [n, name] of order.entries()) await expect(labels.nth(n)).toHaveValue(name);
+	await expect(page.getByRole('menu')).toHaveCount(0);
+	// Shop is in the only section, so has nowhere else to go.
+	await menus.nth(1).click();
+	await expect(page.getByRole('menuitem', { name: 'Move out of section' })).toBeVisible();
+	await expect(page.getByRole('menuitem', { name: /^Move to / })).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('menu')).toHaveCount(0);
+	await menus.nth(0).click();
+	await expect(page.getByRole('menuitem', { name: 'Move to Buying' })).toBeVisible();
+	if (SHOTS) await page.waitForTimeout(500);
+	if (SHOTS) await page.screenshot({ path: `${SHOTS}/reorder-section-desktop.png` });
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('menu')).toHaveCount(0);
+
+	// On a phone the sections are where they can be reached.
+	await page.setViewportSize({ width: 390, height: 844 });
+	await menus.nth(0).click();
+	await expect(page.getByRole('menuitem', { name: 'Move to Buying' })).toBeInViewport({ ratio: 1 });
+	if (SHOTS) await page.waitForTimeout(500);
+	if (SHOTS) await page.screenshot({ path: `${SHOTS}/reorder-section-phone.png` });
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('menu')).toHaveCount(0);
+	await page.setViewportSize({ width: 1280, height: 720 });
+
+	await form.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page.getByText('Item type updated')).toBeVisible();
+	const saved = await request.get(`/api/v1/node-types/${type.id}`);
+	const layout = ((await saved.json()) as { attributes_schema: Record<string, unknown> })
+		.attributes_schema['x-menagerist'] as { layout: unknown };
+	expect(layout.layout).toEqual([
+		{ key: 'size' },
+		{ id: 'buying', section: 'Buying', items: [{ key: 'shop' }, { key: 'colour' }] },
+		{ key: 'price' }
+	]);
+});
