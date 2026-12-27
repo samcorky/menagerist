@@ -31,9 +31,11 @@ from app.modules.graph.application.schema_meta import NAMESPACE
 from app.modules.graph.domain.query import ConnectionCondition, walk_conditions
 from app.modules.graph.domain.timeline import (
     DATE_KINDS,
+    ConnectionKind,
     DatedValue,
     DateField,
     DateOn,
+    JoinedItems,
     PeriodCount,
     Span,
     TimelineScale,
@@ -44,11 +46,12 @@ from app.shared_kernel.field_shapes import PARTIAL_DATE_PATTERN
 if TYPE_CHECKING:
     import builtins
     import uuid
-    from collections.abc import Iterator, Sequence
+    from collections.abc import Callable, Collection, Iterator, Sequence
 
     from sqlalchemy import (
         CTE,
         ColumnElement,
+        CompoundSelect,
         Executable,
         Result,
         Select,
@@ -216,6 +219,41 @@ def _beyond_type(
             maintain_column_froms=True,
         )
     )
+
+
+def _ends(
+    scope: ContentFilter,
+    undirected: Collection[str],
+    wanted: Callable[[SQLColumnExpression[Any]], ColumnElement[bool]],
+    without: uuid.UUID | None,
+) -> CompoundSelect[*tuple[Any, ...]]:
+    """The live connections of the `wanted` items, a row for each end that is one."""
+
+    def read(outgoing: bool) -> Select[*tuple[Any, ...]]:
+        source, target = EdgeModel.source_id, EdgeModel.target_id
+        item, far = (source, target) if outgoing else (target, source)
+        stmt = (
+            select(
+                item.label("item"),
+                EdgeModel.type.label("type"),
+                (
+                    literal(True)
+                    if outgoing
+                    else EdgeModel.type.in_(sorted(undirected))
+                ).label("outgoing"),
+                far.label("far"),
+                EdgeModel.id.label("edge"),
+            )
+            .join(NodeModel, NodeModel.id == far)
+            .where(
+                _live(EdgeModel, scope),
+                _live(NodeModel, scope),
+                wanted(item),
+            )
+        )
+        return stmt if without is None else stmt.where(far != without)
+
+    return union_all(read(True), read(False))
 
 
 class SqlAlchemyTimelineRepository:
@@ -461,3 +499,73 @@ class SqlAlchemyTimelineRepository:
             stmt = stmt.where(NodeModel.id > after)
         stmt = stmt.order_by(NodeModel.id).limit(limit)
         return list((await self._run(stmt, of)).scalars())
+
+    async def joined(
+        self,
+        item_ids: Collection[uuid.UUID],
+        *,
+        scope: ContentFilter,
+        each: int,
+        kinds: Collection[ConnectionKind] | None = None,
+        undirected: Collection[str] = (),
+        without: uuid.UUID | None = None,
+    ) -> builtins.list[JoinedItems]:
+        """Return what each of the items is connected to, a kind at a time."""
+        ids = list(item_ids)
+        ends = _ends(scope, undirected, lambda item: item.in_(ids), without).subquery()
+        way = (ends.c.item, ends.c.type, ends.c.outgoing)
+        # An item joined twice in one way counts once, from when it first was.
+        once = select(ends).ext(distinct_on(*way, ends.c.far))
+        if kinds is not None:
+            once = once.where(
+                tuple_(ends.c.type, ends.c.outgoing).in_(
+                    [(kind.type, kind.outgoing) for kind in kinds]
+                )
+            )
+        first = once.order_by(*way, ends.c.far, ends.c.edge).subquery()
+        of_kind = (first.c.item, first.c.type, first.c.outgoing)
+        ranked = select(
+            first,
+            func.row_number()
+            .over(partition_by=of_kind, order_by=first.c.edge)
+            .label("place"),
+            func.count().over(partition_by=of_kind).label("total"),
+        ).subquery()
+        stmt = (
+            select(ranked)
+            .where(ranked.c.place <= each)
+            .order_by(ranked.c.item, ranked.c.type, ranked.c.outgoing, ranked.c.place)
+        )
+        found: dict[
+            tuple[uuid.UUID, ConnectionKind], tuple[int, builtins.list[uuid.UUID]]
+        ] = {}
+        for r in await self._session.execute(stmt):
+            kind = ConnectionKind(type=r.type, outgoing=r.outgoing)
+            found.setdefault((r.item, kind), (r.total, []))[1].append(r.far)
+        return [
+            JoinedItems(item_id=item, kind=kind, joined=tuple(far), total=total)
+            for (item, kind), (total, far) in found.items()
+        ]
+
+    async def kinds(
+        self,
+        of: TimelineOf,
+        *,
+        scope: ContentFilter,
+        undirected: Collection[str] = (),
+    ) -> builtins.list[ConnectionKind]:
+        """Return the kinds of connection the timeline's items have."""
+        dates = self._dates(of, scope)
+        if dates is None:
+            return []
+        dated = select(dates.c.holder).where(dates.c.on == DateOn.ITEM.value)
+        if of.about is not None:
+            dated = dated.where(dates.c.holder != of.about)
+        ends = _ends(
+            scope, undirected, lambda item: item.in_(dated), of.about
+        ).subquery()
+        stmt = select(ends.c.type, ends.c.outgoing).distinct()
+        return [
+            ConnectionKind(type=r.type, outgoing=r.outgoing)
+            for r in await self._run(stmt, of)
+        ]

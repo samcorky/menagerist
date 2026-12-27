@@ -4,9 +4,11 @@ from typing import TYPE_CHECKING, Any
 from app.modules.graph.application.schema_meta import NAMESPACE
 from app.modules.graph.domain.timeline import (
     DATE_KINDS,
+    ConnectionKind,
     DatedValue,
     DateField,
     DateOn,
+    JoinedItems,
     PeriodCount,
     Span,
     TimelineScale,
@@ -17,7 +19,7 @@ from app.modules.graph.domain.timeline import (
 if TYPE_CHECKING:
     import builtins
     import uuid
-    from collections.abc import Iterable, Iterator, Mapping
+    from collections.abc import Collection, Iterable, Iterator, Mapping
 
     from app.modules.graph.adapters.persistence.in_memory_node_repository import (
         InMemoryNodeRepository,
@@ -178,3 +180,66 @@ class InMemoryTimelineRepository:
             for node_id in self._nodes.matching_ids(scope, of.resolved)
             if node_id not in dated and (after is None or node_id > after)
         )[:limit]
+
+    def _joined(
+        self,
+        item_id: uuid.UUID,
+        scope: ContentFilter,
+        undirected: Collection[str],
+        without: uuid.UUID | None,
+    ) -> dict[ConnectionKind, builtins.list[uuid.UUID]]:
+        """What an item is connected to in each way, in the order it was connected."""
+        found: dict[ConnectionKind, builtins.list[uuid.UUID]] = {}
+        pairs = self._nodes.connected(item_id, scope)
+        for edge, far in sorted(pairs, key=lambda pair: pair[0].id):
+            if far.id == without:
+                continue
+            kind = ConnectionKind(
+                type=edge.type,
+                outgoing=edge.source_id == item_id or edge.type in undirected,
+            )
+            items = found.setdefault(kind, [])
+            if far.id not in items:
+                items.append(far.id)
+        return found
+
+    async def joined(
+        self,
+        item_ids: Collection[uuid.UUID],
+        *,
+        scope: ContentFilter,
+        each: int,
+        kinds: Collection[ConnectionKind] | None = None,
+        undirected: Collection[str] = (),
+        without: uuid.UUID | None = None,
+    ) -> builtins.list[JoinedItems]:
+        """Return what each of the items is connected to, a kind at a time."""
+        return [
+            JoinedItems(
+                item_id=item_id, kind=kind, joined=tuple(far[:each]), total=len(far)
+            )
+            for item_id in item_ids
+            for kind, far in self._joined(item_id, scope, undirected, without).items()
+            if kinds is None or kind in kinds
+        ]
+
+    async def kinds(
+        self,
+        of: TimelineOf,
+        *,
+        scope: ContentFilter,
+        undirected: Collection[str] = (),
+    ) -> builtins.list[ConnectionKind]:
+        """Return the kinds of connection the timeline's items have."""
+        items = {
+            dated.holder_id
+            for dated in self._dates(of, scope)
+            if dated.field.on is DateOn.ITEM and dated.holder_id != of.about
+        }
+        return list(
+            {
+                kind
+                for item_id in items
+                for kind in self._joined(item_id, scope, undirected, of.about)
+            }
+        )

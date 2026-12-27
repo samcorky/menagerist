@@ -36,7 +36,9 @@ function own(date: string, label = 'Released', key = 'released'): TimelineEventR
 		item: POSTER,
 		other: null,
 		connection_id: null,
-		through: null
+		through: null,
+		attributes: {},
+		connections: []
 	};
 }
 function joined(type: string, date = '2019-10-12'): TimelineEventResponse {
@@ -47,7 +49,9 @@ function joined(type: string, date = '2019-10-12'): TimelineEventResponse {
 		item: POSTER,
 		other: RIDLEY,
 		connection_id: 'c',
-		through: null
+		through: null,
+		attributes: {},
+		connections: []
 	};
 }
 const read = (event: TimelineEventResponse, about: string | null) => {

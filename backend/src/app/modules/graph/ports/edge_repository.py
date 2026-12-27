@@ -27,6 +27,12 @@ class EdgeRepository(Protocol):
         """Return the edge with `edge_id`, or `None` if missing, deleted or unseen."""
         ...
 
+    async def with_ids(
+        self, edge_ids: Collection[uuid.UUID], *, scope: ContentFilter
+    ) -> builtins.list[Edge]:
+        """Return the edges with those ids, without any missing, deleted or unseen."""
+        ...
+
     async def get_deleted(
         self, edge_id: uuid.UUID, *, scope: ContentFilter
     ) -> Edge | None:

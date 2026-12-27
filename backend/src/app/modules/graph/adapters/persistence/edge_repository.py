@@ -152,6 +152,13 @@ class SqlAlchemyEdgeRepository:
         model = result.scalar_one_or_none()
         return None if model is None else _to_domain(model)
 
+    async def with_ids(
+        self, edge_ids: Collection[uuid.UUID], *, scope: ContentFilter
+    ) -> builtins.list[Edge]:
+        """Return the edges with those ids, without any missing, deleted or unseen."""
+        stmt = select(EdgeModel).where(_in_scope(scope), EdgeModel.id.in_(edge_ids))
+        return [_to_domain(m) for m in (await self._session.execute(stmt)).scalars()]
+
     async def get_deleted(
         self, edge_id: uuid.UUID, *, scope: ContentFilter
     ) -> Edge | None:

@@ -14,9 +14,11 @@ from app.modules.graph.domain.edge import Edge
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.query import ResolvedQuery, parse_query
 from app.modules.graph.domain.timeline import (
+    ConnectionKind,
     DatedValue,
     DateField,
     DateOn,
+    JoinedItems,
     Span,
     TimelineScale,
 )
@@ -399,3 +401,120 @@ async def test_what_has_no_date_is_listed_apart(repos: GraphRepos) -> None:
     assert await undated(_of("plain")) == [n.id for n in plain]
     without = await undated(_of(fields=(RELEASED,)))
     assert set(without) == {n.id for n in (*plain, poster, person)}
+
+
+async def _joined(
+    repos: GraphRepos,
+    *items: Node,
+    each: int = 3,
+    **options: Any,  # noqa: ANN401
+) -> dict[tuple[uuid.UUID, str, bool], tuple[tuple[uuid.UUID, ...], int]]:
+    found: list[JoinedItems] = await _timeline(repos).joined(
+        [i.id for i in items], scope=SCOPE, each=each, **options
+    )
+    return {
+        (f.item_id, f.kind.type, f.kind.outgoing): (f.joined, f.total) for f in found
+    }
+
+
+async def test_what_each_item_is_joined_to(repos: GraphRepos) -> None:
+    """In each way, from either end, the first few and how many there are."""
+    signature = await _item(repos, "Signature", "signature")
+    other = await _item(repos, "Another", "signature")
+    poster, event = await _item(repos, "Poster"), await _item(repos, "Con", "event")
+    people = [await _item(repos, f"Person {n}", "person") for n in range(4)]
+    for person in reversed(people):
+        await _signed(repos, signature, person)
+    await _signed(repos, poster, signature, type="has")
+    await _signed(repos, other, event, type="at")
+    await _signed(repos, signature, event, type="at")
+    # The same again counts once.
+    await _signed(repos, signature, people[3])
+
+    found = await _joined(repos, signature, other)
+    assert found == {
+        (signature.id, "signed-by", True): (
+            (people[3].id, people[2].id, people[1].id),
+            4,
+        ),
+        (signature.id, "has", False): ((poster.id,), 1),
+        (signature.id, "at", True): ((event.id,), 1),
+        (other.id, "at", True): ((event.id,), 1),
+    }
+    at = ConnectionKind(type="at")
+    assert set(await _joined(repos, signature, other, kinds=[at])) == {
+        (signature.id, "at", True),
+        (other.id, "at", True),
+    }
+    has = ConnectionKind(type="has")
+    assert await _joined(repos, signature, kinds=[has]) == {}
+    assert await _joined(repos, signature, kinds=[]) == {}
+    # Not the item a timeline is about, which goes without saying.
+    without = await _joined(repos, signature, without=poster.id)
+    assert (signature.id, "has", False) not in without
+    assert await _joined(repos) == {}
+
+
+async def test_a_connection_that_reads_the_same_both_ways(repos: GraphRepos) -> None:
+    """Is one kind whichever end it was made from."""
+    ann, bob, cat = [await _item(repos, name, "person") for name in ("A", "B", "C")]
+    await _signed(repos, ann, bob, type="married-to")
+    await _signed(repos, cat, ann, type="married-to")
+    await _signed(repos, bob, ann, type="married-to")
+
+    found = await _joined(repos, ann, undirected=["married-to"])
+    assert found == {(ann.id, "married-to", True): ((bob.id, cat.id), 2)}
+
+
+async def test_only_what_is_there_is_joined(repos: GraphRepos) -> None:
+    """Neither a deleted item or connection nor someone else's."""
+    signature = await _item(repos, "Signature", "signature")
+    gone = await _item(repos, "Gone", "person")
+    await _signed(repos, signature, gone)
+    gone.soft_delete()
+    await repos.nodes.save(gone)
+    kept = await _item(repos, "Kept", "person")
+    undone = await _signed(repos, signature, kept)
+    undone.soft_delete()
+    await repos.edges.save(undone)
+    theirs = await _item(repos, "Theirs", "person", owner=OTHER)
+    await _signed(repos, signature, theirs, owner_id=OTHER)
+
+    assert await _joined(repos, signature) == {}
+
+
+async def test_the_kinds_of_connection_dated_items_have(repos: GraphRepos) -> None:
+    """Of items with a date only, and with one item, only those it is joined to."""
+    poster = await _item(repos, "Poster", "poster")
+    film = await _item(repos, "Alien", released="1979")
+    undated = await _item(repos, "Undated")
+    ridley = await _item(repos, "Ridley", "person")
+    await _signed(repos, poster, film, type="shows")
+    await _signed(repos, film, ridley, type="directed-by")
+    await _signed(repos, undated, ridley, type="written-by")
+
+    async def kinds(
+        of: TimelineOf, undirected: tuple[str, ...] = ()
+    ) -> set[tuple[str, bool]]:
+        found = await _timeline(repos).kinds(of, scope=SCOPE, undirected=undirected)
+        assert len(found) == len(set(found))
+        return {(kind.type, kind.outgoing) for kind in found}
+
+    assert await kinds(_of()) == {("shows", False), ("directed-by", True)}
+    assert await kinds(_of(), ("shows",)) == {("shows", True), ("directed-by", True)}
+    # An item's own page has what it is connected to already.
+    about = _of(about=poster.id, connected=True)
+    assert await kinds(about) == {("directed-by", True)}
+    assert await kinds(_of(about=film.id)) == set()
+    assert await kinds(_of(fields=(), extra_keys=frozenset())) == set()
+
+
+async def test_connections_are_read_by_their_ids(repos: GraphRepos) -> None:
+    """Those that are there."""
+    poster, ridley = await _item(repos, "Poster"), await _item(repos, "R", "person")
+    first, second = [await _signed(repos, poster, ridley) for _ in range(2)]
+    second.soft_delete()
+    await repos.edges.save(second)
+
+    found = await repos.edges.with_ids([first.id, second.id, uuid.uuid7()], scope=SCOPE)
+    assert [edge.id for edge in found] == [first.id]

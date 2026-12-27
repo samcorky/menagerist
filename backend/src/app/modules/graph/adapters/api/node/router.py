@@ -54,6 +54,7 @@ from app.modules.graph.adapters.api.dependencies import (
     get_list_item_fields_use_case,
     get_list_node_history_use_case,
     get_list_nodes_use_case,
+    get_list_timeline_connections_use_case,
     get_list_timeline_use_case,
     get_list_undated_use_case,
     get_map_connections_use_case,
@@ -99,6 +100,9 @@ from app.modules.graph.adapters.api.node.schemas import (
     PromoteExtraSchemaFieldRequest,
     TagNodesRequest,
     TagNodesResponse,
+    TimelineConnectionKind,
+    TimelineConnectionsRequest,
+    TimelineConnectionsResponse,
     TimelineRequest,
     TimelineResponse,
     TimelineSummaryRequest,
@@ -180,6 +184,7 @@ from app.modules.graph.application.summarise_changes import (
 from app.modules.graph.application.tag_nodes import TagNodes
 from app.modules.graph.application.timeline import (
     ListTimeline,
+    ListTimelineConnections,
     ListUndated,
     SummariseTimeline,
 )
@@ -445,7 +450,8 @@ async def list_timeline(
 
     Every date a type has a field for: an item's own, a table's, and a connection's,
     which comes with the items at both ends. `query` is as for `POST /nodes/search`;
-    its sort is ignored. With `about` it is one item's timeline.
+    its sort is ignored. With `about` it is one item's timeline. `connections` adds
+    what an item with a date is connected to, such as where a signature was made.
     """
     return TimelineResponse.from_result(await use_case.handle(body.to_query(), actor))
 
@@ -469,6 +475,31 @@ async def summarise_timeline(
     """
     return TimelineSummaryResponse.from_result(
         await use_case.handle(body.to_query(), actor)
+    )
+
+
+@router.post(
+    "/timeline/connections",
+    response_model=TimelineConnectionsResponse,
+    operation_id="list_timeline_connections",
+    dependencies=[Depends(rate_limited(RateLimitBucket.SEARCH))],
+    responses=_TIMELINE_RESPONSES,
+)
+async def list_timeline_connections(
+    body: TimelineConnectionsRequest,
+    use_case: Annotated[
+        ListTimelineConnections, Depends(get_list_timeline_connections_use_case)
+    ],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> TimelineConnectionsResponse:
+    """List the kinds of connection a timeline can show, as `connections` takes them.
+
+    Those of the items with a date of their own; with `about`, of the ones it is
+    connected to.
+    """
+    kinds = await use_case.handle(body.to_query(), actor)
+    return TimelineConnectionsResponse(
+        connections=[TimelineConnectionKind.from_domain(kind) for kind in kinds]
     )
 
 
