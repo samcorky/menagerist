@@ -58,6 +58,7 @@
 		hasName,
 		importText,
 		KEEP,
+		namesakeRows,
 		keepColumn,
 		keptDetails,
 		KEPT_KINDS,
@@ -139,6 +140,8 @@
 	// The column that recognises rows imported before, and the keys of deleted rows to bring back.
 	let keyColumn = $state<string | null>(null);
 	let restore = $state<string[]>([]);
+	// Rows that share a name with an item the person has, which they chose not to add.
+	let leaveOut = $state<string[]>([]);
 	// Whether the file is everything the source has, so rows gone from it can be listed.
 	let wholeSource = $state(false);
 	// Keys of items the file no longer has that the person ticked to delete.
@@ -159,7 +162,15 @@
 	// Every connected column needs its connection type and the other item's type, too.
 	const ready = $derived(named && connectionsReady(choices));
 	// A blocked run adds nothing, so it lists no items as about to be added.
-	const shown = $derived(plan && !plan.ready ? { ...plan, entities: [] } : plan);
+	// A row left out is listed with the others sharing a name, so not again as skipped.
+	const shown = $derived(
+		plan && !plan.ready
+			? { ...plan, entities: [] }
+			: plan && {
+					...plan,
+					entities: plan.entities.filter((e) => !(e.action === 'skip' && leaveOut.includes(e.ref)))
+				}
+	);
 	const keyChoices = $derived(keyColumns(choices, pictureTargets(inspection?.fields ?? [])));
 	// A column matched elsewhere since it was chosen no longer recognises rows.
 	const activeKey = $derived(
@@ -167,6 +178,7 @@
 	);
 	const titles = $derived(inspection ? fieldTitles(choices, inspection.fields) : {});
 	const deleted = $derived(plan ? deletedRows(plan, restore) : []);
+	const namesakes = $derived(plan ? namesakeRows(plan, leaveOut) : []);
 	// Whether some rows are items the person has already, which can still get new pictures.
 	const recognised = $derived(
 		// Not the items a connected column names, or those the file no longer has.
@@ -335,6 +347,7 @@
 			day_month_order: dateOrder,
 			key_field: keyFieldFor(choices, fieldKeys, activeKey),
 			restore,
+			leave_out: leaveOut,
 			whole_source: wholeSource && activeKey !== null,
 			delete_missing: wholeSource ? deleteMissing : [],
 			connections: connectionEntries(choices)
@@ -346,6 +359,7 @@
 		step = 'preview';
 		plan = null;
 		restore = [];
+		leaveOut = [];
 		deleteMissing = [];
 		await planAgain();
 	}
@@ -372,6 +386,12 @@
 	function chooseDelete(keys: string[], on: boolean) {
 		const rest = deleteMissing.filter((key) => !keys.includes(key));
 		deleteMissing = on ? [...rest, ...keys] : rest;
+		void planAgain();
+	}
+
+	function leaveRowsOut(refs: string[], out: boolean) {
+		const rest = leaveOut.filter((ref) => !refs.includes(ref));
+		leaveOut = out ? [...rest, ...refs] : rest;
 		void planAgain();
 	}
 
@@ -949,6 +969,66 @@
 								onclick={bringAllBack}
 							>
 								Bring them all back
+							</Button>
+						{/if}
+					</section>
+				{/if}
+				{#if namesakes.length > 0}
+					{const kept = $derived(namesakes.filter((row) => !row.leftOut))}
+					<section class="space-y-2" aria-label="Names you already have">
+						<h3 class="text-sm font-medium">Names you already have</h3>
+						<p class="text-xs text-muted-foreground">
+							{namesakes.length === 1 ? 'This row has' : 'These rows have'} the name of an item of this
+							type you have. {namesakes.length === 1 ? 'It is' : 'They are'} added unless you leave
+							{namesakes.length === 1 ? 'it' : 'them'} out.
+						</p>
+						<ul class="space-y-1.5">
+							{#each namesakes.slice(0, DELETED_SHOWN) as row, index (row.ref)}
+								<li class="flex items-start gap-2 text-sm">
+									<Checkbox
+										id={`csv-leave-out-${index}`}
+										checked={row.leftOut}
+										disabled={loading}
+										onCheckedChange={(on) => leaveRowsOut([row.ref], on === true)}
+										class="mt-0.5"
+									/>
+									<div class="flex min-w-0 flex-col">
+										<label for={`csv-leave-out-${index}`}>Leave out {row.label}</label>
+										{#if row.namesakeId}
+											<span class="text-xs break-words text-muted-foreground">
+												You already have an item called
+												<a
+													href={resolve('/items/[id]', { id: row.namesakeId })}
+													target="_blank"
+													rel="noopener"
+													class="underline underline-offset-2 hover:text-foreground"
+												>
+													{row.namesakeName}<span class="sr-only"> (opens in a new tab)</span>
+												</a>.
+											</span>
+										{/if}
+									</div>
+								</li>
+							{/each}
+							{#if namesakes.length > DELETED_SHOWN}
+								<li class="text-sm text-muted-foreground">
+									and {(namesakes.length - DELETED_SHOWN).toLocaleString('en-GB')} more
+								</li>
+							{/if}
+						</ul>
+						{#if namesakes.length > 1}
+							<Button
+								variant="outline"
+								size="sm"
+								class="pointer-coarse:h-11"
+								disabled={loading}
+								onclick={() =>
+									leaveRowsOut(
+										namesakes.map((row) => row.ref),
+										kept.length > 0
+									)}
+							>
+								{kept.length > 0 ? `Leave all ${namesakes.length} out` : 'Add them all'}
 							</Button>
 						{/if}
 					</section>

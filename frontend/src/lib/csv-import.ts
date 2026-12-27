@@ -333,6 +333,31 @@ export function deletedRows(plan: ImportPlan, restore: string[]): DeletedRow[] {
 	});
 }
 
+export interface NamesakeRow {
+	ref: string;
+	label: string;
+	/** The item the person has with that name; null for one left out that no longer has one. */
+	namesakeId: string | null;
+	namesakeName: string;
+	/** Whether the person chose not to add it. */
+	leftOut: boolean;
+}
+
+/**
+ * The rows that share a name with an item the person has, ticked when left out, in file order.
+ * Every row left out is listed, even one whose namesake has gone since, so it can be put back.
+ */
+export function namesakeRows(plan: ImportPlan, leaveOut: string[]): NamesakeRow[] {
+	return plan.entities.flatMap((e) => {
+		if (e.kind !== 'item') return [];
+		const leftOut = e.action === 'skip' && leaveOut.includes(e.ref);
+		if (!leftOut && (e.action !== 'create' || !e.namesake_id)) return [];
+		const namesakeId = e.namesake_id ?? null;
+		const namesakeName = e.namesake_name ?? e.label;
+		return [{ ref: e.ref, label: e.label, namesakeId, namesakeName, leftOut }];
+	});
+}
+
 /** How many items going ahead would add. */
 export function itemsToAdd(plan: ImportPlan): number {
 	return plan.entities.filter((e) => e.kind === 'item' && e.action === 'create').length;
