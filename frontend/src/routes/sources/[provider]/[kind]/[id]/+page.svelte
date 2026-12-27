@@ -19,7 +19,7 @@
 	import { delayedLoading } from '$lib/delayed-loading.svelte.js';
 	import { enrichmentSources } from '$lib/enrichment-sources.svelte';
 	import { inSentence } from '$lib/item-sources';
-	import { lookOnly, recordAction } from '$lib/lookup-view';
+	import { lookOnly, recordAction, recordKey } from '$lib/lookup-view';
 	import { loadItemTypes } from '$lib/palette-sources';
 	import { readPages } from '$lib/paging';
 	import { connectedTo, soleItem } from '$lib/record-connect';
@@ -70,7 +70,8 @@
 	let failure = $state<string | null>(null);
 	let notFound = $state(false);
 	let types = $state<NodeTypeResponse[]>([]);
-	let adding = $state(false);
+	// The record being added, by `recordKey`; one at a time.
+	let adding = $state<string | null>(null);
 	// What the other sources answered, once asked.
 	let elsewhere = $state<LookupGroupResponse[] | null>(null);
 	const otherSources = $derived(
@@ -183,9 +184,9 @@
 	}
 
 	async function add(record: LookupRecordResponse, source: string, type: NodeTypeResponse) {
-		adding = true;
+		adding = recordKey(source, record.external_id);
 		const path = await addFromRecord(record, source, type);
-		adding = false;
+		adding = null;
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- `path` is resolved; only the query is added
 		if (path) void goto(path);
 	}
@@ -271,7 +272,8 @@
 						title={view.record.title}
 						{types}
 						describedby=""
-						busy={adding}
+						busy={adding !== null}
+						working={adding === recordKey(view.provider, view.record.external_id)}
 						onopen={open}
 						onadd={(type) => view && void add(view.record, view.provider, type)}
 					/>
@@ -317,7 +319,7 @@
 					{kind}
 					{id}
 					{types}
-					busy={adding}
+					{adding}
 					bind:groups={elsewhere}
 					onopen={open}
 					onadd={(record, source, type) => void add(record, source, type)}
@@ -389,7 +391,9 @@
 													{types}
 													{describedby}
 													{stretch}
-													busy={adding}
+													busy={adding !== null}
+													working={view !== null &&
+														adding === recordKey(view.provider, record.external_id)}
 													onopen={open}
 													onadd={(type) => view && void add(record, view.provider, type)}
 												/>

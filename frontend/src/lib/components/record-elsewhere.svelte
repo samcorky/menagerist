@@ -9,7 +9,7 @@
 		type NodeTypeResponse
 	} from '$lib/api/client';
 	import { errorMessage, networkAwareError } from '$lib/api/errors';
-	import { recordAction } from '$lib/lookup-view';
+	import { recordAction, recordKey } from '$lib/lookup-view';
 	import { editionOf, haveLine } from '$lib/source-record-view';
 	import LinkYours from '$lib/components/link-yours.svelte';
 	import RecordAction from '$lib/components/record-action.svelte';
@@ -25,7 +25,7 @@
 		kind,
 		id,
 		types,
-		busy = false,
+		adding = null,
 		groups = $bindable(null),
 		onopen,
 		onadd
@@ -35,7 +35,8 @@
 		id: string;
 		/** The person's item types, to name the ones that can take a record. */
 		types: readonly NodeTypeResponse[];
-		busy?: boolean;
+		/** The record being added, by `recordKey`; none can be added meanwhile. */
+		adding?: string | null;
 		/** What the other sources answered; null until asked. */
 		groups?: LookupGroupResponse[] | null;
 		onopen: (itemId: string) => void;
@@ -125,7 +126,8 @@
 									{types}
 									{describedby}
 									{stretch}
-									{busy}
+									busy={adding !== null}
+									working={adding === recordKey(group.provider, record.external_id)}
 									{onopen}
 									onadd={(type) => onadd(record, group.provider, type)}
 								/>

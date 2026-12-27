@@ -14,8 +14,9 @@
 	import ReviewDialog from '$lib/components/review-dialog.svelte';
 	import SourceRecordCard from '$lib/components/source-record-card.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
+	import { SearchField } from '$lib/components/ui/search-field/index.js';
+	import { Spinner } from '$lib/components/ui/spinner/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
 	import { reviewFor, sameRecords } from '$lib/find-at-sources';
 	import { linkedTo, searchStart, withLink } from '$lib/item-sources';
@@ -54,9 +55,11 @@
 	let found = $state<Record<string, Found>>({});
 	let same = $state<Record<string, CandidateResponse>>({});
 	let linkedTitles = $state<Record<string, string>>({});
-	let linking = $state(false);
+	// The record being linked, as `provider:external_id`; one at a time.
+	let linking = $state<string | null>(null);
 	let step = $state<'find' | 'review' | 'done'>('find');
 	const review = $derived(reviewFor(sources));
+	const searching = $derived(Object.values(found).some((f) => f.searching));
 
 	// Only the latest search may land, so a slow answer cannot replace a newer one.
 	let requestId = 0;
@@ -91,12 +94,12 @@
 
 	async function link(source: ItemSourceResponse, record: CandidateResponse) {
 		if (linking) return;
-		linking = true;
+		linking = `${source.provider}:${record.external_id}`;
 		const result = await linkItemToRecord({
 			path: { item_id: itemId, provider: source.provider },
 			body: { external_id: record.external_id }
 		});
-		linking = false;
+		linking = null;
 		if (result.error || !result.data) {
 			const { title, description } = networkAwareError(result);
 			toast.error(title, { description });
@@ -136,10 +139,18 @@
 							class="shrink-0 rounded-md border px-3 py-1.5 text-sm font-medium after:absolute after:inset-0 focus-visible:outline-2 disabled:opacity-60 pointer-coarse:min-h-11"
 							aria-label="Link {candidate.title}"
 							aria-describedby={describedby}
-							disabled={linking}
+							disabled={linking !== null}
+							aria-busy={linking === `${source.provider}:${candidate.external_id}`}
 							onclick={() => void link(source, candidate)}
 						>
-							Link
+							{#if linking === `${source.provider}:${candidate.external_id}`}
+								<span class="flex items-center gap-1.5">
+									<Spinner class="size-4" />
+									Linking…
+								</span>
+							{:else}
+								Link
+							{/if}
 						</button>
 					{/snippet}
 				</SourceRecordCard>
@@ -156,9 +167,17 @@
 		<form class="mt-4 flex items-end gap-2" onsubmit={handleSubmit}>
 			<div class="min-w-0 flex-1 space-y-1.5">
 				<Label for="new-item-search">Search for</Label>
-				<Input id="new-item-search" type="search" bind:value={text} />
+				<SearchField id="new-item-search" bind:value={text} />
 			</div>
-			<Button type="submit" disabled={text.trim() === ''}>Search</Button>
+			<!-- Not held while searching: a new search replaces one still waiting. -->
+			<Button type="submit" disabled={text.trim() === ''}>
+				{#if searching}
+					<Spinner class="size-4" />
+					Searching…
+				{:else}
+					Search
+				{/if}
+			</Button>
 		</form>
 
 		<ResponsiveDialog.Body aria-live="polite">
@@ -179,7 +198,10 @@
 								{@render records(source, [known])}
 							{/if}
 							{#if !result || result.searching}
-								<p class="text-sm text-muted-foreground">Looking…</p>
+								<p class="flex items-center gap-2 text-sm text-muted-foreground">
+									<Spinner class="size-4" />
+									Looking…
+								</p>
 							{:else if result.failure}
 								<p class="text-sm text-destructive">{result.failure}</p>
 							{:else}

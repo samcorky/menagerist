@@ -42,6 +42,11 @@ export type RecordAction =
 	/** No type can take it; it can still be opened at its source. */
 	| { kind: 'none' };
 
+/** Names one source's record, to tell which is being added while one is. */
+export function recordKey(provider: string, externalId: string): string {
+	return `${provider}:${externalId}`;
+}
+
 /** The action a result gets: open what is already there, else add it, else nothing. */
 export function recordAction(
 	group: Pick<LookupGroupResponse, 'type_ids'>,

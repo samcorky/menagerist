@@ -2,6 +2,7 @@
 	import { ArrowRight, ChevronDown, Plus } from '@lucide/svelte';
 	import type { NodeTypeResponse } from '$lib/api/client';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { Spinner } from '$lib/components/ui/spinner/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import type { RecordAction } from '$lib/lookup-view';
 
@@ -17,6 +18,7 @@
 		describedby,
 		stretch = true,
 		busy = false,
+		working = false,
 		onopen,
 		onadd
 	}: {
@@ -28,7 +30,10 @@
 		describedby: string;
 		/** Whether the button covers the whole card; not where the card opens a page. */
 		stretch?: boolean;
+		/** Some record is being added, so none can be. */
 		busy?: boolean;
+		/** This record is the one being added. */
+		working?: boolean;
 		onopen: (itemId: string) => void;
 		onadd: (type: NodeTypeResponse) => void;
 	} = $props();
@@ -63,10 +68,16 @@
 		aria-describedby={describedby}
 		aria-label="Add {title} as {candidates[0].label}"
 		aria-disabled={busy}
+		aria-busy={working}
 		onclick={() => !busy && onadd(candidates[0])}
 	>
-		<Plus class="size-4" aria-hidden="true" />
-		Add as {candidates[0].label}
+		{#if working}
+			<Spinner class="size-4" />
+			Adding…
+		{:else}
+			<Plus class="size-4" aria-hidden="true" />
+			Add as {candidates[0].label}
+		{/if}
 	</Button>
 {:else if candidates.length > 1}
 	<DropdownMenu.Root>
@@ -80,10 +91,16 @@
 					aria-describedby={describedby}
 					aria-label="Add {title} as…"
 					aria-disabled={busy}
+					aria-busy={working}
 				>
-					<Plus class="size-4" aria-hidden="true" />
-					Add as…
-					<ChevronDown class="size-4" aria-hidden="true" />
+					{#if working}
+						<Spinner class="size-4" />
+						Adding…
+					{:else}
+						<Plus class="size-4" aria-hidden="true" />
+						Add as…
+						<ChevronDown class="size-4" aria-hidden="true" />
+					{/if}
 				</Button>
 			{/snippet}
 		</DropdownMenu.Trigger>

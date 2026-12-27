@@ -257,12 +257,18 @@ test('a newly created item is found at its sources, linked and filled in (#1149)
 	});
 	const searched: unknown[] = [];
 	const linked: string[] = [];
+	// Answers held back until released, so the progress while waiting can be seen.
+	let answerSearch!: () => void;
+	const searchHeld = new Promise<void>((done) => (answerSearch = done));
+	let answerLink!: () => void;
+	const linkHeld = new Promise<void>((done) => (answerLink = done));
 	await page.route('**/enrichment/items/*/sources', (route) =>
 		route.fulfill({ json: [source('wikidata', 'Wikidata'), source('tmdb', 'TMDB')] })
 	);
-	await page.route('**/enrichment/items/*/search', (route) => {
+	await page.route('**/enrichment/items/*/search', async (route) => {
 		const body = route.request().postDataJSON() as { provider: string };
 		searched.push(body);
+		await searchHeld;
 		return route.fulfill({
 			json: {
 				records: [
@@ -272,9 +278,10 @@ test('a newly created item is found at its sources, linked and filled in (#1149)
 			}
 		});
 	});
-	await page.route('**/enrichment/items/*/links/*', (route) => {
+	await page.route('**/enrichment/items/*/links/*', async (route) => {
 		const provider = route.request().url().split('/').pop()!;
 		linked.push(provider);
+		await linkHeld;
 		return route.fulfill({
 			json: {
 				external_id: `${provider}-1`,
@@ -324,7 +331,15 @@ test('a newly created item is found at its sources, linked and filled in (#1149)
 	await page.getByRole('button', { name: `Create “${name}” as ${person.label}` }).click();
 
 	const dialog = page.getByRole('dialog', { name: `Find “${name}” at your sources` });
+	// While the sources are asked, each says it is looking and the search shows it is working.
+	await expect(dialog.getByText('Looking…')).toHaveCount(2);
+	// Still pressable: a new search replaces one that is waiting.
+	await expect(dialog.getByRole('button', { name: 'Searching…' })).toBeEnabled();
+	if (process.env.SHOTS_DIR)
+		await page.screenshot({ path: `${process.env.SHOTS_DIR}/looking.png` });
+	answerSearch();
 	await expect(dialog.getByText(`${name} at wikidata`)).toBeVisible();
+	await expect(dialog.getByRole('button', { name: 'Search', exact: true })).toBeEnabled();
 	await expect(dialog.getByText(`${name} at tmdb`)).toBeVisible();
 	// Searching is all that has happened: nothing links or fills in by itself.
 	expect(searched).toEqual([
@@ -334,7 +349,15 @@ test('a newly created item is found at its sources, linked and filled in (#1149)
 	expect(linked).toEqual([]);
 	await expect(dialog.getByRole('button', { name: 'Fill in', exact: true })).toHaveCount(0);
 
-	await dialog.getByRole('button', { name: `Link ${name} at wikidata` }).click();
+	const linkWikidata = dialog.getByRole('button', { name: `Link ${name} at wikidata` });
+	await linkWikidata.click();
+	// The pressed Link says it is linking; the others wait.
+	await expect(linkWikidata).toHaveText('Linking…');
+	await expect(linkWikidata).toHaveAttribute('aria-busy', 'true');
+	if (process.env.SHOTS_DIR)
+		await page.screenshot({ path: `${process.env.SHOTS_DIR}/linking.png` });
+	await expect(dialog.getByRole('button', { name: `Link ${name} at tmdb` })).toBeDisabled();
+	answerLink();
 	await expect(dialog.getByText(`Linked to ${name} at wikidata`).first()).toBeVisible();
 	await expect(dialog.getByText('The very same person')).toBeVisible();
 	const shots = process.env.SHOTS_DIR;
