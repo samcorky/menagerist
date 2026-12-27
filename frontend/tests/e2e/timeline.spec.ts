@@ -367,3 +367,81 @@ test('timeline: each signature says who made it and where', async ({ page, reque
 	await menu.getByRole('menuitemcheckbox', { name: 'At' }).click();
 	await expect(events.first().getByTestId('event-connections')).toContainText('Harbour');
 });
+
+test('timeline: split into lanes by who signed', async ({ page, request }) => {
+	const word = `lane${Date.now()}`;
+	const { slug } = await signedPoster(request, word);
+	await page.goto(`/explore/timeline?q=${word}`);
+	const line = page.getByRole('status').filter({ hasText: /^\s*\d+ dates?( in .+)?\s*$/ });
+	await expect(line).toHaveText('3 dates');
+
+	await page.getByRole('combobox', { name: 'Lanes' }).selectOption(`related:signed-${slug}:out`);
+	await expect(page).toHaveURL(new RegExp(`lanes=related(:|%3A)signed-${slug}`));
+	const lanes = page.getByTestId('timeline-lanes');
+	await expect(lanes.getByRole('columnheader')).toHaveText([
+		'Period',
+		new RegExp(`^\\s*Ridley Scott ${word}\\s*2 dates\\s*$`),
+		new RegExp(`^\\s*Sigourney Weaver ${word}\\s*2 dates\\s*$`)
+	]);
+	// The printing is under both who signed; each signature under its signer alone.
+	const printing = lanes.getByRole('listitem').filter({ hasText: 'Printed' });
+	await expect(printing).toHaveCount(2);
+	await expect(printing.first()).toContainText(`Also under Sigourney Weaver ${word}`);
+	await expect(lanes.getByRole('rowheader')).toHaveText(['2023', '2019', '1979']);
+	// A phone shows one lane at a time, so there is no grid to scroll to there.
+	await lanes.scrollIntoViewIfNeeded();
+	await shoot(page, 'lanes');
+
+	// One lane of its own, the other in Everything else.
+	await page.getByRole('button', { name: 'Lane options' }).click();
+	const options = page.getByRole('dialog', { name: 'Lane options' });
+	await options.getByRole('combobox', { name: 'Most lanes side by side' }).selectOption('1');
+	await expect(lanes.getByRole('columnheader')).toHaveText([
+		'Period',
+		/Ridley Scott/,
+		/^\s*Everything else\s*1 more lane\s*$/
+	]);
+	await shoot(page, 'lane-options');
+	await options.getByRole('button', { name: 'Done' }).click();
+	await expect(page).toHaveURL(/lane-most=1/);
+
+	// One at a time, as a phone shows them, kept to the lane chosen.
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect(lanes).toHaveCount(0);
+	const picker = page.getByRole('combobox', { name: 'Lane', exact: true });
+	await picker.selectOption({ label: 'Everything else' });
+	await expect(line).toHaveText('2 dates');
+	const events = page.locator('ol').getByRole('listitem');
+	await expect(events).toHaveCount(2);
+	await expect(events.first().getByTestId('event-lanes')).toHaveText(
+		`Under Sigourney Weaver ${word}`
+	);
+	await expect(events.last().getByTestId('event-lanes')).toHaveText(
+		`Under Ridley Scott ${word}, Sigourney Weaver ${word}`
+	);
+	if (SHOTS) await page.screenshot({ path: `${SHOTS}/one-lane-phone.png` });
+	await page.setViewportSize({ width: 1280, height: 720 });
+
+	// Saved, it opens in its lanes.
+	await page.getByRole('button', { name: 'Save view' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Save view' });
+	await dialog.getByRole('textbox', { name: 'Name' }).fill(`Lanes ${word}`);
+	await dialog.getByRole('button', { name: 'Save view' }).click();
+	await expect(page).toHaveURL(new RegExp(`/explore/views/lanes-${word}$`));
+	made.push(`/api/v1/views/lanes-${word}`);
+	await page.reload();
+	await expect(lanes.getByRole('columnheader')).toHaveText([
+		'Period',
+		/Ridley Scott/,
+		/Everything else/
+	]);
+
+	// Lanes that cannot be made, as by a date, leave the dates there and can be turned off.
+	await page.goto(`/explore/timeline?q=${word}&lanes=field:${slug}:printed`);
+	await expect(
+		page.getByRole('alert').filter({ hasText: "These lanes can't be shown" })
+	).toBeVisible();
+	await expect(line).toHaveText('3 dates');
+	await page.getByRole('button', { name: 'No lanes' }).click();
+	await expect(page).not.toHaveURL(/lanes=/);
+});

@@ -261,7 +261,7 @@ def test_some_lanes_events_are_kept(shelf: Shelf) -> None:
     "lanes",
     [
         {"by": "connection"},
-        {"by": "type", "only": ["x" * 201]},
+        {"by": "type", "only": ["x" * 2001]},
         {"by": "type", "order": "count"},
     ],
 )

@@ -54,6 +54,17 @@ _TIMELINE_EXAMPLE: dict[str, Any] = {
     "within": "2020s",
     "oldest_first": True,
     "connections": [{"type": "at", "outgoing": True}],
+    "lanes": {
+        "by": "related",
+        "relationship": "signed-by",
+        "direction": "out",
+        "layout": "columns",
+        "order": "busiest",
+        "shown": [],
+        "most": 4,
+        "rest": True,
+        "none": True,
+    },
 }
 _VIEW_EXAMPLE: dict[str, Any] = {
     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
@@ -196,6 +207,57 @@ class ViewConnectionKind(RequestModel):
     )
 
 
+class ViewTimelineLanes(RequestModel):
+    """What splits a timeline into lanes, and how they are laid out."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [_TIMELINE_EXAMPLE["lanes"]]}
+    )
+
+    by: Literal["field", "related", "tag", "type"] = Field(
+        description="As `POST /nodes/timeline` takes `lanes.by`."
+    )
+    type: str | None = Field(
+        default=None, description="With `by` of field: the item type.", max_length=200
+    )
+    key: str | None = Field(
+        default=None,
+        description="With `by` of field: the field named by its key.",
+        max_length=200,
+    )
+    relationship: str | None = Field(
+        default=None,
+        description="With `by` of related: the slug of the relationship.",
+        max_length=200,
+    )
+    direction: Literal["out", "in", "any"] | None = Field(
+        default=None, description="With `by` of related: which way it is read."
+    )
+    part: Literal["city", "country", "region"] | None = Field(
+        default=None, description="With `by` of a location field: which part."
+    )
+    layout: Literal["columns", "one"] = Field(
+        description="Side by side, or one lane at a time."
+    )
+    order: Literal["busiest", "name", "earliest", "own"] = Field(
+        description="Of the lanes: most events first, by name, by their first date, "
+        + "or as in `shown`.",
+    )
+    shown: list[Annotated[str, Field(max_length=2000)]] = Field(
+        description="The keys of the lanes chosen to be shown; the busiest if none.",
+        max_length=100,
+    )
+    most: int = Field(
+        default=4, description="The most lanes shown side by side.", ge=1, le=12
+    )
+    rest: bool = Field(
+        default=True, description="Put the lanes not shown in one of their own."
+    )
+    none: bool = Field(
+        default=True, description="Show the events in no lane in one of their own."
+    )
+
+
 class TimelineViewSetup(_WhatIsShown):
     """A timeline as it was saved."""
 
@@ -216,6 +278,9 @@ class TimelineViewSetup(_WhatIsShown):
         description="The kinds of connection said under each event, in order; "
         + "none if null.",
         max_length=100,
+    )
+    lanes: ViewTimelineLanes | None = Field(
+        default=None, description="What splits it into lanes; none if null."
     )
 
 

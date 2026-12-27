@@ -1,3 +1,4 @@
+import { laneParams, readLanes, type LaneChoice } from './lanes';
 import type {
 	MapItemResponse,
 	TimelineDateFieldResponse,
@@ -248,13 +249,19 @@ export interface TimelineChoices {
 	oldestFirst: boolean;
 	/** The kinds of connection said under each event, in order. */
 	details: ConnectionKind[];
+	/** What splits it into lanes, and how they are shown. */
+	lanes: LaneChoice | null;
+	/** With lanes shown one at a time, the one in view (`columnKey`); every one if null. */
+	lane: string | null;
 }
 
 export const NO_CHOICES: TimelineChoices = {
 	within: null,
 	field: null,
 	oldestFirst: false,
-	details: []
+	details: [],
+	lanes: null,
+	lane: null
 };
 
 /** The kinds of connection an address holds, as `to:at,from:signed-by`; one that is not, left out. */
@@ -275,16 +282,27 @@ export function timelineChoices(params: URLSearchParams): TimelineChoices {
 		within: readPeriod(params.get('period')),
 		field: field && fieldValue(field),
 		oldestFirst: params.get('order') === 'oldest',
-		details: readDetails(params.get('details'))
+		details: readDetails(params.get('details')),
+		lanes: readLanes(params),
+		lane: params.get('lane') || null
 	};
 }
 
 /** The choices as an address holds them, an empty one taken out. */
-export const choiceParams = ({ within, field, oldestFirst, details }: TimelineChoices) => ({
+export const choiceParams = ({
+	within,
+	field,
+	oldestFirst,
+	details,
+	lanes,
+	lane
+}: TimelineChoices) => ({
 	period: within ?? '',
 	date: field ?? '',
 	order: oldestFirst ? 'oldest' : '',
-	details: details.map(kindKey).join(',')
+	details: details.map(kindKey).join(','),
+	...laneParams(lanes),
+	lane: (lanes && lane) || ''
 });
 
 const plural = (count: number, one: string, many: string) =>

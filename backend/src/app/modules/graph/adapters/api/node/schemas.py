@@ -1058,6 +1058,10 @@ class TimelineFieldSchema(BaseModel):
     )
 
 
+# A lane can be named by any text value, so its key is let be as long as one.
+MAX_LANE_KEY = 2000
+
+
 class TimelineLanesSchema(BaseModel):
     """What splits a timeline into lanes, and which lanes' events to keep."""
 
@@ -1114,13 +1118,13 @@ class TimelineLanesSchema(BaseModel):
         description="With `by` of a location field: the part of the address that "
         + "names a lane.",
     )
-    only: list[Annotated[str, Field(max_length=200)] | None] | None = Field(
+    only: list[Annotated[str, Field(max_length=MAX_LANE_KEY)] | None] | None = Field(
         None,
         description="Keep the events in these lanes, by key; null among them for the "
         + "events in no lane. Null for every lane's.",
         max_length=MAX_LANES,
     )
-    beyond: list[Annotated[str, Field(max_length=200)]] | None = Field(
+    beyond: list[Annotated[str, Field(max_length=MAX_LANE_KEY)]] | None = Field(
         None,
         description="Keep too the events in a lane that is not one of these, as an "
         + "Everything else lane would.",
