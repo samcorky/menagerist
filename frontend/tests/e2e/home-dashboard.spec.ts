@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test, expect } from './fixtures';
 import { openQuickCapture, ownedData, uniqueName } from './helpers';
 
@@ -283,4 +284,46 @@ test('Browse all on Newly added and Pick up where you left off keep their order'
 	await page.getByRole('link', { name: 'Browse all recently edited' }).click();
 	await expect(page).toHaveURL(/\/items\?.*f=/);
 	await expect(page.getByRole('combobox', { name: /sort/i })).toHaveValue('edited');
+});
+
+test('adding a cover brings an item up in Pick up where you left off', async ({
+	page,
+	request
+}) => {
+	const covered = await makeItem(request, uniqueName('Cover first'));
+	const later = await makeItem(request, uniqueName('Edited later'));
+	await request.patch(`/api/v1/nodes/${later.id}`, { data: { description: 'edited' } });
+	// Only a cover is added to the earlier item: no field of it changes.
+	const up = await request.post('/api/v1/media/attachments', {
+		multipart: {
+			file: {
+				name: 'front.jpg',
+				mimeType: 'image/jpeg',
+				buffer: readFileSync(new URL('./assets/cover-portrait.jpg', import.meta.url))
+			},
+			target_type: 'node',
+			target_id: covered.id,
+			attribute_key: 'cover'
+		}
+	});
+	expect(up.status(), await up.text()).toBeLessThan(300);
+
+	await page.goto('/');
+	const links = page
+		.getByRole('list')
+		.filter({ has: page.getByRole('link', { name: covered.name }) })
+		.getByRole('link');
+	await expect(links.first()).toHaveAccessibleName(new RegExp(covered.name));
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await page
+			.getByRole('link', { name: 'Browse all recently edited' })
+			.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+		await page.screenshot({ path: `${shots}/left-off-desktop.png` });
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page
+			.getByRole('link', { name: 'Browse all recently edited' })
+			.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+		await page.screenshot({ path: `${shots}/left-off-phone.png` });
+	}
 });
