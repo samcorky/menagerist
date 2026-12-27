@@ -7,12 +7,13 @@
 		searchItemCandidates,
 		suggestItemMatches,
 		type CandidateResponse,
-		type ItemSourceResponse
+		type ItemSourceResponse,
+		type LookupRecordResponse
 	} from '$lib/api/client';
 	import { networkAwareError } from '$lib/api/errors';
 	import CombinedReviewDialog from '$lib/components/combined-review-dialog.svelte';
 	import ReviewDialog from '$lib/components/review-dialog.svelte';
-	import SourceRecordCard from '$lib/components/source-record-card.svelte';
+	import CandidateList from '$lib/components/candidate-list.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { SearchField } from '$lib/components/ui/search-field/index.js';
@@ -20,6 +21,7 @@
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
 	import { reviewFor, sameRecords } from '$lib/find-at-sources';
 	import { linkedTo, searchStart, withLink } from '$lib/item-sources';
+	import { ruleOutRecord } from '$lib/rule-out';
 
 	// What each source of a newly created item's type holds under its name, to link the right
 	// record at each and go on to fill the item in. Nothing links or fills in by itself, and
@@ -43,9 +45,10 @@
 	// How many records a source shows before asking for the rest.
 	const SHOWN = 3;
 
+	type Offered = { record: CandidateResponse; otherItems: number };
 	type Found = {
 		searching: boolean;
-		records: CandidateResponse[];
+		records: Offered[];
 		failure: string | null;
 		all: boolean;
 	};
@@ -53,10 +56,13 @@
 	let sources = $state(untrack(() => initialSources));
 	let text = $state(untrack(() => searchStart(itemName)));
 	let found = $state<Record<string, Found>>({});
-	let same = $state<Record<string, CandidateResponse>>({});
+	let same = $state<Record<string, LookupRecordResponse>>({});
 	let linkedTitles = $state<Record<string, string>>({});
-	// The record being linked, as `provider:external_id`; one at a time.
-	let linking = $state<string | null>(null);
+	// The record being linked or ruled out, at which source; one at a time.
+	let linking = $state<{ provider: string; externalId: string } | null>(null);
+	let ruling = $state<{ provider: string; externalId: string } | null>(null);
+	const at = (busy: { provider: string; externalId: string } | null, provider: string) =>
+		busy?.provider === provider ? busy.externalId : null;
 	let step = $state<'find' | 'review' | 'done'>('find');
 	const review = $derived(reviewFor(sources));
 	const searching = $derived(Object.values(found).some((f) => f.searching));
@@ -82,7 +88,11 @@
 					if (mine !== requestId) return;
 					found[provider] = {
 						searching: false,
-						records: result.data?.records.map((found) => found.record) ?? [],
+						records:
+							result.data?.records.map((found) => ({
+								record: found.record,
+								otherItems: found.other_items
+							})) ?? [],
 						failure: result.data
 							? null
 							: (networkAwareError(result).description ?? "Couldn't search just now."),
@@ -93,8 +103,8 @@
 	}
 
 	async function link(source: ItemSourceResponse, record: CandidateResponse) {
-		if (linking) return;
-		linking = `${source.provider}:${record.external_id}`;
+		if (linking || ruling) return;
+		linking = { provider: source.provider, externalId: record.external_id };
 		const result = await linkItemToRecord({
 			path: { item_id: itemId, provider: source.provider },
 			body: { external_id: record.external_id }
@@ -114,6 +124,18 @@
 		if (suggested.data) same = sameRecords(suggested.data, sources);
 	}
 
+	async function notAMatch(source: ItemSourceResponse, record: CandidateResponse) {
+		if (linking || ruling) return;
+		ruling = { provider: source.provider, externalId: record.external_id };
+		const kept = await ruleOutRecord(itemId, source.provider, record);
+		ruling = null;
+		if (!kept) return;
+		const result = found[source.provider];
+		if (result)
+			result.records = result.records.filter((r) => r.record.external_id !== record.external_id);
+		if (same[source.provider]?.external_id === record.external_id) delete same[source.provider];
+	}
+
 	function handleSubmit(event: SubmitEvent) {
 		event.preventDefault();
 		void search();
@@ -124,39 +146,16 @@
 	};
 </script>
 
-{#snippet records(source: ItemSourceResponse, candidates: CandidateResponse[])}
-	<ul class="divide-y overflow-hidden rounded-xl border">
-		{#each candidates as candidate (candidate.external_id)}
-			<li>
-				<SourceRecordCard
-					{candidate}
-					withPictures={candidates.some((other) => other.image_url !== null)}
-					source={source.provider_label}
-				>
-					{#snippet action({ describedby })}
-						<button
-							type="button"
-							class="shrink-0 rounded-md border px-3 py-1.5 text-sm font-medium after:absolute after:inset-0 focus-visible:outline-2 disabled:opacity-60 pointer-coarse:min-h-11"
-							aria-label="Link {candidate.title}"
-							aria-describedby={describedby}
-							disabled={linking !== null}
-							aria-busy={linking === `${source.provider}:${candidate.external_id}`}
-							onclick={() => void link(source, candidate)}
-						>
-							{#if linking === `${source.provider}:${candidate.external_id}`}
-								<span class="flex items-center gap-1.5">
-									<Spinner class="size-4" />
-									Linking…
-								</span>
-							{:else}
-								Link
-							{/if}
-						</button>
-					{/snippet}
-				</SourceRecordCard>
-			</li>
-		{/each}
-	</ul>
+{#snippet records(source: ItemSourceResponse, offered: Offered[])}
+	<CandidateList
+		records={offered}
+		source={source.provider_label}
+		linking={at(linking, source.provider)}
+		ruling={at(ruling, source.provider)}
+		disabled={linking !== null || ruling !== null}
+		onlink={(record) => void link(source, record)}
+		onnotamatch={(record) => void notAMatch(source, record)}
+	/>
 {/snippet}
 
 <ResponsiveDialog.Root open={step === 'find'} onOpenChange={closeReview}>
@@ -195,7 +194,7 @@
 						{:else}
 							{#if known}
 								<p class="text-xs text-muted-foreground">Same record as your other links</p>
-								{@render records(source, [known])}
+								{@render records(source, [{ record: known, otherItems: known.item_ids.length }])}
 							{/if}
 							{#if !result || result.searching}
 								<p class="flex items-center gap-2 text-sm text-muted-foreground">
@@ -206,7 +205,7 @@
 								<p class="text-sm text-destructive">{result.failure}</p>
 							{:else}
 								{const others = $derived(
-									result.records.filter((r) => r.external_id !== known?.external_id)
+									result.records.filter((r) => r.record.external_id !== known?.external_id)
 								)}
 								{#if others.length > 0}
 									{@render records(source, result.all ? others : others.slice(0, SHOWN))}

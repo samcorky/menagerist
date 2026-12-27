@@ -11,7 +11,7 @@ from app.modules.enrichment.application.ask_by_ids import (
     Target,
     answer_groups,
 )
-from app.modules.enrichment.application.candidate_identifiers import with_identifiers
+from app.modules.enrichment.application.item_candidates import ItemCandidates
 from app.modules.enrichment.application.look_up_records import LookupGroup
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.type_sources import own_or_inherited
@@ -20,7 +20,6 @@ from app.modules.enrichment.domain.errors import (
     ProviderBusyError,
     ProviderUnavailableError,
 )
-from app.modules.enrichment.domain.name_match import contradicts
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.enrichment.ports.item_types import ItemTypes  # noqa: TC001
@@ -88,15 +87,8 @@ class FindPossibleMatches(
             raise ItemNotFoundError(f"Item {query.item_id} not found")
         if item.type is None:
             return []
-        links = await self._repos.links.list_for_item(query.item_id, scope=scope)
-        linked = {link.provider for link in links}
-        known = {identifier for link in links for identifier in link.identifiers}
-        ruled_out = {
-            (r.provider, r.external_id)
-            for r in await self._repos.rejections.list_for_item(
-                query.item_id, scope=scope
-            )
-        }
+        context = await ItemCandidates.load(self._repos, query.item_id, scope)
+        linked = {link.provider for link in context.links}
         enabled = {p.info.key: p for p in await self._registry.enabled(self._settings)}
         targets = [
             Target(provider=enabled[source.provider], kind=source.kind)
@@ -112,9 +104,8 @@ class FindPossibleMatches(
             if isinstance(answer, str):
                 answers[key] = answer
                 continue
-            kept = [c for c in answer if (key, c.external_id) not in ruled_out]
-            read = await with_identifiers(target.provider, target.kind, kept, known)
-            answers[key] = [c for c in read if not contradicts(c, known)][:MAX_RECORDS]
+            offered = await context.offerable(target.provider, target.kind, answer)
+            answers[key] = offered[:MAX_RECORDS]
         return await answer_groups(self._repos, targets, answers, scope)
 
 
