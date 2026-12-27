@@ -31,7 +31,8 @@ import {
 	loadSmartCollection,
 	saveSmartCollection,
 	smartCollectionSummary,
-	updateDefinition
+	updateDefinition,
+	nothingToAddTo
 } from '$lib/smart-collections';
 import { MAX_COLLECTION_NAME_LENGTH, validateCollectionName } from '$lib/collections';
 import { emptyQuery } from '$lib/query/tree';
@@ -500,5 +501,16 @@ describe('fetchExactCount', () => {
 		const error = await fetchExactCount('c1').catch((e: unknown) => e);
 		expect(error).toBeInstanceOf(ExactCountError);
 		expect((error as ExactCountError).status).toBeNull();
+	});
+});
+
+describe('nothingToAddTo', () => {
+	it('says there are none to add to', () => {
+		expect(nothingToAddTo(false)).toBe('You have no collections to add to yet.');
+	});
+	it('says why smart collections are not offered when there are some', () => {
+		expect(nothingToAddTo(true)).toBe(
+			"You have no collections to add to yet. Smart collections choose their own items, so they aren't listed."
+		);
 	});
 });

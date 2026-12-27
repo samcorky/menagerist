@@ -47,6 +47,17 @@ export function countLabel(count: number, capped: boolean): string {
 	return formatCount(count, capped);
 }
 
+/**
+ * Why a list of collections to add items to is empty: there are none to add to, and smart
+ * ones (searches over items or connections), which choose their own, are not listed.
+ */
+export function nothingToAddTo(hasSmart: boolean): string {
+	const none = 'You have no collections to add to yet.';
+	return hasSmart
+		? `${none} Smart collections choose their own items, so they aren't listed.`
+		: none;
+}
+
 /** Filter out smart collections when a manual list is needed. */
 export function manualCollections<T extends Pick<CollectionResponse, 'kind'>>(
 	collections: readonly T[]

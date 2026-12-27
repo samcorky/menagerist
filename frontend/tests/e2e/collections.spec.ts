@@ -90,6 +90,47 @@ test('adds an item from the item page and shows it on the collection page', asyn
 	await expectNoShelfCopy(page);
 });
 
+test('with only smart collections, Add to collection says why none are listed', async ({
+	page,
+	request
+}) => {
+	const item = await makeItem(request, uniqueName('Poster'));
+	const smart = {
+		id: '00000000-0000-7000-8000-000000000a01',
+		name: 'Signed posters',
+		slug: 'signed-posters',
+		kind: 'dynamic',
+		visibility: 'private',
+		item_count: 3,
+		warnings: [],
+		created_at: '2026-12-01T00:00:00Z',
+		updated_at: '2026-12-01T00:00:00Z',
+		entry_id: '00000000-0000-7000-8000-000000000a02'
+	};
+	// The picker asks for every collection; the person has a smart one and nothing else.
+	await page.route('**/api/v1/collections?*', (route) => {
+		const url = new URL(route.request().url());
+		if (url.searchParams.has('item_id')) return route.fulfill({ json: [] });
+		return route.fulfill({ json: url.searchParams.has('after') ? [] : [smart] });
+	});
+
+	await page.goto(`/items/${item.id}`);
+	await page.getByRole('button', { name: 'Add to collection' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Add to collection' });
+
+	await expect(
+		dialog.getByText(
+			"You have no collections to add to yet. Smart collections choose their own items, so they aren't listed."
+		)
+	).toBeVisible();
+	await expect(dialog.getByRole('button', { name: 'Signed posters' })).toHaveCount(0);
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		const where = test.info().project.name === 'mobile' ? 'phone' : 'desktop';
+		await page.screenshot({ path: `${shots}/only-smart-${where}.png` });
+	}
+});
+
 test('creates and adds from the item page', async ({ page, request }) => {
 	const item = await makeItem(request, uniqueName('Funko'));
 	const name = uniqueName('Pops');
