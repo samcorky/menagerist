@@ -272,7 +272,6 @@ async def verify_backup(
 @router.get(
     "/{backup_id}/download",
     operation_id="download_backup",
-    openapi_extra={"x-caller": "The app's Backups page, by link."},
     response_class=Response,
     responses={
         **ADMIN_RESPONSES,

@@ -218,7 +218,6 @@ async def clear_user_avatar(
     tags=["Users"],
     response_class=Response,
     operation_id="get_user_avatar",
-    openapi_extra={"x-caller": "The app, by the avatar address it builds."},
     summary="Load someone's picture",
     responses={
         200: {

@@ -36,8 +36,7 @@
               }
             }
           }
-        },
-        "x-caller": "Container and load-balancer liveness probes."
+        }
       }
     },
     "/api/health/ready": {
@@ -1129,7 +1128,6 @@
             }
           }
         },
-        "x-caller": "The app's Backups page, by link.",
         "x-required-permission": "backup:archive:read"
       }
     },
@@ -1850,7 +1848,6 @@
             }
           }
         },
-        "x-caller": "The app's personal exports, by link.",
         "x-required-permission": "backup:own_data:export"
       }
     },
@@ -14571,7 +14568,6 @@
             }
           }
         },
-        "x-caller": "API clients reading one item type.",
         "x-required-permission": "graph:type:read"
       },
       "patch": {
@@ -17982,7 +17978,6 @@
             }
           }
         },
-        "x-caller": "API clients reading one connection type.",
         "x-required-permission": "graph:type:read"
       },
       "patch": {
@@ -21610,7 +21605,6 @@
             }
           }
         },
-        "x-caller": "API clients reading one file, even a staged one in no list.",
         "x-required-permission": "media:item:read"
       },
       "patch": {
@@ -22726,7 +22720,6 @@
             }
           }
         },
-        "x-caller": "The app, by the `content_url` the API returns.",
         "x-required-permission": "media:item:read"
       }
     },
@@ -22957,7 +22950,6 @@
             }
           }
         },
-        "x-caller": "The app, by the `thumbnail_url` the API returns.",
         "x-required-permission": "media:item:read"
       }
     },
@@ -23432,7 +23424,6 @@
             }
           }
         },
-        "x-caller": "API clients taking a file off one thing it is attached to; the app attaches each file once, so it deletes instead.",
         "x-required-permission": "media:item:write"
       }
     },
@@ -32236,7 +32227,6 @@
             }
           }
         },
-        "x-caller": "The app, by the `image_url` the API returns.",
         "x-required-permission": "enrichment:source:read"
       }
     },
@@ -46262,7 +46252,6 @@
             }
           }
         },
-        "x-caller": "API clients reading one saved mapping.",
         "x-required-permission": "transfer:bundle:import"
       },
       "patch": {
@@ -56702,7 +56691,6 @@
             }
           }
         },
-        "x-caller": "The app, by the avatar address it builds.",
         "x-required-permission": "identity:picture:read"
       }
     },
@@ -58987,7 +58975,6 @@
             "HTTPBearer": []
           }
         ],
-        "x-caller": "Prometheus.",
         "x-required-permission": "system:metrics:read"
       }
     },
@@ -60414,8 +60401,7 @@
           "304": {
             "description": "Not modified: `If-None-Match` matched, so no body."
           }
-        },
-        "x-caller": "Browsers installing the app."
+        }
       }
     }
   },

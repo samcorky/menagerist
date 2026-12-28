@@ -160,7 +160,6 @@ async def create_node_type(
     "/{node_type_id}",
     response_model=NodeTypeResponse,
     operation_id="get_node_type",
-    openapi_extra={"x-caller": "API clients reading one item type."},
     responses={
         **conditional_get_responses(),
         **error_response(

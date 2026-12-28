@@ -281,9 +281,6 @@ async def list_edge_media(
     "/{asset_id}",
     response_model=MediaAssetResponse,
     operation_id="get_media",
-    openapi_extra={
-        "x-caller": "API clients reading one file, even a staged one in no list."
-    },
     responses={
         **conditional_get_responses(),
         **error_response(
@@ -387,7 +384,6 @@ async def remove_media_location(
 @router.get(
     "/{asset_id}/content",
     operation_id="stream_media_content",
-    openapi_extra={"x-caller": "The app, by the `content_url` the API returns."},
     response_class=Response,
     response_model=None,
     responses={
@@ -433,7 +429,6 @@ async def stream_media_content(
 @router.get(
     "/{asset_id}/thumbnail",
     operation_id="stream_media_thumbnail",
-    openapi_extra={"x-caller": "The app, by the `thumbnail_url` the API returns."},
     response_class=Response,
     dependencies=[Depends(rate_limited(RateLimitBucket.THUMBNAILS))],
     response_model=None,
@@ -527,10 +522,6 @@ async def attach_media(
     "/{asset_id}/attachments",
     status_code=204,
     operation_id="detach_media",
-    openapi_extra={
-        "x-caller": "API clients taking a file off one thing it is attached to; "
-        + "the app attaches each file once, so it deletes instead."
-    },
     responses={
         **error_response(
             MediaAttachmentNotFoundError,

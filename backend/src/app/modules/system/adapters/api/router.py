@@ -884,7 +884,6 @@ _DETAIL_503: dict[str, object] = {
     "/health",
     summary="Liveness check",
     operation_id="get_health",
-    openapi_extra={"x-caller": "Container and load-balancer liveness probes."},
     response_class=HealthJSONResponse,
 )
 async def get_health(
@@ -1143,7 +1142,6 @@ class WebAppManifestResponse(BaseModel):
     tags=["System"],
     summary="Web app manifest",
     operation_id="get_web_app_manifest",
-    openapi_extra={"x-caller": "Browsers installing the app."},
     response_model=WebAppManifestResponse,
     response_class=ManifestJSONResponse,
     responses={
@@ -1377,7 +1375,6 @@ menagerist_http_request_duration_seconds_sum{method="GET",route="/api/v1/me"} 1.
     "/metrics",
     summary="Prometheus metrics",
     operation_id="get_metrics",
-    openapi_extra={"x-caller": "Prometheus."},
     response_class=PlainTextResponse,
     responses={
         200: {
