@@ -1,10 +1,11 @@
 from typing import TYPE_CHECKING
 
 import structlog
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.modules.enrichment.adapters.persistence.models import EnrichmentLinkModel
+from app.modules.enrichment.adapters.record_json import dump_record, load_record
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.platform.orm_mixins import owned_by
 from app.shared_kernel.errors import ConflictError
@@ -12,6 +13,7 @@ from app.shared_kernel.errors import ConflictError
 if TYPE_CHECKING:
     import uuid
     from collections.abc import Collection
+    from datetime import datetime
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,6 +37,7 @@ def _to_domain(model: EnrichmentLinkModel) -> EnrichmentLink:
         given=dict(model.given),
         own_mapping=dict(model.own_mapping),
         targets=dict(model.targets),
+        kept=load_record(model.kept),
         created_at=model.created_at,
         updated_at=model.updated_at,
     )
@@ -55,6 +58,8 @@ def _to_model(link: EnrichmentLink) -> EnrichmentLinkModel:
         given=dict(link.given),
         own_mapping=dict(link.own_mapping),
         targets=dict(link.targets),
+        kept=dump_record(link.kept) if link.kept is not None else None,
+        kept_read_at=link.kept.read_at if link.kept is not None else None,
         created_at=link.created_at,
         updated_at=link.updated_at,
     )
@@ -89,6 +94,18 @@ class SqlAlchemyEnrichmentLinkRepository:
         await self._session.execute(
             delete(EnrichmentLinkModel).where(EnrichmentLinkModel.id == link.id)
         )
+
+    async def forget_kept_before(self, provider: str, before: datetime) -> int:
+        """Forget records read before `before` on every link to `provider` at once."""
+        result = await self._session.execute(
+            update(EnrichmentLinkModel)
+            .where(
+                EnrichmentLinkModel.provider == provider,
+                EnrichmentLinkModel.kept_read_at < before,
+            )
+            .values(kept=None, kept_read_at=None)
+        )
+        return int(getattr(result, "rowcount", 0) or 0)
 
     async def purge_for_item(self, item_id: uuid.UUID) -> None:
         """Delete every link of an item that is being hard-deleted."""

@@ -14,6 +14,7 @@ list.
 
 import re
 from dataclasses import replace
+from datetime import timedelta
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Final
 
@@ -132,6 +133,9 @@ _INFO: Final = ProviderInfo(
     # Its terms treat a picture as any other content: the six-month limit on keeping it
     # is the risk already accepted for the text values a person applies (DECISIONS.md).
     pictures_saveable=True,
+    # Its terms (1.C) forbid caching "any information" for longer than six months, so
+    # values kept to show what it knows go after that unless it is asked again.
+    keep_values_for=timedelta(days=180),
     attribution=(
         "This application uses TMDB and the TMDB APIs but is not endorsed, "
         + "certified, or otherwise approved by TMDB."

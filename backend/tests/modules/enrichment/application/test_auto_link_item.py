@@ -73,10 +73,15 @@ PERSON = TypeRef(id=uuid.uuid4(), slug="person", parent_id=None, field_keys=froz
 ITEM = uuid.uuid4()
 
 
-def source(key: str, records: dict[str, tuple[str, ...]]) -> InMemoryEnrichmentProvider:
+def source(
+    key: str, records: dict[str, tuple[str, ...]], *, keepable: bool = True
+) -> InMemoryEnrichmentProvider:
     """A people source holding records, each known by its ids."""
     info = ProviderInfo(
-        key=key, label=key.title(), kinds=(RecordKind(key="person", label="People"),)
+        key=key,
+        label=key.title(),
+        kinds=(RecordKind(key="person", label="People"),),
+        storage_allowed=keepable,
     )
     provider = InMemoryEnrichmentProvider(
         info, {"person": {record: (f"{record} name", {}) for record in records}}
@@ -173,12 +178,30 @@ async def test_the_one_record_a_shared_id_gives_is_linked_with_its_ids() -> None
     assert links["books"].id == linked.link_id
     assert links["books"].identifiers == ("imdb:nm1", "wikidata:Q1")
     assert links["books"].fields == {}
+    kept = links["books"].kept
+    assert kept is not None
+    assert (kept.external_id, kept.identifiers) == ("A1", ("imdb:nm1", "wikidata:Q1"))
     assert (outcome.choose, outcome.failed) == ((), ())
     history = world.repos.history
     assert isinstance(history, InMemoryLinkHistory)
     [(change, _)] = history.recorded
     assert (change.action, change.provider) == (LinkAction.ADDED, "books")
     assert change.origin == Origin(cause="system")
+
+
+async def test_a_source_that_may_not_be_kept_is_linked_but_keeps_nothing() -> None:
+    """The match is made; the record is not kept on it."""
+    world = _World(
+        source("films", {"p1": ("imdb:nm1",)}),
+        source("books", {"A1": ("imdb:nm1",)}, keepable=False),
+    )
+    await world.match("films", "p1", "imdb:nm1")
+
+    await world.run()
+
+    links = await world.links()
+    assert links["books"].external_id == "A1"
+    assert links["books"].kept is None
 
 
 async def test_several_records_are_left_for_the_person_to_pick() -> None:

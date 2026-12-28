@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.enrichment.application.link_records import (
+    keep_fetched,
     record_on_link,
     remember_mappings,
 )
@@ -221,6 +222,7 @@ class ApplyAllSources(
                 scope,
                 group,
             )
+            await keep_fetched(repos, command.item_id, found, scope=scope)
             await self._uow.commit()
         files, problems = await self._keep_pictures(command, actor, group)
         if files:

@@ -34,6 +34,13 @@ class EnrichmentLinkModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base)
         ),
         # Finds every link sharing any of some identifiers, whatever its source.
         Index("ix_enrichment_links_identifiers", "identifiers", postgresql_using="gin"),
+        # Finds a source's kept records past the time its terms let them be kept.
+        Index(
+            "ix_enrichment_links_provider_kept_read_at",
+            "provider",
+            "kept_read_at",
+            postgresql_where="kept_read_at IS NOT NULL",
+        ),
     )
 
     item_id: Mapped[uuid.UUID]
@@ -55,6 +62,10 @@ class EnrichmentLinkModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base)
     targets: Mapped[dict[str, str]] = mapped_column(
         JSONB, default=dict, server_default="{}"
     )
+    # The record as the source last gave it, with when it was asked (`record_json`);
+    # `kept_read_at` repeats the time so records past a source's limit can be found.
+    kept: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    kept_read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class RejectedMatchModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base):

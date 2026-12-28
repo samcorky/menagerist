@@ -27,13 +27,15 @@ class ProviderInfo:
     label: str
     kinds: tuple[RecordKind, ...]
     needs_api_key: bool = False
-    # Whether the source's terms let its values be kept on an item, and the credit
-    # it asks for beside them. Declared per provider by #895; until then every source
-    # is treated as allowing storage.
+    # Whether the source's terms let its values be kept, on an item or on its match.
+    # Every source so far allows it; one that does not says so here.
     storage_allowed: bool = True
     # Whether the source's terms let its pictures be saved as an item's own media.
     # Opt-in: a source says yes explicitly, so one not yet checked is never offered.
     pictures_saveable: bool = False
+    # How long the source's terms let its values be kept, or None for no limit. Kept
+    # values older than this are not shown, and are dropped.
+    keep_values_for: timedelta | None = None
     attribution: str | None = None
     # Where the source lives on the web, so its credit can link to it.
     website: str | None = None
@@ -151,6 +153,8 @@ class EnrichedRecord:
     image: str | None = None
     releases: tuple[RegionalRelease, ...] = ()
     localisations: tuple[Localisation, ...] = ()
+    # When the source was asked for it: a cached copy keeps the time it was first read.
+    read_at: datetime | None = None
 
 
 @dataclass(frozen=True, kw_only=True)

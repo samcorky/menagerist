@@ -198,6 +198,7 @@ class _World:
         new_fields: list[NewField] | None = None,
         pictures: list[AcceptedPicture] | None = None,
         run_id: uuid.UUID | None = None,
+        providers: tuple[str, ...] | None = None,
     ) -> ApplyAllSourcesResult:
         return await ApplyAllSources(
             self.uow,
@@ -219,6 +220,7 @@ class _World:
                 new_fields=new_fields or [],
                 pictures=pictures or [],
                 run_id=run_id,
+                providers=providers,
                 fields=[AcceptedValue(target=t, provider=p) for t, p in fields],
             ),
             actor,
@@ -278,6 +280,43 @@ async def test_each_source_is_matched_and_keeps_what_it_gave() -> None:
     }
     assert wiki.given == {"aka": sorted([entry_key("matrix"), entry_key("the one")])}
     assert films.given == {"aka": sorted([entry_key("matrix"), entry_key("mtrx")])}
+
+
+async def test_each_source_read_keeps_the_record_it_gave_on_its_match() -> None:
+    """Whether or not anything was taken from it, as the source gave it."""
+    world = _World()
+    await world.set_up()
+
+    await world.apply(("year", "films"))
+
+    wiki, films = await world.link("wiki"), await world.link("films")
+    assert wiki is not None
+    assert films is not None
+    assert wiki.kept is not None
+    assert films.kept is not None
+    assert (wiki.kept.external_id, films.kept.external_id) == ("wiki-1", "films-1")
+    assert films.kept.read_at is not None
+    assert "year" in films.kept.fields
+
+
+async def test_a_match_whose_source_was_not_read_keeps_nothing_new() -> None:
+    """Applying from one source leaves another source's match as it was."""
+    world = _World()
+    await world.set_up()
+    await world.apply(("year", "films"), ("length", "wiki"))
+    wiki = await world.link("wiki")
+    assert wiki is not None
+    wiki.drop_kept()
+    async with world.uow as repos:
+        await repos.links.save(wiki)
+
+    await world.apply(
+        ("year", "films"), records={"films": "films-1"}, providers=("films",)
+    )
+
+    again = await world.link("wiki")
+    assert again is not None
+    assert again.kept is None
 
 
 async def test_a_value_two_sources_agree_on_is_remembered_for_both() -> None:

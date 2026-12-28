@@ -2,12 +2,13 @@
 
 import uuid
 from collections.abc import Collection, Iterable, Mapping  # noqa: TC003
-from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from app.modules.enrichment.domain.combined_review import entry_key
 from app.modules.enrichment.domain.errors import NothingToTakeBackError
+from app.modules.enrichment.domain.provider import EnrichedRecord
 from app.modules.enrichment.domain.review import ItemChanges
 from app.modules.enrichment.domain.undo import LinkState
 from app.shared_kernel.errors import ValidationError
@@ -47,6 +48,10 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
     own_mapping: dict[str, str] = field(default_factory=dict)
     # The item field each applied source field went to, to say what the source gave.
     targets: dict[str, str] = field(default_factory=dict)
+    # The record as the source last gave it (with when it was asked, `read_at`), so
+    # what it knows can be shown without asking it again. None where its terms do not
+    # let it be kept, and left out of the link's history (`state`).
+    kept: EnrichedRecord | None = None
 
     @classmethod
     def create(
@@ -116,6 +121,36 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
             self.record_fetch(external_id, {**self.fields, **hashes})
         else:
             self.relink(kind, external_id, hashes)
+
+    def keep(self, record: EnrichedRecord) -> None:
+        """Keep the record as the source gave it, if it is the one this link is for.
+
+        One with no `read_at` was just asked for, so it is dated now. A copy older than
+        the one kept (a cached answer read before the last refresh) is ignored, so what
+        is kept only moves forward.
+        """
+        if record.external_id != self.external_id:
+            return
+        read_at = record.read_at or datetime.now(UTC)
+        before = self.kept.read_at if self.kept is not None else None
+        if before is not None and read_at < before:
+            return
+        with self.changing():
+            self.kept = replace(record, read_at=read_at)
+
+    def drop_kept(self) -> None:
+        """Forget the kept record: it is too old to keep, or no longer allowed."""
+        with self.changing():
+            self.kept = None
+
+    def kept_expired(self, keep_for: timedelta | None) -> bool:
+        """Whether the kept record is older than the source's terms let it be."""
+        read_at = self.kept.read_at if self.kept is not None else None
+        return (
+            keep_for is not None
+            and read_at is not None
+            and datetime.now(UTC) - read_at > keep_for
+        )
 
     def know(self, identifiers: Iterable[str]) -> None:
         """Keep the record's shared identifiers, each once, in order."""

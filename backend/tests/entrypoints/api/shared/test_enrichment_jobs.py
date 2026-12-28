@@ -43,6 +43,9 @@ from app.modules.enrichment.adapters.providers.in_memory_provider import (
     InMemoryEnrichmentProvider,
 )
 from app.modules.enrichment.application.enrichment_runs import ENRICHMENT_QUEUE_JOB
+from app.modules.enrichment.application.forget_expired_records import (
+    ForgetExpiredRecords,
+)
 from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.application.run_enrichment_queue import RunEnrichmentQueue
 from app.modules.enrichment.application.schedule_fill_runs import (
@@ -73,6 +76,29 @@ def test_the_job_is_in_the_catalogue_and_coalesces() -> None:
     assert (definition.lane, definition.overlap) == (Lane.HEAVY, Overlap.COALESCE)
     schedules = enrichment_jobs.enrichment_job_contribution().schedules()
     assert schedules.get(definition.schedule_key or "") == "*/15 * * * *"
+
+
+def test_forgetting_expired_source_data_runs_every_night() -> None:
+    """It needs no schedule set: a source's terms hold whether or not checks run."""
+    definition = get_job_catalogue().registry.get("enrichment.forget_expired")
+    schedules = enrichment_jobs.enrichment_job_contribution().schedules()
+
+    assert schedules.get(definition.schedule_key or "") == "17 3 * * *"
+
+
+@pytest.mark.integration
+async def test_forgetting_expired_source_data_runs_over_the_database(
+    db_session: object,
+) -> None:
+    """Everything it composes can be built over the database, and it says how many."""
+    with patch.object(
+        ForgetExpiredRecords, "handle", new=AsyncMock(return_value=3)
+    ) as handle:
+        result = await enrichment_jobs.forget_expired_records(SYSTEM_ACTOR)
+
+    assert result.message == "Forgot what sources gave on 3 links."
+    assert result.counts == {"links": 3}
+    assert handle.await_count == 1
 
 
 def test_the_check_of_linked_items_is_off_until_a_schedule_is_set() -> None:

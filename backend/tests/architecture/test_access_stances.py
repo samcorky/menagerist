@@ -48,6 +48,7 @@ EXPECTED_SYSTEM: frozenset[str] = frozenset(
         "collections.PurgeExpiredCollections",
         "collections.PurgeItemMemberships",
         "enrichment.AssessSourceHealth",
+        "enrichment.ForgetExpiredRecords",
         "enrichment.PurgeItemLinks",
         "enrichment.PurgeTypeSources",
         "examples.ClaimOrphanedInstallations",

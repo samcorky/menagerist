@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING, Protocol
 if TYPE_CHECKING:
     import uuid
     from collections.abc import Collection
+    from datetime import datetime
 
     from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
     from app.shared_kernel.content_filter import ContentFilter
@@ -25,6 +26,13 @@ class EnrichmentLinkRepository(Protocol):
 
     async def remove(self, link: EnrichmentLink) -> None:
         """Delete a link, so the item is no longer matched to that record."""
+        ...
+
+    async def forget_kept_before(self, provider: str, before: datetime) -> int:
+        """Forget, on every person's links to `provider`, records read before `before`.
+
+        Returns how many links forgot theirs. It is not part of any link's history.
+        """
         ...
 
     async def purge_for_item(self, item_id: uuid.UUID) -> None:

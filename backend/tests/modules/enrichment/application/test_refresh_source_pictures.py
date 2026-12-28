@@ -54,10 +54,13 @@ ALICE = Actor(id=uuid.UUID(int=0xA1), roles=frozenset({"member"}))
 ITEM = uuid.uuid4()
 
 
-def _films() -> InMemoryEnrichmentProvider:
+def _films(*, keepable: bool = True) -> InMemoryEnrichmentProvider:
     films = InMemoryEnrichmentProvider(
         ProviderInfo(
-            key="films", label="Films", kinds=(RecordKind(key="movie", label="Films"),)
+            key="films",
+            label="Films",
+            kinds=(RecordKind(key="movie", label="Films"),),
+            storage_allowed=keepable,
         ),
         {"movie": {"m1": ("Back to the Future", {}), "m2": ("Top Secret!", {})}},
     )
@@ -66,7 +69,11 @@ def _films() -> InMemoryEnrichmentProvider:
 
 
 async def _world(
-    external_id: str = "m1", *, enabled: bool = True, known: bool = True
+    external_id: str = "m1",
+    *,
+    enabled: bool = True,
+    known: bool = True,
+    keepable: bool = True,
 ) -> tuple[RefreshSourcePictures, EnrichmentRepos, EnrichmentLink]:
     repos = EnrichmentRepos(
         links=InMemoryEnrichmentLinkRepository(),
@@ -84,7 +91,7 @@ async def _world(
     use_case = RefreshSourcePictures(
         create_in_memory_enrichment_uow(repos),
         InMemoryAccessGuard(),
-        ProviderRegistry([_films()]),
+        ProviderRegistry([_films(keepable=keepable)]),
         InMemoryProviderSettings(["films"] if enabled else []),
         items,
     )
@@ -148,3 +155,34 @@ async def test_another_persons_item_is_not_found() -> None:
     with pytest.raises(ItemNotFoundError):
         await use_case.handle(RefreshSourcePicturesCommand(item_id=ITEM), bob)
     assert RefreshSourcePictures.access == Content(EnrichmentPermission.SOURCE_WRITE)
+
+
+async def test_the_record_read_for_a_picture_is_kept_on_the_link() -> None:
+    """With or without a picture, what the source gave is kept to show later."""
+    use_case, _, link = await _world("m2")
+
+    await use_case.handle(RefreshSourcePicturesCommand(item_id=ITEM), ALICE)
+
+    assert link.kept is not None
+    assert link.kept.external_id == "m2"
+    assert link.kept.read_at is not None
+
+
+async def test_a_source_whose_terms_forbid_keeping_keeps_nothing() -> None:
+    """The picture is still taken; the record is not kept."""
+    use_case, _, link = await _world("m1", keepable=False)
+
+    await use_case.handle(RefreshSourcePicturesCommand(item_id=ITEM), ALICE)
+
+    assert link.image == "m1"
+    assert link.kept is None
+
+
+async def test_nothing_new_from_a_source_that_keeps_nothing_leaves_the_link() -> None:
+    """No picture and no record to keep: the link is not saved again."""
+    use_case, _, link = await _world("m2", keepable=False)
+    before = link.updated_at
+
+    await use_case.handle(RefreshSourcePicturesCommand(item_id=ITEM), ALICE)
+
+    assert (link.image, link.kept, link.updated_at) == (None, None, before)

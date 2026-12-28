@@ -1,6 +1,7 @@
 """One contract for every enrichment link repository: in memory and Postgres."""
 
 import uuid
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 import pytest
@@ -12,6 +13,7 @@ from app.modules.enrichment.adapters.persistence.enrichment_link_repository impo
     SqlAlchemyEnrichmentLinkRepository,
 )
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+from app.modules.enrichment.domain.provider import EnrichedRecord
 from app.shared_kernel.content_filter import ContentFilter
 from app.shared_kernel.errors import ConflictError
 
@@ -342,3 +344,62 @@ async def test_the_linked_items_are_listed_only_within_the_scope(
     found = await repository.list_linked_items(scope=ContentFilter.of(ME))
 
     assert found == [(ME, ITEM)]
+
+
+async def test_the_record_a_source_gave_is_kept_and_read_back(
+    repository: EnrichmentLinkRepository,
+) -> None:
+    """Every part of it comes back, the time it was read included."""
+    link = _link()
+    record = EnrichedRecord(
+        external_id="OL1M",
+        kind="book",
+        fields={"title": "Dune", "subjects": ["sf"]},
+        identifiers=("isbn:9780441013593",),
+        read_at=datetime(2026, 12, 1, 9, 0, tzinfo=UTC),
+    )
+    link.keep(record)
+    await repository.add(link)
+
+    found = await repository.get_for_item(
+        ITEM, "open_library", scope=ContentFilter.of(ME)
+    )
+
+    assert found is not None
+    assert found.kept == record
+
+
+async def test_records_read_too_long_ago_are_forgotten_for_one_source_only(
+    repository: EnrichmentLinkRepository,
+) -> None:
+    """Older ones go, on everyone's links; newer ones and other sources stay."""
+    old, new = datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 12, 1, tzinfo=UTC)
+    links = [
+        _link(ME, ITEM, "tmdb", "1"),
+        _link(YOU, OTHER_ITEM, "tmdb", "1"),
+        _link(ME, OTHER_ITEM, "tmdb", "2"),
+        _link(ME, ITEM, "open_library", "OL1M"),
+    ]
+    for link, read_at in zip(links, (old, old, new, old), strict=True):
+        link.keep(
+            EnrichedRecord(
+                external_id=link.external_id, kind="book", fields={}, read_at=read_at
+            )
+        )
+        await repository.add(link)
+
+    gone = await repository.forget_kept_before("tmdb", datetime(2026, 6, 1, tzinfo=UTC))
+
+    assert gone == 2
+    kept = {
+        (link.owner_id, link.item_id, link.provider): link.kept is not None
+        for owner in (ME, YOU)
+        for link in await repository.list_for_item(ITEM, scope=ContentFilter.of(owner))
+        + await repository.list_for_item(OTHER_ITEM, scope=ContentFilter.of(owner))
+    }
+    assert kept == {
+        (ME, ITEM, "tmdb"): False,
+        (YOU, OTHER_ITEM, "tmdb"): False,
+        (ME, OTHER_ITEM, "tmdb"): True,
+        (ME, ITEM, "open_library"): True,
+    }

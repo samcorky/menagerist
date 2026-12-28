@@ -5,6 +5,7 @@ from app.shared_kernel.errors import ConflictError
 if TYPE_CHECKING:
     import uuid
     from collections.abc import Collection
+    from datetime import datetime
 
     from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
     from app.shared_kernel.content_filter import ContentFilter
@@ -30,6 +31,16 @@ class InMemoryEnrichmentLinkRepository:
     async def save(self, link: EnrichmentLink) -> None:
         """Persist changes to an existing link."""
         self._links[link.id] = link
+
+    async def forget_kept_before(self, provider: str, before: datetime) -> int:
+        """Forget records read before `before` on every link to `provider`."""
+        gone = 0
+        for link in self._links.values():
+            read_at = link.kept.read_at if link.kept is not None else None
+            if link.provider == provider and read_at is not None and read_at < before:
+                link.drop_kept()
+                gone += 1
+        return gone
 
     async def remove(self, link: EnrichmentLink) -> None:
         """Delete a link."""
