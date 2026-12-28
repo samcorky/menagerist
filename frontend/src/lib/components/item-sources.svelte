@@ -292,7 +292,10 @@
 		ruling = record.external_id;
 		const kept = await ruleOutRecord(nodeId, group.provider, record);
 		ruling = null;
-		if (kept) withoutPossible(group.provider, record.external_id);
+		if (!kept) return;
+		withoutPossible(group.provider, record.external_id);
+		// The record ruled out may be what another source's record was backed by: ask again.
+		if (possible?.some((one) => one.records.some((r) => r.agrees))) void findPossible();
 	}
 
 	/** Link each in turn; one that fails stays suggested, and the rest still go through. */
@@ -619,7 +622,8 @@
 										<CandidateList
 											records={group.records.map((record) => ({
 												record,
-												otherItems: record.item_ids.length
+												otherItems: record.item_ids.length,
+												agrees: record.agrees
 											}))}
 											source={group.provider_label}
 											linking={linkingPossible}

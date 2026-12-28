@@ -17,10 +17,15 @@ const record = (id: string, kind: string) => ({
 	image_url: null,
 	url: `https://www.themoviedb.org/person/${id}`,
 	item_ids: [],
-	edition_item_ids: []
+	edition_item_ids: [],
+	agrees: ''
 });
 
-async function withPossibleMatches(page: Page, request: APIRequestContext) {
+async function withPossibleMatches(
+	page: Page,
+	request: APIRequestContext,
+	records = [record('11', 'Acting'), record('12', 'Writing')]
+) {
 	const type = await makeItemType(request, uniqueName('Person'));
 	const item = await makeItem(request, 'Dimitri Andreas', type.slug);
 	const saved = await request.put(`/api/v1/enrichment/types/${type.id}/sources`, {
@@ -53,7 +58,7 @@ async function withPossibleMatches(page: Page, request: APIRequestContext) {
 					kind: 'person',
 					kind_label: 'People',
 					type_ids: [type.id],
-					records: [record('11', 'Acting'), record('12', 'Writing')],
+					records,
 					failure: null,
 					has_more: false
 				}
@@ -104,4 +109,47 @@ test('the arrow key goes to the results in the dialog, not the possible matches 
 	await dialog.getByRole('searchbox').focus();
 	await page.keyboard.press('ArrowDown');
 	await expect(choice).toBeFocused();
+});
+
+test('a possible match another source backs says so (#1782)', async ({ page, request }) => {
+	await withPossibleMatches(page, request, [
+		{ ...record('12', 'Writing'), agrees: 'Wikidata agrees: IMDb nm0000005' },
+		record('11', 'Acting')
+	]);
+
+	const section = page.getByRole('region', { name: 'Possible matches at TMDB' });
+	await expect(section.getByTestId('agrees')).toHaveText(['Wikidata agrees: IMDb nm0000005']);
+	const dir = process.env.SHOTS_DIR;
+	if (dir) {
+		await section.scrollIntoViewIfNeeded();
+		await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+		await page.screenshot({ path: `${dir}/agrees-desktop.png` });
+		await page.setViewportSize({ width: 390, height: 844 });
+		// Centred, clear of the item's action bar.
+		await section.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+		await page.screenshot({ path: `${dir}/agrees-phone.png` });
+	}
+});
+
+test('ruling out a record asks again, so a line it backed goes with it', async ({
+	page,
+	request
+}) => {
+	const records = [
+		{ ...record('12', 'Writing'), agrees: 'Wikidata agrees: IMDb nm0000005' },
+		record('11', 'Acting')
+	];
+	await withPossibleMatches(page, request, records);
+	const section = page.getByRole('region', { name: 'Possible matches at TMDB' });
+	await expect(section.getByTestId('agrees')).toHaveCount(1);
+
+	// What the server answers once the backing record is ruled out.
+	records.splice(0, records.length, record('12', 'Writing'));
+	await section
+		.getByRole('button', { name: 'Dimitri Andreas at TMDB is not a match' })
+		.last()
+		.click();
+
+	await expect(section.getByTestId('agrees')).toHaveCount(0);
+	await expect(section.getByRole('button', { name: /^Link Dimitri Andreas/ })).toHaveCount(1);
 });

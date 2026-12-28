@@ -27,6 +27,9 @@ from app.modules.enrichment.adapters.platform.in_memory_item_types import (
 from app.modules.enrichment.adapters.platform.in_memory_provider_settings import (
     InMemoryProviderSettings,
 )
+from app.modules.enrichment.adapters.providers.in_memory_provider import (
+    InMemoryEnrichmentProvider,
+)
 from app.modules.enrichment.application.find_possible_matches import (
     FindPossibleMatches,
     FindPossibleMatchesQuery,
@@ -39,6 +42,7 @@ from app.modules.enrichment.domain.errors import (
     ProviderBusyError,
     ProviderUnavailableError,
 )
+from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
 from app.modules.enrichment.domain.rejected_match import RejectedMatch
 from app.modules.enrichment.domain.type_source import TypeSource
 from app.modules.enrichment.ports.item_types import ItemType, TypeRef
@@ -49,9 +53,6 @@ from app.shared_kernel.actor import Actor
 from app.shared_kernel.errors import ValidationError
 
 if TYPE_CHECKING:
-    from app.modules.enrichment.adapters.providers.in_memory_provider import (
-        InMemoryEnrichmentProvider,
-    )
     from app.modules.enrichment.domain.provider import Candidate
 
 ALICE = Actor(id=uuid.UUID(int=0xA1), roles=frozenset({"member"}))
@@ -267,3 +268,85 @@ async def test_the_ids_a_search_left_out_are_read_to_rule_a_record_out(
 
     assert [r.candidate.external_id for r in group.records] == ["m1"]
     assert group.records[0].candidate.identifiers == ("imdb:tt1",)
+
+
+async def test_a_record_another_source_backs_says_so_and_comes_first(
+    films: InMemoryEnrichmentProvider,
+) -> None:
+    """Its record states the IMDb id a record at Wikidata states too (#1782)."""
+    wiki = InMemoryEnrichmentProvider(
+        ProviderInfo(
+            key="wiki",
+            label="Wikidata",
+            kinds=(RecordKind(key="movie", label="Films"),),
+        ),
+        {"movie": {"q1": ("The Matrix", {"year": 1999})}},
+    )
+    films.identifiers.update({"m2": ("imdb:tt0234215",)})
+    wiki.identifiers.update({"q1": ("imdb:tt0234215",)})
+    world = _World(films, wiki)
+    await world.use(("films", "movie"), ("wiki", "movie"))
+
+    film_group, wiki_group = await world.ask()
+
+    assert [r.candidate.external_id for r in film_group.records] == ["m2", "m1"]
+    assert [r.agrees for r in film_group.records] == [
+        "Wikidata agrees: IMDb tt0234215",
+        "",
+    ]
+    assert wiki_group.records[0].agrees == "Film database agrees: IMDb tt0234215"
+
+
+class _Bare(InMemoryEnrichmentProvider):
+    """A source whose search states only its own id, as TMDB's does."""
+
+    async def search(
+        self, kind: str, text: str, *, limit: int = 10, offset: int = 0
+    ) -> list[Candidate]:
+        found = await super().search(kind, text, limit=limit, offset=offset)
+        return [
+            replace(c, identifiers=(f"{self.info.key}:{c.external_id}",)) for c in found
+        ]
+
+
+async def test_records_are_read_for_their_ids_when_the_item_has_none_yet() -> None:
+    """The searches state only each source's own id; the records state the IMDb one."""
+    films = _Bare(
+        ProviderInfo(
+            key="films", label="TMDB", kinds=(RecordKind(key="movie", label="Films"),)
+        ),
+        {"movie": {"m1": ("The Matrix", {})}},
+    )
+    wiki = _Bare(
+        ProviderInfo(
+            key="wiki",
+            label="Wikidata",
+            kinds=(RecordKind(key="movie", label="Films"),),
+        ),
+        {"movie": {"q1": ("The Matrix", {})}},
+    )
+    films.identifiers.update({"m1": ("imdb:tt0133093",)})
+    wiki.identifiers.update({"q1": ("imdb:tt0133093",)})
+    world = _World(films, wiki)
+    await world.use(("films", "movie"), ("wiki", "movie"))
+
+    film_group, wiki_group = await world.ask()
+
+    assert film_group.records[0].agrees == "Wikidata agrees: IMDb tt0133093"
+    assert wiki_group.records[0].agrees == "TMDB agrees: IMDb tt0133093"
+    assert film_group.records[0].candidate.identifiers == (
+        "films:m1",
+        "imdb:tt0133093",
+    )
+
+
+async def test_one_source_alone_is_not_read_whole(
+    films: InMemoryEnrichmentProvider,
+) -> None:
+    """With nothing to back its records, only the search is asked."""
+    world = _World(films)
+    await world.use(("films", "movie"))
+
+    await world.ask()
+
+    assert films.calls == 1

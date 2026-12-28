@@ -64,11 +64,14 @@ class LookedUpRecord:
 
     `edition_item_ids` are items holding another edition of the same work: the record
     is not theirs (each edition is its own copy), but the person has the book.
+    `agrees` says which other sources offer a record sharing an id with this one, when
+    any do, such as "Wikidata agrees: IMDb nm1".
     """
 
     candidate: Candidate
     item_ids: tuple[uuid.UUID, ...]
     edition_item_ids: tuple[uuid.UUID, ...] = ()
+    agrees: str = ""
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -47,16 +47,22 @@ class ItemCandidates:
         return {identifier for link in self.links for identifier in link.identifiers}
 
     async def offerable(
-        self, provider: EnrichmentProvider, kind: str, found: Sequence[Candidate]
+        self,
+        provider: EnrichmentProvider,
+        kind: str,
+        found: Sequence[Candidate],
+        *,
+        whole: bool = False,
     ) -> list[Candidate]:
         """The records of `found` that may be offered, in the order found.
 
         A record ruled out for the item is dropped. The best few are read for the ids
         their record states, and one stating an id that contradicts the item's links
-        (another IMDb id than the one it has) is dropped.
+        (another IMDb id than the one it has) is dropped. With `whole`, the best few
+        are read even when the item has no id yet, for comparing sources' records.
         """
         key = provider.info.key
         kept = [c for c in found if (key, c.external_id) not in self.ruled_out]
         known = self.known
-        read = await with_identifiers(provider, kind, kept, known)
+        read = await with_identifiers(provider, kind, kept, known, whole=whole)
         return [c for c in read if not contradicts(c, known)]

@@ -110,6 +110,17 @@ def id_words(identifier: str) -> str:
     return f"{_SCHEMES.get(scheme, scheme.upper())} {value}".strip()
 
 
+def agree_words(sources: Sequence[str], identifier: str) -> str:
+    """Why sources agree, as a collector reads it: ``TMDB agrees: IMDb nm1``."""
+    who = (
+        sources[-1]
+        if len(sources) == 1
+        else f"{', '.join(sources[:-1])} and {sources[-1]}"
+    )
+    verb = "agrees" if len(sources) == 1 else "agree"
+    return f"{who} {verb}: {id_words(identifier)}"
+
+
 def same_name(title: str, name: str) -> bool:
     """Whether a result is named as the item, ignoring case, accents and punctuation."""
     return _plain(title) == _plain(name) != ""
@@ -163,3 +174,38 @@ def _groups(holders: Iterable[set[str]]) -> list[set[str]]:
         merged = set(sources).union(*joined)
         groups = [group for group in groups if group not in joined] + [merged]
     return groups
+
+
+def concurring(
+    found: Mapping[str, Sequence[Candidate]],
+) -> dict[tuple[str, str], tuple[tuple[str, ...], str]]:
+    """The records at one source that share an id with a record at another.
+
+    Keyed by source and record; each gives the other sources, in the order found, and
+    the first id they share. Two records that contradict each other in a scheme do
+    not concur, whatever else they share. Nothing is linked by this: it only says
+    which possible matches other sources back.
+    """
+    records = [
+        (source, candidate)
+        for source, candidates in found.items()
+        for candidate in candidates
+    ]
+    backed: dict[tuple[str, str], tuple[tuple[str, ...], str]] = {}
+    for source, candidate in records:
+        others: list[str] = []
+        shared: set[str] = set()
+        for other, record in records:
+            common = set(candidate.identifiers) & set(record.identifiers)
+            if (
+                other == source
+                or not common
+                or contradicts(record, candidate.identifiers)
+            ):
+                continue
+            if other not in others:
+                others.append(other)
+            shared |= common
+        if others:
+            backed[source, candidate.external_id] = (tuple(others), min(shared))
+    return backed

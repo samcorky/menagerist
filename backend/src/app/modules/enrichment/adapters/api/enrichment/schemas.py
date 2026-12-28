@@ -678,6 +678,12 @@ class LookupRecordResponse(CandidateResponse):
         + "to another of its editions). The record is not theirs, but the person has "
         + "the book; it can still be added as an edition of its own.",
     )
+    agrees: str = Field(
+        default="",
+        description="Which other sources offer a record sharing an id with this one, "
+        + 'such as "Wikidata agrees: IMDb nm0000005"; empty when none do. Only the '
+        + "possible matches say so.",
+    )
 
 
 class LookupGroupResponse(BaseModel):
@@ -720,6 +726,7 @@ class LookupGroupResponse(BaseModel):
                     ).model_dump(),
                     item_ids=list(record.item_ids),
                     edition_item_ids=list(record.edition_item_ids),
+                    agrees=record.agrees,
                 )
                 for record in group.records
             ],
@@ -1956,6 +1963,7 @@ class SourceRecordsPageResponse(BaseModel):
                     ).model_dump(),
                     item_ids=list(record.item_ids),
                     edition_item_ids=list(record.edition_item_ids),
+                    agrees=record.agrees,
                 )
                 for record in page.items
             ],
@@ -1969,6 +1977,7 @@ def _looked_up(record: LookedUpRecord, provider: str) -> LookupRecordResponse:
         **CandidateResponse.from_domain(record.candidate, provider).model_dump(),
         item_ids=list(record.item_ids),
         edition_item_ids=list(record.edition_item_ids),
+        agrees=record.agrees,
     )
 
 
