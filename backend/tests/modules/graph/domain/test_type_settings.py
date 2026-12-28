@@ -18,6 +18,7 @@ def test_a_type_with_no_choices_gets_the_defaults() -> None:
         card_fit="fill",
         card_style="standard",
         enrich_pictures=False,
+        sources_panel=True,
     )
 
 
@@ -39,6 +40,7 @@ def test_each_setting_is_own_choice_else_parents_else_default() -> None:
         card_fit="fill",
         card_style="picture",
         enrich_pictures=False,
+        sources_panel=True,
     )
 
 
@@ -76,6 +78,7 @@ def test_only_the_choices_made_are_stored() -> None:
         ),
         ({"source_picture": 1}, "settings/source_picture must be true or false"),
         ({"enrich_pictures": "yes"}, "settings/enrich_pictures must be true or false"),
+        ({"sources_panel": "no"}, "settings/sources_panel must be true or false"),
     ],
 )
 def test_a_value_outside_what_a_setting_allows_is_refused(
@@ -102,3 +105,12 @@ def test_enriching_in_one_go_keeps_no_picture_unless_a_type_says_so() -> None:
         effective_settings(TypeSettings(enrich_pictures=False), parent).enrich_pictures
         is False
     )
+
+
+def test_the_sources_panel_shows_unless_a_type_or_its_parent_turns_it_off() -> None:
+    """On by default; a parent's choice holds for its subtypes."""
+    parent = TypeSettings(sources_panel=False)
+
+    assert effective_settings(TypeSettings()).sources_panel is True
+    assert effective_settings(TypeSettings(), parent).sources_panel is False
+    assert effective_settings(TypeSettings(sources_panel=True), parent).sources_panel

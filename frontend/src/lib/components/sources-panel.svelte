@@ -1,0 +1,272 @@
+<script lang="ts">
+	import { RefreshCw } from '@lucide/svelte';
+	import { onMount } from 'svelte';
+	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+	import { toast } from 'svelte-sonner';
+	import {
+		applyItemComparison,
+		compareItemSources,
+		refreshItemLinks,
+		type ApplyComparisonRequest,
+		type CombinedReviewResponse
+	} from '$lib/api/client';
+	import { networkAwareError } from '$lib/api/errors';
+	import CollapsibleSection from '$lib/components/collapsible-section.svelte';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import * as Card from '$lib/components/ui/card/index.js';
+	import { Spinner } from '$lib/components/ui/spinner/index.js';
+	import {
+		addBody,
+		addFieldBody,
+		agreementWords,
+		hasSources,
+		newFacts,
+		panelRows,
+		sourceCard,
+		type NewFact
+	} from '$lib/sources-panel';
+	import { announceApplied } from '$lib/undo-enrichment';
+
+	// What each of the item's linked sources said when it was last read (#1786), with a button to
+	// add a value. It reads only what is kept on the item's matches, so opening it asks no source;
+	// Refresh reads a source again now.
+	let { itemId, onChanged }: { itemId: string; onChanged: () => void } = $props();
+
+	let review = $state<CombinedReviewResponse | null>(null);
+	let failure = $state<string | null>(null);
+	let now = $state(new Date());
+	const refreshing = new SvelteSet<string>();
+	const adding = new SvelteSet<string>();
+	// Why a refresh just now could not read a source, by source.
+	const unread = new SvelteMap<string, string>();
+
+	const cards = $derived(review ? review.sources.map((state) => sourceCard(state, now)) : []);
+	const rows = $derived(review ? panelRows(review) : []);
+	const facts = $derived(review ? newFacts(review) : []);
+	const shown = $derived(review !== null && hasSources(review));
+
+	onMount(() => void load());
+
+	async function load() {
+		const result = await compareItemSources({ path: { item_id: itemId }, body: { kept: true } });
+		now = new Date();
+		if (result.error || !result.data) {
+			// An item whose type has no sources has nothing to show here.
+			if (result.response?.status === 404) review = null;
+			else failure = networkAwareError(result).description ?? "Couldn't read what was kept.";
+			return;
+		}
+		failure = null;
+		review = result.data;
+	}
+
+	async function refresh(providers: string[]) {
+		for (const provider of providers) refreshing.add(provider);
+		const result = await refreshItemLinks({
+			path: { item_id: itemId },
+			body: { providers, fresh: true }
+		});
+		for (const provider of providers) {
+			refreshing.delete(provider);
+			unread.delete(provider);
+		}
+		if (result.error || !result.data) {
+			const { title, description } = networkAwareError(result);
+			toast.error(title, { description });
+			return;
+		}
+		for (const failed of result.data.failed) unread.set(failed.provider, failed.message);
+		await load();
+	}
+
+	async function apply(key: string, body: ApplyComparisonRequest, count = 1) {
+		adding.add(key);
+		const result = await applyItemComparison({ path: { item_id: itemId }, body });
+		adding.delete(key);
+		if (result.error || !result.data) {
+			if (result.response?.status === 409) {
+				toast.error('This item changed while you were looking', {
+					description: 'What your sources say has been read again, so you can check it.'
+				});
+			} else {
+				const { title, description } = networkAwareError(result);
+				toast.error(title, { description });
+			}
+			await load();
+			return;
+		}
+		onChanged();
+		announceApplied(itemId, count, result.data.group_id, () => {
+			onChanged();
+			void load();
+		});
+		await load();
+	}
+
+	function addValue(target: string, provider: string) {
+		if (review) void apply(`${target}:${provider}`, addBody(review, target, provider));
+	}
+
+	function addField(fact: NewFact) {
+		if (review) void apply(`new:${fact.provider}:${fact.sourceField}`, addFieldBody(review, fact));
+	}
+
+	const refreshable = $derived(
+		cards.filter((card) => card.refreshable).map((card) => card.provider)
+	);
+</script>
+
+{#if shown || failure}
+	<Card.Root data-testid="sources-panel">
+		<Card.Content>
+			<CollapsibleSection id="sources-panel" title="From your sources" defaultOpen={false}>
+				{#snippet actions()}
+					{#if refreshable.length > 1}
+						<Button
+							variant="outline"
+							size="sm"
+							class="pointer-coarse:min-h-11"
+							aria-disabled={refreshing.size > 0}
+							onclick={() => refreshing.size === 0 && void refresh(refreshable)}
+						>
+							<RefreshCw aria-hidden="true" />
+							Refresh all
+						</Button>
+					{/if}
+				{/snippet}
+				{#if failure}
+					<p class="text-sm text-destructive">{failure}</p>
+				{:else}
+					<ul class="mb-2 grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))]">
+						{#each cards as card (card.provider)}
+							<li
+								class="flex flex-col gap-2 rounded-lg border p-3"
+								data-testid="sources-panel-source"
+							>
+								<div>
+									<p class="font-medium">{card.label}</p>
+									{#if card.when && card.readAt}
+										<time
+											class="block text-sm text-muted-foreground"
+											datetime={card.readAt}
+											title={card.exact}
+										>
+											{card.when}
+										</time>
+									{/if}
+								</div>
+								{#if card.refreshable}
+									<Button
+										variant="outline"
+										size="sm"
+										class="self-start pointer-coarse:min-h-11"
+										aria-disabled={refreshing.has(card.provider)}
+										onclick={() => !refreshing.has(card.provider) && void refresh([card.provider])}
+									>
+										{#if refreshing.has(card.provider)}
+											<Spinner aria-hidden="true" />
+											Refreshing…
+										{:else}
+											<RefreshCw aria-hidden="true" />
+											Refresh
+										{/if}
+									</Button>
+								{/if}
+								{#if unread.has(card.provider)}
+									<p class="text-xs text-amber-700 dark:text-amber-300" role="status">
+										Couldn't be read just now: {unread.get(card.provider)}{card.when
+											? ' Showing what it gave before.'
+											: ''}
+									</p>
+								{:else if card.note}
+									<p class="text-xs text-muted-foreground">{card.note}</p>
+								{:else if card.attribution}
+									<p class="text-xs text-muted-foreground">{card.attribution}</p>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+
+					{#if rows.length > 0 || facts.length > 0}
+						<ul class="divide-y" data-testid="sources-panel-facts">
+							{#each rows as row (row.target)}
+								<li
+									class={[
+										'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3 sm:grid-cols-[10rem_minmax(0,1fr)_auto]',
+										row.action === 'have' && 'text-muted-foreground'
+									]}
+								>
+									<span class="col-span-2 font-medium sm:col-span-1">{row.label}</span>
+									<div class="min-w-0 text-sm">
+										{#if row.action === 'choose'}
+											<ul class="space-y-1">
+												{#each row.values as value (value.provider)}
+													<li class="flex flex-wrap items-center gap-2">
+														<span class="break-words">{value.text}</span>
+														<span class="text-xs text-muted-foreground">· {value.label}</span>
+														<Button
+															variant="outline"
+															size="sm"
+															class="pointer-coarse:min-h-11"
+															aria-label="Use {value.text} from {value.label} for {row.label}"
+															aria-disabled={adding.has(`${row.target}:${value.provider}`)}
+															onclick={() => addValue(row.target, value.provider)}
+														>
+															Use
+														</Button>
+													</li>
+												{/each}
+											</ul>
+										{:else}
+											<p class="break-words">{row.values[0]?.text}</p>
+											<p class="text-xs text-muted-foreground">{agreementWords(row)}</p>
+										{/if}
+									</div>
+									{#if row.action === 'add'}
+										<Button
+											size="sm"
+											class="justify-self-end pointer-coarse:min-h-11"
+											aria-label="{row.replaces ? 'Replace' : 'Add'} {row.label}"
+											aria-disabled={adding.has(`${row.target}:${row.values[0]?.provider}`)}
+											onclick={() => addValue(row.target, row.values[0].provider)}
+										>
+											{row.replaces ? 'Replace' : 'Add'}
+										</Button>
+									{:else}
+										<span></span>
+									{/if}
+								</li>
+							{/each}
+							{#each facts as fact (`${fact.provider}:${fact.sourceField}`)}
+								<li
+									class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3 sm:grid-cols-[10rem_minmax(0,1fr)_auto]"
+								>
+									<span class="col-span-2 font-medium sm:col-span-1">
+										{fact.label}
+										<span class="text-xs font-normal text-muted-foreground">(no field yet)</span>
+									</span>
+									<div class="min-w-0 text-sm">
+										<p class="break-words">{fact.text}</p>
+										<p class="text-xs text-muted-foreground">{fact.source}</p>
+									</div>
+									<Button
+										variant="outline"
+										size="sm"
+										class="justify-self-end pointer-coarse:min-h-11"
+										aria-label="Add {fact.label} as a field"
+										aria-disabled={adding.has(`new:${fact.provider}:${fact.sourceField}`)}
+										onclick={() => addField(fact)}
+									>
+										Add as a field
+									</Button>
+								</li>
+							{/each}
+						</ul>
+					{:else if cards.some((card) => card.when)}
+						<p class="text-sm text-muted-foreground">Nothing from your sources to add.</p>
+					{/if}
+				{/if}
+			</CollapsibleSection>
+		</Card.Content>
+	</Card.Root>
+{/if}

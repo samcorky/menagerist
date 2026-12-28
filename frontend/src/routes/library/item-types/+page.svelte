@@ -90,7 +90,8 @@
 		connections_first: null,
 		card_fit: null,
 		card_style: null,
-		enrich_pictures: null
+		enrich_pictures: null,
+		sources_panel: null
 	};
 
 	// One editor serves both creating (editingId null) and editing.
@@ -264,7 +265,8 @@
 		connections_first: settings.connections_first ?? inheritedSettings.connections_first,
 		card_fit: settings.card_fit ?? inheritedSettings.card_fit,
 		card_style: settings.card_style ?? inheritedSettings.card_style,
-		enrich_pictures: settings.enrich_pictures ?? inheritedSettings.enrich_pictures
+		enrich_pictures: settings.enrich_pictures ?? inheritedSettings.enrich_pictures,
+		sources_panel: settings.sources_panel ?? inheritedSettings.sources_panel
 	});
 	function choose<K extends keyof TypeSettings>(key: K, value: TypeSettings[K]) {
 		settings = { ...settings, [key]: value === inheritedSettings[key] ? null : value };
@@ -843,6 +845,21 @@
 			<p class="text-xs text-muted-foreground">
 				The one-click fill keeps the first picture a source allows as the cover of an item that has
 				none. Reviewing still lets you pick each picture.
+			</p>
+		</div>
+	</div>
+	<div class="flex items-start gap-2 text-sm" data-testid="sources-panel-setting">
+		<Checkbox
+			id="cat-sources-panel"
+			class="mt-0.5"
+			checked={chosen.sources_panel}
+			onCheckedChange={(on) => choose('sources_panel', on === true)}
+		/>
+		<div class="space-y-0.5">
+			<Label for="cat-sources-panel" class="font-medium">Show what your sources say</Label>
+			<p class="text-xs text-muted-foreground">
+				An item's page lists what each linked source said when it was last read, with a button to
+				add it. Each person can also turn it off in Preferences.
 			</p>
 		</div>
 	</div>

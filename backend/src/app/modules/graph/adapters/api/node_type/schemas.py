@@ -39,6 +39,7 @@ NODE_TYPE_EXAMPLE: dict[str, Any] = {
         "card_fit": "fill",
         "card_style": "picture",
         "enrich_pictures": False,
+        "sources_panel": True,
     },
     "created_at": "2026-08-23T10:14:44.465954Z",
     "updated_at": "2026-08-23T10:14:44.465954Z",
@@ -83,6 +84,11 @@ _ENRICH_PICTURES_DESCRIPTION = (
     "Whether enriching an item in one go also keeps a picture from a source whose "
     + "terms allow it, as the item's cover, when the item has none. Default: off."
 )
+_SOURCES_PANEL_DESCRIPTION = (
+    "Whether an item's page shows From your sources: what each linked source said "
+    + "when it was last read, with a button to add it. Each person can also turn it "
+    + "off for themselves. Default: on."
+)
 _CARD_STYLE_DESCRIPTION = (
     "`standard` is the usual card (the default); `picture` is the picture alone, with "
     + "the name over it, for an item that has a picture."
@@ -114,6 +120,9 @@ class TypeSettingsRequest(RequestModel):
     enrich_pictures: bool | None = Field(
         default=None, description=_ENRICH_PICTURES_DESCRIPTION
     )
+    sources_panel: bool | None = Field(
+        default=None, description=_SOURCES_PANEL_DESCRIPTION
+    )
 
     def to_domain(self) -> TypeSettings:
         """Convert this request into the domain's `TypeSettings`."""
@@ -140,6 +149,9 @@ class TypeSettingsResponse(BaseModel):
     enrich_pictures: bool | None = Field(
         default=None, description=_ENRICH_PICTURES_DESCRIPTION
     )
+    sources_panel: bool | None = Field(
+        default=None, description=_SOURCES_PANEL_DESCRIPTION
+    )
 
     @classmethod
     def from_domain(cls, settings: TypeSettings) -> TypeSettingsResponse:
@@ -159,6 +171,7 @@ class EffectiveTypeSettingsResponse(BaseModel):
                     "card_fit": "fill",
                     "card_style": "picture",
                     "enrich_pictures": False,
+                    "sources_panel": True,
                 }
             ]
         }
@@ -169,6 +182,7 @@ class EffectiveTypeSettingsResponse(BaseModel):
     card_fit: CardFit = Field(description=_CARD_FIT_DESCRIPTION)
     card_style: CardStyle = Field(description=_CARD_STYLE_DESCRIPTION)
     enrich_pictures: bool = Field(description=_ENRICH_PICTURES_DESCRIPTION)
+    sources_panel: bool = Field(description=_SOURCES_PANEL_DESCRIPTION)
 
     @classmethod
     def from_domain(
@@ -181,6 +195,7 @@ class EffectiveTypeSettingsResponse(BaseModel):
             card_fit=settings.card_fit,
             card_style=settings.card_style,
             enrich_pictures=settings.enrich_pictures,
+            sources_panel=settings.sources_panel,
         )
 
 
