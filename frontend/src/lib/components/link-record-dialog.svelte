@@ -379,14 +379,21 @@
 					</Button>
 				{:else if searching}
 					<p class="text-sm text-muted-foreground">Looking…</p>
-				{:else if results !== null && results.length === 0 && !same}
+				{:else if results !== null && results.length === 0 && !same && !hasMore}
 					<p class="text-sm text-muted-foreground">
 						Nothing found at {source.provider_label}. Try a different spelling or fewer words{source.search_hint
 							? `. ${source.search_hint}`
 							: ''}
 					</p>
-				{:else if others.length > 0}
-					{@render choices(others)}
+				{:else if others.length > 0 || hasMore}
+					{#if others.length > 0}
+						{@render choices(others)}
+					{:else}
+						<!-- Every record so far was ruled out for the item, or contradicts its links. -->
+						<p class="text-sm text-muted-foreground">
+							None of the first results at {source.provider_label} could be this item.
+						</p>
+					{/if}
 					{#if hasMore}
 						<Button
 							variant="ghost"

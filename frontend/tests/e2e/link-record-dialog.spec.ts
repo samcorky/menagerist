@@ -275,6 +275,33 @@ test('Show more reads the next page and adds it below, until the source has no m
 	expect(cursors).toEqual([null, 'next-page']);
 });
 
+test('a page with nothing offered for the item still lets the person read on', async ({
+	page,
+	request
+}) => {
+	const dialog = await openDialog(page, request);
+	await page.route(SOURCE_SEARCH, (route) => {
+		const { cursor } = route.request().postDataJSON() as { cursor?: string };
+		return route.fulfill({
+			json: cursor
+				? sourcePage([{ record: { ...results[0], external_id: '900', title: 'Star Trek Beyond' } }])
+				: sourcePage([], 'next-page')
+		});
+	});
+	await dialog.getByRole('button', { name: 'Search' }).click();
+
+	await expect(
+		dialog.getByText('None of the first results at TMDB could be this item.')
+	).toBeVisible();
+	await expect(dialog.getByText(/Nothing found at TMDB/)).toHaveCount(0);
+	await dialog.getByRole('button', { name: 'Show more' }).click();
+
+	await expect(dialog.getByText('Star Trek Beyond', { exact: true })).toBeVisible();
+	await expect(
+		dialog.getByText('None of the first results at TMDB could be this item.')
+	).toBeHidden();
+});
+
 test('reopening the dialog keeps what was last searched for', async ({ page, request }) => {
 	const dialog = await openDialog(page, request);
 	const box = dialog.getByLabel(/Search/).first();

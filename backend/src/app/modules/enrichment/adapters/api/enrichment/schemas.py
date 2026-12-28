@@ -1831,7 +1831,8 @@ class SourceSearchRequest(RequestModel):
         default=None,
         description="The item a record is being found for. The kind must be the one "
         + "its type uses at the source; records ruled out for it, or stating an id "
-        + "that contradicts its links, are left out, so a page can hold fewer.",
+        + "that contradicts its links, are left out, so a page can hold fewer, even "
+        + "none, while `next_cursor` still points on.",
     )
 
     def to_query(self, provider: str, kind: str) -> ListSourceRecordsQuery:

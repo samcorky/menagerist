@@ -68,7 +68,8 @@ class ListSourceRecords(
     For an item (`item_id`), the kind must be the one its type uses at the source, and
     what may be offered is decided as on the item page (`ItemCandidates`): a record
     ruled out for the item, or stating an id that contradicts its links, is left out.
-    The cursor still counts the source's own positions, so a page can hold fewer.
+    The cursor still counts the source's own positions, so a page left short by them
+    still points at the next.
     """
 
     access: ClassVar[Access] = Content(EnrichmentPermission.SOURCE_READ)
@@ -113,10 +114,14 @@ class ListSourceRecords(
         size = max(1, min(query.limit, MAX_RECORDS_PER_PAGE))
         # One more than the page, to tell the last page from a full one.
         found = await provider.search(query.kind, text, limit=size + 1, offset=position)
-        shown = found[:size]
+        offered = found
         if query.item_id is not None:
             context = await ItemCandidates.load(self._repos, query.item_id, scope)
-            shown = await context.offerable(provider, query.kind, shown)
+            offered = await context.offerable(provider, query.kind, found)
+        shown = offered[:size]
+        # The next page starts at the first record offered but not shown; with none,
+        # past all that was read, as records left out still took the source's places.
+        read = found.index(offered[size]) if len(offered) > size else len(found)
         records = await looked_up(
             self._repos, provider.info.key, query.kind, shown, scope
         )
@@ -125,9 +130,9 @@ class ListSourceRecords(
             for source in await self._repos.type_sources.list_all(scope=scope)
             if (source.provider, source.kind) == (query.provider, query.kind)
         )
-        more = len(found) > size and position + size <= MAX_POSITION
+        more = len(found) > size and position + read <= MAX_POSITION
         return SourceRecordsPage(
             items=records,
-            next=Cursor.at_position(position + size) if more else None,
+            next=Cursor.at_position(position + read) if more else None,
             type_ids=type_ids,
         )

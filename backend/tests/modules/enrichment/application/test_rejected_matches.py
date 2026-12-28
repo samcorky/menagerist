@@ -60,6 +60,7 @@ from app.shared_kernel.access import Content, System
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.errors import ConflictError, ValidationError
+from app.shared_kernel.paging import Cursor
 
 if TYPE_CHECKING:
     from app.modules.enrichment.adapters.providers.in_memory_provider import (
@@ -209,6 +210,66 @@ async def test_a_ruled_out_record_is_left_out_of_a_search(
     after = await world.search.handle(query, ALICE)
     assert {f.candidate.external_id for f in before.items} == {"m1", "m2"}
     assert [f.candidate.external_id for f in after.items] == ["m1"]
+
+
+async def test_records_left_out_do_not_shorten_a_page_or_lose_their_place(
+    films: InMemoryEnrichmentProvider,
+) -> None:
+    """A page fills from the records after it, and the next starts past them all."""
+    many = type(films)(
+        films.info, {"movie": {f"m{n}": (f"Matrix {n}", {}) for n in range(6)}}
+    )
+    world = _World(many)
+    await world.set_up()
+    await world.rule_out("m0", "Matrix 0")
+
+    def page(after: Cursor | None = None) -> ListSourceRecordsQuery:
+        return ListSourceRecordsQuery(
+            item_id=ITEM,
+            provider="films",
+            kind="movie",
+            text="matrix",
+            limit=2,
+            after=after,
+        )
+
+    first = await world.search.handle(page(), ALICE)
+    second = await world.search.handle(page(first.next), ALICE)
+    third = await world.search.handle(page(second.next), ALICE)
+
+    assert [f.candidate.external_id for f in first.items] == ["m1", "m2"]
+    assert [f.candidate.external_id for f in second.items] == ["m3", "m4"]
+    assert [f.candidate.external_id for f in third.items] == ["m5"]
+    assert third.next is None
+
+
+async def test_a_page_with_every_record_left_out_still_points_at_the_next(
+    films: InMemoryEnrichmentProvider,
+) -> None:
+    """The person can read on past a run of records ruled out for the item."""
+    many = type(films)(
+        films.info, {"movie": {f"m{n}": (f"Matrix {n}", {}) for n in range(5)}}
+    )
+    world = _World(many)
+    await world.set_up()
+    for n in range(3):
+        await world.rule_out(f"m{n}", f"Matrix {n}")
+
+    def page(after: Cursor | None = None) -> ListSourceRecordsQuery:
+        return ListSourceRecordsQuery(
+            item_id=ITEM,
+            provider="films",
+            kind="movie",
+            text="matrix",
+            limit=2,
+            after=after,
+        )
+
+    empty = await world.search.handle(page(), ALICE)
+    after = await world.search.handle(page(empty.next), ALICE)
+
+    assert (empty.items, empty.next) == ([], Cursor.at_position(3))
+    assert [f.candidate.external_id for f in after.items] == ["m3", "m4"]
 
 
 async def test_taking_a_rejection_back_offers_the_record_again(
