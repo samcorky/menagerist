@@ -264,8 +264,15 @@
 	:where(
 		:disabled,
 		[aria-disabled='true'],
-		[data-disabled]:not([data-disabled='false']),
-		label:has(input:disabled)
+		/* A tooltip turned off marks its trigger disabled, though the trigger still works. */
+		[data-disabled]:not([data-disabled='false'], [data-tooltip-trigger]),
+		label:has(
+				:is(input, [role='checkbox'], [role='radio'], [role='switch']):is(
+						:disabled,
+						[aria-disabled='true'],
+						[data-disabled]:not([data-disabled='false'])
+					)
+			)
 	) {
 		cursor: default;
 	}

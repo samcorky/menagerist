@@ -29,6 +29,11 @@ test('cards, chips, buttons and menu rows show the hand; disabled ones the arrow
 	if (process.env.SHOTS_PHONE) await page.setViewportSize({ width: 360, height: 740 });
 	await page.goto('/items');
 
+	if (!process.env.SHOTS_PHONE) {
+		// Its tooltip is off while the sidebar is open, which marks it disabled: still a link.
+		const nav = page.getByRole('navigation').getByRole('link', { name: 'Collections' });
+		expect(await nav.evaluate(cursor)).toBe('pointer');
+	}
 	const chip = page.getByRole('button', { name: type.label, exact: true });
 	await expect(chip).toHaveAttribute('aria-pressed', 'false');
 	expect(await chip.evaluate(cursor)).toBe('pointer');
