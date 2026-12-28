@@ -56,6 +56,11 @@
 	const ready = $derived(run ? waitingToFill(run) : []);
 	const made = $derived(run ? linksOf(run) : []);
 	const madeLinks = $derived((run?.linked ?? 0) > 0);
+	// An enrich run makes no links: what it undoes is what it filled in. An item listed
+	// as failed may still have had some of its fields written.
+	const enriched = $derived(
+		run?.kind === 'enrich' && (run.filled > 0 || run.results.some((r) => r.failed.length))
+	);
 
 	$effect(() => {
 		void enrichmentSources.load();
@@ -138,7 +143,10 @@
 		void act(
 			async () => {
 				const result = await undoEnrichmentRun(path());
-				if (result.data) {
+				if (result.data && enriched) {
+					// Values changed since are kept, so this can be fewer than it filled.
+					toast.success(`Put back ${itemCount(result.data.restored ?? 0)}`);
+				} else if (result.data) {
 					const count = result.data.removed;
 					toast.success(`Removed ${count} ${count === 1 ? 'link' : 'links'}`);
 				}
@@ -201,10 +209,10 @@
 				>
 					Cancel run
 				</Button>
-			{:else if madeLinks && !run.undone_at}
+			{:else if (madeLinks || enriched) && !run.undone_at}
 				{#if confirmUndo}
 					<Button variant="destructive" aria-disabled={busy} onclick={undo}>
-						Remove the links it made
+						{enriched ? 'Put back what it filled in' : 'Remove the links it made'}
 					</Button>
 					<Button variant="ghost" onclick={() => (confirmUndo = false)}>Keep them</Button>
 				{:else}

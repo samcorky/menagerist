@@ -116,6 +116,25 @@ async def test_what_a_fill_would_write_is_read_back_in_its_shape(
     assert found.results == run.results
 
 
+async def test_what_an_enrich_run_wrote_and_left_is_read_back(
+    repository: EnrichmentRunRepository,
+) -> None:
+    """The fields written, those that differ, and an item left for having no link."""
+    run = EnrichmentRun.create(ME, RunKind.ENRICH, (A, B), grants=None)
+    await repository.add(run)
+    run.start(NOW)
+    run.record(ItemResult(item_id=A, written=("born",), differs=("name", "died")))
+    run.record(ItemResult(item_id=B, unlinked=True))
+    await repository.save(run)
+
+    found = await repository.get(run.id, scope=ContentFilter.of(ME))
+
+    assert found is not None
+    assert found.kind is RunKind.ENRICH
+    assert found.results == run.results
+    assert (found.filled, found.to_review, found.unlinked) == (1, 1, 1)
+
+
 @pytest.mark.integration
 async def test_a_fill_kept_before_titles_reads_its_keys_as_titles(
     db_session: AsyncSession,

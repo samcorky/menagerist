@@ -35,6 +35,8 @@ _RESULT_EXAMPLE: dict[str, Any] = {
     "fill": [],
     "written": [],
     "found": 0,
+    "differs": [],
+    "unlinked": False,
     "needs_review": False,
 }
 _SUMMARY_EXAMPLE: dict[str, Any] = {
@@ -49,6 +51,7 @@ _SUMMARY_EXAMPLE: dict[str, Any] = {
     "filled": 0,
     "found_nothing": 9,
     "found": 0,
+    "unlinked": 0,
     "failed": 2,
     "created_at": _AT,
     "started_at": _AT,
@@ -149,9 +152,17 @@ class RunItemResponse(BaseModel):
         + "still to be written, with what it would write."
     )
     written: list[str] = Field(
-        description="Fields an apply wrote into the item from this run."
+        description="Fields written into the item from this run: by an apply, or "
+        + "at once by an enrich run."
     )
     found: int = Field(description="Gaps a scan recorded around the item.")
+    differs: list[str] = Field(
+        description="Fields an enrich run left alone because a source holds "
+        + "another value than the item, for the person to review."
+    )
+    unlinked: bool = Field(
+        description="Whether an enrich run left the item alone for having no link."
+    )
     needs_review: bool = Field(
         description="Whether the person has something left to do about it."
     )
@@ -181,6 +192,8 @@ class RunItemResponse(BaseModel):
             ],
             written=list(result.written),
             found=result.found,
+            differs=list(result.differs),
+            unlinked=result.unlinked,
             needs_review=result.needs_review,
         )
 
@@ -200,9 +213,14 @@ class RunSummaryResponse(BaseModel):
     to_fill: int = Field(
         description="Items a fill run found fields for that are not yet written."
     )
-    filled: int = Field(description="Items an apply has written fields into.")
+    filled: int = Field(
+        description="Items fields were written into: by an apply, or by an enrich run."
+    )
     found_nothing: int = Field(description="Items nothing was found for.")
     found: int = Field(description="Gaps a scan recorded.")
+    unlinked: int = Field(
+        description="Items an enrich run left alone for having no link yet."
+    )
     failed: int = Field(
         description="Items a source could not be read for; they are among those "
         + "waiting for the person to try again."
@@ -277,10 +295,17 @@ class ApplyRunFillsResponse(BaseModel):
 class UndoRunResponse(BaseModel):
     """What undoing a run took back."""
 
-    model_config = ConfigDict(json_schema_extra={"examples": [{"removed": 61}]})
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"removed": 61, "restored": 0}]}
+    )
 
     removed: int = Field(
         description="Links removed. Ones changed or filled from since are kept."
+    )
+    restored: int = Field(
+        default=0,
+        description="Items an enrich run wrote into that were put back. "
+        + "Values changed since are kept.",
     )
 
 
@@ -297,6 +322,7 @@ def _summary(run: EnrichmentRun) -> dict[str, object]:
         "filled": run.filled,
         "found_nothing": run.found_nothing,
         "found": run.found,
+        "unlinked": run.unlinked,
         "failed": run.failed,
         "created_at": run.created_at,
         "started_at": run.started_at,

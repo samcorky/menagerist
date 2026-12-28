@@ -38574,6 +38574,7 @@
                   "filled": 0,
                   "found_nothing": 9,
                   "found": 0,
+                  "unlinked": 0,
                   "failed": 2,
                   "created_at": "2026-12-04T19:00:00Z",
                   "started_at": "2026-12-04T19:00:00Z",
@@ -38594,6 +38595,8 @@
                       "fill": [],
                       "written": [],
                       "found": 0,
+                      "differs": [],
+                      "unlinked": false,
                       "needs_review": false
                     }
                   ]
@@ -38890,7 +38893,8 @@
                     "status": "running",
                     "to_fill": 0,
                     "to_review": 14,
-                    "total": 120
+                    "total": 120,
+                    "unlinked": 0
                   }
                 ]
               }
@@ -39132,6 +39136,7 @@
                   "results": [
                     {
                       "choose": [],
+                      "differs": [],
                       "failed": [],
                       "fill": [],
                       "found": 0,
@@ -39145,6 +39150,7 @@
                         }
                       ],
                       "needs_review": false,
+                      "unlinked": false,
                       "written": []
                     }
                   ],
@@ -39153,7 +39159,8 @@
                   "status": "running",
                   "to_fill": 0,
                   "to_review": 14,
-                  "total": 120
+                  "total": 120,
+                  "unlinked": 0
                 }
               }
             },
@@ -39390,6 +39397,7 @@
                   "results": [
                     {
                       "choose": [],
+                      "differs": [],
                       "failed": [],
                       "fill": [],
                       "found": 0,
@@ -39403,6 +39411,7 @@
                         }
                       ],
                       "needs_review": false,
+                      "unlinked": false,
                       "written": []
                     }
                   ],
@@ -39411,7 +39420,8 @@
                   "status": "running",
                   "to_fill": 0,
                   "to_review": 14,
-                  "total": 120
+                  "total": 120,
+                  "unlinked": 0
                 }
               }
             }
@@ -39638,6 +39648,7 @@
                   "results": [
                     {
                       "choose": [],
+                      "differs": [],
                       "failed": [],
                       "fill": [],
                       "found": 0,
@@ -39651,6 +39662,7 @@
                         }
                       ],
                       "needs_review": false,
+                      "unlinked": false,
                       "written": []
                     }
                   ],
@@ -39659,7 +39671,8 @@
                   "status": "running",
                   "to_fill": 0,
                   "to_review": 14,
-                  "total": 120
+                  "total": 120,
+                  "unlinked": 0
                 }
               }
             }
@@ -39886,6 +39899,7 @@
                   "results": [
                     {
                       "choose": [],
+                      "differs": [],
                       "failed": [],
                       "fill": [],
                       "found": 0,
@@ -39899,6 +39913,7 @@
                         }
                       ],
                       "needs_review": false,
+                      "unlinked": false,
                       "written": []
                     }
                   ],
@@ -39907,7 +39922,8 @@
                   "status": "running",
                   "to_fill": 0,
                   "to_review": 14,
-                  "total": 120
+                  "total": 120,
+                  "unlinked": 0
                 }
               }
             }
@@ -40147,6 +40163,7 @@
                     "results": [
                       {
                         "choose": [],
+                        "differs": [],
                         "failed": [],
                         "fill": [],
                         "found": 0,
@@ -40160,6 +40177,7 @@
                           }
                         ],
                         "needs_review": false,
+                        "unlinked": false,
                         "written": []
                       }
                     ],
@@ -40168,7 +40186,8 @@
                     "status": "running",
                     "to_fill": 0,
                     "to_review": 14,
-                    "total": 120
+                    "total": 120,
+                    "unlinked": 0
                   }
                 }
               }
@@ -40351,7 +40370,7 @@
           "Enrichment"
         ],
         "summary": "Undo Enrichment Run",
-        "description": "Remove the links a run that is over made, bar any changed since.\n\n**Requires permission:** `enrichment:source:write`",
+        "description": "Take back what a run that is over did, bar anything changed since.\n\nThe links it made are removed, and what an enrich run wrote into items is put back.\n\n**Requires permission:** `enrichment:source:write`",
         "operationId": "undo_enrichment_run",
         "security": [
           {
@@ -40384,7 +40403,8 @@
                   "$ref": "#/components/schemas/UndoRunResponse"
                 },
                 "example": {
-                  "removed": 61
+                  "removed": 61,
+                  "restored": 0
                 }
               }
             }
@@ -40623,6 +40643,7 @@
                   "results": [
                     {
                       "choose": [],
+                      "differs": [],
                       "failed": [],
                       "fill": [],
                       "found": 0,
@@ -40636,6 +40657,7 @@
                         }
                       ],
                       "needs_review": false,
+                      "unlinked": false,
                       "written": []
                     }
                   ],
@@ -40644,7 +40666,8 @@
                   "status": "running",
                   "to_fill": 0,
                   "to_review": 14,
-                  "total": 120
+                  "total": 120,
+                  "unlinked": 0
                 }
               }
             }
@@ -41043,6 +41066,7 @@
                   "filled": 0,
                   "found_nothing": 9,
                   "found": 0,
+                  "unlinked": 0,
                   "failed": 2,
                   "created_at": "2026-12-04T19:00:00Z",
                   "started_at": "2026-12-04T19:00:00Z",
@@ -41063,6 +41087,8 @@
                       "fill": [],
                       "written": [],
                       "found": 0,
+                      "differs": [],
+                      "unlinked": false,
                       "needs_review": false
                     }
                   ]
@@ -62047,6 +62073,7 @@
               "results": [
                 {
                   "choose": [],
+                  "differs": [],
                   "failed": [],
                   "fill": [],
                   "found": 0,
@@ -62060,6 +62087,7 @@
                     }
                   ],
                   "needs_review": false,
+                  "unlinked": false,
                   "written": []
                 }
               ],
@@ -62068,7 +62096,8 @@
               "status": "running",
               "to_fill": 0,
               "to_review": 14,
-              "total": 120
+              "total": 120,
+              "unlinked": 0
             }
           }
         ]
@@ -77907,12 +77936,25 @@
             },
             "type": "array",
             "title": "Written",
-            "description": "Fields an apply wrote into the item from this run."
+            "description": "Fields written into the item from this run: by an apply, or at once by an enrich run."
           },
           "found": {
             "type": "integer",
             "title": "Found",
             "description": "Gaps a scan recorded around the item."
+          },
+          "differs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Differs",
+            "description": "Fields an enrich run left alone because a source holds another value than the item, for the person to review."
+          },
+          "unlinked": {
+            "type": "boolean",
+            "title": "Unlinked",
+            "description": "Whether an enrich run left the item alone for having no link."
           },
           "needs_review": {
             "type": "boolean",
@@ -77929,6 +77971,8 @@
           "fill",
           "written",
           "found",
+          "differs",
+          "unlinked",
           "needs_review"
         ],
         "title": "RunItemResponse",
@@ -77936,6 +77980,7 @@
         "examples": [
           {
             "choose": [],
+            "differs": [],
             "failed": [],
             "fill": [],
             "found": 0,
@@ -77949,6 +77994,7 @@
               }
             ],
             "needs_review": false,
+            "unlinked": false,
             "written": []
           }
         ]
@@ -77958,7 +78004,8 @@
         "enum": [
           "link",
           "fill",
-          "scan"
+          "scan",
+          "enrich"
         ],
         "title": "RunKind",
         "description": "The work a run does on each item."
@@ -78055,7 +78102,7 @@
           "filled": {
             "type": "integer",
             "title": "Filled",
-            "description": "Items an apply has written fields into."
+            "description": "Items fields were written into: by an apply, or by an enrich run."
           },
           "found_nothing": {
             "type": "integer",
@@ -78066,6 +78113,11 @@
             "type": "integer",
             "title": "Found",
             "description": "Gaps a scan recorded."
+          },
+          "unlinked": {
+            "type": "integer",
+            "title": "Unlinked",
+            "description": "Items an enrich run left alone for having no link yet."
           },
           "failed": {
             "type": "integer",
@@ -78157,6 +78209,7 @@
           "filled",
           "found_nothing",
           "found",
+          "unlinked",
           "failed",
           "created_at",
           "results"
@@ -78177,6 +78230,7 @@
             "results": [
               {
                 "choose": [],
+                "differs": [],
                 "failed": [],
                 "fill": [],
                 "found": 0,
@@ -78190,6 +78244,7 @@
                   }
                 ],
                 "needs_review": false,
+                "unlinked": false,
                 "written": []
               }
             ],
@@ -78198,7 +78253,8 @@
             "status": "running",
             "to_fill": 0,
             "to_review": 14,
-            "total": 120
+            "total": 120,
+            "unlinked": 0
           }
         ]
       },
@@ -78259,7 +78315,7 @@
           "filled": {
             "type": "integer",
             "title": "Filled",
-            "description": "Items an apply has written fields into."
+            "description": "Items fields were written into: by an apply, or by an enrich run."
           },
           "found_nothing": {
             "type": "integer",
@@ -78270,6 +78326,11 @@
             "type": "integer",
             "title": "Found",
             "description": "Gaps a scan recorded."
+          },
+          "unlinked": {
+            "type": "integer",
+            "title": "Unlinked",
+            "description": "Items an enrich run left alone for having no link yet."
           },
           "failed": {
             "type": "integer",
@@ -78353,6 +78414,7 @@
           "filled",
           "found_nothing",
           "found",
+          "unlinked",
           "failed",
           "created_at"
         ],
@@ -78374,7 +78436,8 @@
             "status": "running",
             "to_fill": 0,
             "to_review": 14,
-            "total": 120
+            "total": 120,
+            "unlinked": 0
           }
         ]
       },
@@ -82481,6 +82544,12 @@
             "type": "integer",
             "title": "Removed",
             "description": "Links removed. Ones changed or filled from since are kept."
+          },
+          "restored": {
+            "type": "integer",
+            "title": "Restored",
+            "description": "Items an enrich run wrote into that were put back. Values changed since are kept.",
+            "default": 0
           }
         },
         "type": "object",
@@ -82491,7 +82560,8 @@
         "description": "What undoing a run took back.",
         "examples": [
           {
-            "removed": 61
+            "removed": 61,
+            "restored": 0
           }
         ]
       },

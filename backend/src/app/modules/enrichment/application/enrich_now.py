@@ -16,6 +16,7 @@ from app.modules.enrichment.application.apply_all_sources import (
 from app.modules.enrichment.application.auto_link_item import (
     AutoLinkItem,
     AutoLinkItemCommand,
+    ItemLinkOutcome,
 )
 from app.modules.enrichment.application.match_by_name import link_by_name
 from app.modules.enrichment.application.permissions import EnrichmentPermission
@@ -58,9 +59,17 @@ class EnrichOutcome(StrEnum):
 
 @dataclass(kw_only=True)
 class EnrichNowCommand:
-    """Request to fill an item's empty fields from the sources that are certain."""
+    """Request to fill an item's empty fields from the sources that are certain.
+
+    With `link` off, only the sources the item is linked at are read: nothing is
+    matched first. `run_id` names the enrich run it is part of, so what every item of
+    the run had written is undone together. With `cover` off, no picture is kept.
+    """
 
     item_id: uuid.UUID
+    link: bool = True
+    run_id: uuid.UUID | None = None
+    cover: bool = True
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -70,8 +79,9 @@ class EnrichNowResult:
     `linked` are the sources the item was matched to by this go. `applied` are the item
     fields written and `skipped` those a source has a different value for, which are
     left alone. `filled_by` counts the fields each source gave.
-    `review` says, by source, why it was not used. `outcome` is `NEEDS_REVIEW` when
-    no source could be used at all.
+    `review` says, by source, why it was not used, and `unanswered` holds those of
+    them that were busy or down, so worth trying again. `outcome` is `NEEDS_REVIEW`
+    when no source could be used at all.
     """
 
     outcome: EnrichOutcome
@@ -80,6 +90,7 @@ class EnrichNowResult:
     skipped: list[str] = field(default_factory=list)
     filled_by: dict[str, int] = field(default_factory=dict)
     review: dict[str, str] = field(default_factory=dict)
+    unanswered: dict[str, str] = field(default_factory=dict)
     group_id: uuid.UUID | None = None
     pictures: int = 0
 
@@ -145,12 +156,16 @@ class EnrichNow(
                 )
             }
         link = AutoLinkItemCommand(item_id=command.item_id)
-        linked = await self._linker.handle(link, actor)
+        linked = (
+            await self._linker.handle(link, actor)
+            if command.link
+            else ItemLinkOutcome(item_id=command.item_id)
+        )
         item = await self._item_fields.get(command.item_id, scope=scope)
         if item is None:
             raise ItemNotFoundError(f"Item {command.item_id} not found")
         # Matched by name, a record's ids can then find the item at the others.
-        if await link_by_name(
+        if command.link and await link_by_name(
             self._uow,
             self._registry,
             self._settings,
@@ -179,6 +194,11 @@ class EnrichNow(
                     item=item,
                 )
         review = _why_not_used(found, linked.choose)
+        unanswered = {
+            state.provider: review[state.provider]
+            for state in found.states
+            if state.status is SourceStatus.UNAVAILABLE
+        }
         # A source with nothing that fits has no mapping, so it gives no row.
         mapped = [values for values in found.values if values.mapping]
         rows = combine(mapped, item, given=found.given, order=found.order).rows
@@ -189,7 +209,11 @@ class EnrichNow(
             for state in found.states
             if state.status is SourceStatus.READ and state.provider not in before
         ]
-        wanted = await self._cover_picture(command.item_id, found, actor, scope)
+        wanted = (
+            await self._cover_picture(command.item_id, found, actor, scope)
+            if command.cover
+            else []
+        )
         if not fill and not wanted:
             outcome = (
                 EnrichOutcome.NOTHING_TO_FILL
@@ -197,7 +221,11 @@ class EnrichNow(
                 else EnrichOutcome.NEEDS_REVIEW
             )
             return EnrichNowResult(
-                outcome=outcome, linked=matched, skipped=skipped, review=review
+                outcome=outcome,
+                linked=matched,
+                skipped=skipped,
+                review=review,
+                unanswered=unanswered,
             )
         applied = await self._applier.handle(
             ApplyAllSourcesCommand(
@@ -206,6 +234,7 @@ class EnrichNow(
                 fields=[_accepted(row) for row in fill],
                 mappings=seeds,
                 pictures=wanted,
+                run_id=command.run_id,
             ),
             actor,
         )
@@ -217,6 +246,7 @@ class EnrichNow(
             skipped=skipped,
             filled_by=_counts(fill),
             review=review,
+            unanswered=unanswered,
             group_id=applied.group_id,
             pictures=applied.pictures,
         )
@@ -281,8 +311,16 @@ def _fillable(row: CombinedRow) -> bool:
 
 
 def _differs(row: CombinedRow) -> bool:
-    """Whether a source has a value for a field the item already holds differently."""
-    return row.status is not FieldStatus.SAME and not _fillable(row)
+    """Whether a source has a value for a field the item already holds differently.
+
+    Not one the person has changed from what a source gave (theirs is chosen), nor a
+    list the source only has more entries for: each run would list it again.
+    """
+    if row.status in (FieldStatus.SAME, FieldStatus.ITEM_EDITED) or _fillable(row):
+        return False
+    if isinstance(row.current, list) and isinstance(row.proposed, list):
+        return any(entry not in row.proposed for entry in row.current)
+    return True
 
 
 def _accepted(row: CombinedRow) -> AcceptedValue:

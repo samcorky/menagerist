@@ -3595,3 +3595,11 @@ A timeline can be split into lanes (#143): one per person who signed, artist see
 - Deleting a mapping is a hard delete held back for the 5-second Undo window (§14), so mappings need no Recently deleted. Backups carry them as an owned table.
 
 **Rationale:** #557 asks that a regular export, such as Discogs or a spreadsheet kept up by hand, be matched once rather than at every import. Most of the work is in the first match: kept details, connections and the key column.
+
+## An enrich run writes at once, only where the item is linked (2026-12-28)
+
+**Decision.** A run can be of kind `enrich` (#1792), started from **Enrich all {Type} items** on Items or **Enrich** on the selection bar. For each item it does what the item's Enrich button does, through `EnrichNow`, but links nothing first (`link=False`): an item with no link is left alone and counted (`unlinked`), and its result says "not linked yet". A linked item's empty fields are filled at once from its linked sources, each record fetched from its source, not taken from the link's stored copy. Fields a source holds another value for are named on the result (`differs`) and put the item under "Needs you", for the review on the item; a value the person changed from what a source gave, or a list a source only has more entries for, is not, or every run would raise it again. A linked source that is busy or down puts the item under "Needs you" too, so it is tried again rather than counted as having nothing to fill. The writes carry the enrichment run's id as `run_id`, as an applied fill run's do, so the run's own undo (`POST /enrichment/runs/{id}/undo`) puts the whole run back through the items' run undo, over a bridge, and answers how many items it `restored`; any client that undoes the run puts its values back, not only the run page.
+
+**Why.** A fill run asks first because it links first, and a link it made by itself is worth a look before its values are written. An enrich run makes no links: it fills what a person's own links already vouch for, as Enrich does item by item, and one Undo for the run keeps that safe at scale. Linking stays the link run's work, so the two are not one button doing two things.
+
+**Not done.** Covers (`cover=False`): a cover stays a per-item choice, as for a fill run.

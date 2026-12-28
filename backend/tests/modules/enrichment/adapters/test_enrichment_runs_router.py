@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.entrypoints.api.application import create_app
+from app.entrypoints.api.shared.bridges.enrichment_run_writes import get_run_writes
 from app.entrypoints.api.shared.bridges.job_queue import get_job_queue
 from app.entrypoints.api.shared.dependencies import get_current_actor
 from app.modules.enrichment.adapters.api.dependencies import (
@@ -32,6 +33,9 @@ from app.modules.enrichment.adapters.persistence.in_memory_type_source_repositor
 )
 from app.modules.enrichment.adapters.persistence.unit_of_work import (
     create_in_memory_enrichment_uow,
+)
+from app.modules.enrichment.adapters.platform.in_memory_run_writes import (
+    InMemoryRunWrites,
 )
 from app.modules.enrichment.application.apply_run_fills import ApplyRunFills
 from app.modules.enrichment.application.enrichment_runs import ENRICHMENT_QUEUE_JOB
@@ -82,6 +86,7 @@ class _App:
             self.apply.as_use_case(),
         )
         app.dependency_overrides[get_job_queue] = lambda: self.jobs
+        app.dependency_overrides[get_run_writes] = InMemoryRunWrites
         self.client = TestClient(app)
 
     def start(self, *items: uuid.UUID, kind: str = "link") -> dict[str, object]:
@@ -188,6 +193,8 @@ async def test_a_run_reads_back_with_what_became_of_each_item(
         "fill": [],
         "written": [],
         "found": 0,
+        "differs": [],
+        "unlinked": False,
         "needs_review": True,
     }
 
@@ -233,7 +240,7 @@ async def test_a_run_is_undone_and_a_review_entry_dismissed(
     undone = app.client.post(f"{address}/undo")
 
     assert dismissed.json()["to_review"] == 0
-    assert undone.json() == {"removed": 0}
+    assert undone.json() == {"removed": 0, "restored": 0}
     assert app.client.get(address).json()["undone_at"] is not None
 
 

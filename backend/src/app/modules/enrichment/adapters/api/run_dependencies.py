@@ -9,6 +9,10 @@ from typing import Annotated
 from fastapi import Depends
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
+from app.entrypoints.api.shared.bridges.enrichment_run_writes import (
+    GraphRunWrites,
+    get_run_writes,
+)
 from app.entrypoints.api.shared.bridges.job_queue import get_job_queue
 from app.modules.enrichment.adapters.api.dependencies import (
     get_enrichment_repos,
@@ -82,9 +86,13 @@ def get_dismiss_run_item_use_case(uow: _Uow, guard: _Guard) -> DismissRunItem:
     return DismissRunItem(uow, guard)
 
 
-def get_undo_run_use_case(uow: _Uow, guard: _Guard) -> UndoEnrichmentRun:
+def get_undo_run_use_case(
+    uow: _Uow,
+    guard: _Guard,
+    writes: Annotated[GraphRunWrites, Depends(get_run_writes)],
+) -> UndoEnrichmentRun:
     """Build the undo run use case."""
-    return UndoEnrichmentRun(uow, guard)
+    return UndoEnrichmentRun(uow, guard, writes)
 
 
 def get_start_scan_use_case(

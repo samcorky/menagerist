@@ -129,6 +129,8 @@ def _result(result: ItemResult) -> dict[str, Any]:
         "written": list(result.written),
         "reviewed": result.reviewed,
         "found": result.found,
+        "differs": list(result.differs),
+        "unlinked": result.unlinked,
     }
 
 
@@ -174,6 +176,9 @@ def _to_domain(model: EnrichmentRunModel) -> EnrichmentRun:
                 reviewed=r["reviewed"],
                 # A run kept before scans has none.
                 found=r.get("found", 0),
+                # A run kept before enrich runs has neither.
+                differs=tuple(r.get("differs", ())),
+                unlinked=r.get("unlinked", False),
             )
             for r in model.results
         ),

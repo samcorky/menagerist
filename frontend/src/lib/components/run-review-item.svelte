@@ -32,6 +32,13 @@
 		{#if result.fill.length > 0}
 			<p class="text-sm break-words text-muted-foreground">{fillLine(result.fill)}</p>
 		{/if}
+		{#if result.differs.length > 0}
+			<p class="text-sm text-muted-foreground">
+				Your sources hold other values for {result.differs.length === 1
+					? '1 field'
+					: `${result.differs.length} fields`}: review them on the item
+			</p>
+		{/if}
 		{#each result.choose as source (source)}
 			<p class="text-sm text-muted-foreground">Several records at {label(source)}: pick one</p>
 		{/each}

@@ -27,6 +27,7 @@ const run = (over: Partial<RunSummaryResponse> = {}) =>
 		filled: 0,
 		found_nothing: 9,
 		found: 0,
+		unlinked: 0,
 		failed: 0,
 		created_at: '2026-12-04T19:00:00Z',
 		...over
@@ -44,6 +45,24 @@ describe('run words', () => {
 	it('names a run by what it does and how much it covers', () => {
 		expect(runTitle(run())).toBe('Linking 120 items');
 		expect(runTitle(run({ total: 1 }))).toBe('Linking 1 item');
+	});
+
+	it('words an enrich run by what it filled and what it left', () => {
+		const enrich = run({
+			kind: 'enrich',
+			linked: 0,
+			filled: 12,
+			to_review: 2,
+			found_nothing: 1,
+			unlinked: 3
+		});
+		expect(runTitle(enrich)).toBe('Enriching 120 items');
+		expect(runCounts(enrich)).toBe(
+			'12 enriched · 2 need you · 1 nothing to fill · 3 not linked yet'
+		);
+		expect(runCounts(run({ kind: 'enrich', linked: 0, to_review: 0, found_nothing: 0 }))).toBe(
+			'Nothing yet'
+		);
 	});
 
 	it('says where it has got to', () => {
@@ -201,6 +220,8 @@ describe('a fill run', () => {
 			fill: fill.map((key) => ({ key, title: key, value: null })),
 			written,
 			found: 0,
+			differs: [],
+			unlinked: false,
 			needs_review: false
 		});
 		const waiting = waitingToFill({

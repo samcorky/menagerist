@@ -34,6 +34,7 @@ function run(over: Record<string, unknown>, results: object[] = []) {
 		filled: 0,
 		found_nothing: 0,
 		found: 0,
+		unlinked: 0,
 		failed: 0,
 		created_at: '2026-12-04T19:00:00Z',
 		started_at: null,
@@ -52,6 +53,10 @@ const needsPick = (item: string) => ({
 	failed: [],
 	fill: [],
 	written: [],
+	differs: [],
+
+	unlinked: false,
+
 	needs_review: true
 });
 
@@ -166,6 +171,10 @@ const linkedItem = (item: string, linked: object[]) => ({
 	failed: [],
 	fill: [],
 	written: [],
+	differs: [],
+
+	unlinked: false,
+
 	needs_review: false
 });
 
@@ -353,6 +362,10 @@ test('a fill run lists the details it found and writes them only when asked', as
 					{ key: 'tags', title: 'Tags', value: ['drama', 'cult'] }
 				],
 		written: written ? ['year', 'tags'] : [],
+		differs: [],
+
+		unlinked: false,
+
 		needs_review: false
 	});
 	const body = () =>
