@@ -195,7 +195,14 @@ class _World:
                 )
             await self.uow.commit()
 
-    async def enrich(self, *, actor: Actor = ALICE) -> EnrichNowResult:
+    async def enrich(
+        self,
+        *,
+        actor: Actor = ALICE,
+        link: bool = True,
+        run_id: uuid.UUID | None = None,
+        cover: bool = True,
+    ) -> EnrichNowResult:
         return await EnrichNow(
             self.uow,
             InMemoryAccessGuard(),
@@ -205,7 +212,10 @@ class _World:
             self.items,
             self.pictures,
             self.save_picture,
-        ).handle(EnrichNowCommand(item_id=ITEM), actor)
+        ).handle(
+            EnrichNowCommand(item_id=ITEM, link=link, run_id=run_id, cover=cover),
+            actor,
+        )
 
     async def item(self) -> ItemSnapshot:
         found = await self.items.get(ITEM, scope=InMemoryAccessGuard().scope_for(ALICE))
@@ -689,3 +699,39 @@ async def test_an_untyped_item_is_not_matched_by_name() -> None:
     )
 
     assert made == 0
+
+
+async def test_without_linking_only_the_linked_sources_fill_the_item() -> None:
+    """An enrich run's way: nothing is matched first, by id or by name."""
+    world = await _shared_world()
+
+    result = await world.enrich(link=False)
+
+    assert result.linked == []
+    assert result.filled_by.keys() == {"wiki"}
+    assert [c.action for c, _ in world.history.recorded if c.provider == "films"] == []
+
+
+async def test_a_run_groups_what_it_writes_by_the_run() -> None:
+    """So the run's writes, item after item, are undone together."""
+    world = _World()
+    await world.set_up()
+    run_id = uuid.uuid4()
+
+    result = await world.enrich(link=False, run_id=run_id)
+
+    assert result.outcome is EnrichOutcome.FILLED
+    assert world.items.runs == [run_id]
+    assert world.items.groups == [None]
+    assert result.group_id is None
+
+
+async def test_with_the_cover_off_no_picture_is_kept() -> None:
+    """A run leaves the cover to the person, item by item."""
+    world = _World(saveable=("wiki",), enrich_pictures=True)
+    await world.set_up()
+
+    result = await world.enrich(cover=False)
+
+    assert result.pictures == 0
+    assert world.pictures.saved == []

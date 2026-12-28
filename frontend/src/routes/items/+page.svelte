@@ -90,7 +90,7 @@
 	import BulkToolbar from '$lib/components/bulk-toolbar.svelte';
 	import { listedIds } from '$lib/gather-ids';
 	import ExportItemsButton from '$lib/components/export-items-button.svelte';
-	import { Cable } from '@lucide/svelte';
+	import { Cable, WandSparkles } from '@lucide/svelte';
 	import { enrichmentSources } from '$lib/enrichment-sources.svelte';
 	import { auth } from '$lib/auth.svelte.js';
 	import { PendingDeletes } from '$lib/pending-deletes.svelte';
@@ -235,6 +235,7 @@
 	const filterKey = $derived(queryKey(filter));
 	const searching = $derived(usesSearch(filter));
 	let linkingType = $state(false);
+	let enrichingType = $state(false);
 	const conditionCount = $derived(countConditions(filter));
 	// What is on screen (filter, search box and type select) is what a smart collection saves
 	const saveBasics = $derived({ q, type: selectedType });
@@ -705,19 +706,36 @@
 	{/if}
 
 	{#if selectedType && !q && conditionCount === 0 && !selection.active && enrichmentSources.on && auth.can('enrichment:source:write')}
-		<Button
-			variant="outline"
-			size="sm"
-			class="self-start pointer-coarse:min-h-11"
-			onclick={() => (linkingType = true)}
-		>
-			<Cable class="size-4" aria-hidden="true" />
-			Link all {selectedTypeLabel} items
-		</Button>
+		<div class="flex flex-wrap gap-2">
+			<Button
+				variant="outline"
+				size="sm"
+				class="pointer-coarse:min-h-11"
+				onclick={() => (linkingType = true)}
+			>
+				<Cable class="size-4" aria-hidden="true" />
+				Link all {selectedTypeLabel} items
+			</Button>
+			<Button
+				variant="outline"
+				size="sm"
+				class="pointer-coarse:min-h-11"
+				onclick={() => (enrichingType = true)}
+			>
+				<WandSparkles class="size-4" aria-hidden="true" />
+				Enrich all {selectedTypeLabel} items
+			</Button>
+		</div>
 		<BulkLinkDialog
 			open={linkingType}
 			gather={listedIds({ type: selectedType })}
 			onOpenChange={(open) => (linkingType = open)}
+		/>
+		<BulkLinkDialog
+			open={enrichingType}
+			enrich
+			gather={listedIds({ type: selectedType })}
+			onOpenChange={(open) => (enrichingType = open)}
 		/>
 	{/if}
 

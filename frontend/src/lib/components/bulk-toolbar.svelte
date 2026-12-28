@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { Cable, FolderPlus, Link, Tag, Trash2 } from '@lucide/svelte';
+	import { Cable, FolderPlus, Link, Tag, Trash2, WandSparkles } from '@lucide/svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import type { PendingDeletes } from '$lib/pending-deletes.svelte';
 	import { SELECTION_LIMIT, type Selection } from '$lib/selection.svelte';
@@ -34,7 +34,7 @@
 		extra?: Snippet<[{ disabled: boolean }]>;
 	} = $props();
 
-	let dialog = $state<'tag' | 'collection' | 'connect' | 'link' | null>(null);
+	let dialog = $state<'tag' | 'collection' | 'connect' | 'link' | 'enrich' | null>(null);
 
 	const ids = $derived([...selection.ids]);
 	const visibleSelected = $derived(visibleIds.filter((id) => selection.has(id)).length);
@@ -122,6 +122,16 @@
 				<Cable />
 				Link to sources
 			</Button>
+			<Button
+				variant="outline"
+				size="sm"
+				class="pointer-coarse:h-11"
+				{disabled}
+				onclick={() => (dialog = 'enrich')}
+			>
+				<WandSparkles />
+				Enrich
+			</Button>
 		{/if}
 		<ExportItemsButton {ids} {disabled} filename="Items" label="Export" />
 		{@render extra?.({ disabled })}
@@ -148,6 +158,13 @@
 />
 <BulkLinkDialog
 	open={dialog === 'link'}
+	{ids}
+	onOpenChange={(open) => !open && (dialog = null)}
+	ondone={done}
+/>
+<BulkLinkDialog
+	open={dialog === 'enrich'}
+	enrich
 	{ids}
 	onOpenChange={(open) => !open && (dialog = null)}
 	ondone={done}

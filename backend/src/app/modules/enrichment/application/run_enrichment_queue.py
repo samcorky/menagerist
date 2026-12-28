@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, ClassVar, Final
 
 import structlog
 
+from app.modules.enrichment.application.enrich_now import EnrichNowCommand
 from app.modules.enrichment.application.enrichment_runs import ENRICHMENT_QUEUE_JOB
 from app.modules.enrichment.domain.enrichment_run import (
     EnrichmentRun,
@@ -27,6 +28,7 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
     from app.modules.enrichment.application.auto_link_item import ItemLinkOutcome
+    from app.modules.enrichment.application.enrich_now import EnrichNowResult
     from app.modules.enrichment.application.scan_item_for_gaps import ItemScanOutcome
     from app.modules.enrichment.ports.run_actors import RunActors
     from app.modules.enrichment.ports.unit_of_work import EnrichmentUnitOfWork
@@ -70,6 +72,7 @@ class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
         link: Callable[[uuid.UUID, Actor], Awaitable[ItemLinkOutcome]],
         plan_fill: Callable[[uuid.UUID, Actor], Awaitable[tuple[FillField, ...]]],
         scan: Callable[[uuid.UUID, Actor], Awaitable[ItemScanOutcome]],
+        enrich: Callable[[EnrichNowCommand, Actor], Awaitable[EnrichNowResult]],
         jobs: JobQueue,
         *,
         pause: Callable[[float], Awaitable[None]],
@@ -78,6 +81,8 @@ class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
 
         `plan_fill` gives the item fields a review of the item's sources would write
         by default, writing nothing; a fill run asks it once an item is linked.
+        `enrich` fills an item's empty fields at once, as Enrich does; an enrich run
+        asks it, without linking, for each item already linked.
         """
         self._uow = uow
         self._guard = guard
@@ -85,6 +90,7 @@ class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
         self._link = link
         self._plan_fill = plan_fill
         self._scan = scan
+        self._enrich = enrich
         self._jobs = jobs
         self._pause = pause
 
@@ -149,7 +155,7 @@ class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
             if worked and datetime.now(UTC) >= until:
                 await self._change(run.id, lambda r: r.yield_turn())
                 break
-            result = await self._item(item, owner, current.kind)
+            result = await self._item(item, owner, current)
             worked += 1
             current = await self._change(
                 run.id, partial(EnrichmentRun.record, result=result)
@@ -157,6 +163,16 @@ class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
         return worked
 
     async def _item(
+        self, item_id: uuid.UUID, owner: Actor, run: EnrichmentRun
+    ) -> ItemResult:
+        """Do the run's kind of work to one item."""
+        if run.kind is RunKind.SCAN:
+            return await self._scan_item(item_id, owner)
+        if run.kind is RunKind.ENRICH:
+            return await self._enrich_item(item_id, owner, run.id)
+        return await self._link_item(item_id, owner, run.kind)
+
+    async def _link_item(
         self, item_id: uuid.UUID, owner: Actor, kind: RunKind
     ) -> ItemResult:
         """Link one item, waiting briefly for a busy source and trying again.
@@ -164,8 +180,6 @@ class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
         A fill run then reads what its sources would put in the item, as the review
         does, and keeps only the names of those fields: nothing is written.
         """
-        if kind is RunKind.SCAN:
-            return await self._scan_item(item_id, owner)
         linked: list[MadeLink] = []
         attempt = 0
         while True:
@@ -213,6 +227,35 @@ class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
             choose=outcome.choose,
             failed=failed,
             fill=fill,
+        )
+
+    async def _enrich_item(
+        self, item_id: uuid.UUID, owner: Actor, run_id: uuid.UUID
+    ) -> ItemResult:
+        """Fill one linked item's empty fields at once; one with no link is left."""
+        async with self._uow() as repos:
+            links = await repos.links.list_for_item(
+                item_id, scope=self._guard.scope_for(owner)
+            )
+        if not links:
+            return ItemResult(item_id=item_id, unlinked=True)
+        # A run keeps no pictures: a cover is a person's to choose, item by item.
+        command = EnrichNowCommand(
+            item_id=item_id, link=False, run_id=run_id, cover=False
+        )
+        try:
+            enriched = await self._enrich(command, owner)
+        except ItemNotFoundError:
+            return _unworked(item_id, [], _ITEM_GONE)
+        except Exception as error:
+            logger.warning(
+                "enrich run item failed", item_id=item_id, error=type(error).__name__
+            )
+            return _unworked(item_id, [], failure_reason(error))
+        return ItemResult(
+            item_id=item_id,
+            written=tuple(enriched.applied),
+            differs=tuple(enriched.skipped),
         )
 
     async def _scan_item(self, item_id: uuid.UUID, owner: Actor) -> ItemResult:

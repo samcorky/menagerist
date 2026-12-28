@@ -10,11 +10,13 @@
 		getEnrichmentRun,
 		pauseEnrichmentRun,
 		resumeEnrichmentRun,
+		undoBulkRun,
 		undoEnrichmentRun,
 		type RunResponse
 	} from '$lib/api/client';
 	import { errorMessage, networkAwareError } from '$lib/api/errors';
 	import { itemCount } from '$lib/bulk-actions';
+	import { tally } from '$lib/undo-enrichment';
 	import { enrichmentSources } from '$lib/enrichment-sources.svelte';
 	import { sourcesWaiting } from '$lib/sources-waiting.svelte';
 	import {
@@ -56,6 +58,8 @@
 	const ready = $derived(run ? waitingToFill(run) : []);
 	const made = $derived(run ? linksOf(run) : []);
 	const madeLinks = $derived((run?.linked ?? 0) > 0);
+	// An enrich run makes no links: what it undoes is what it filled in.
+	const enriched = $derived(run?.kind === 'enrich' && run.filled > 0);
 
 	$effect(() => {
 		void enrichmentSources.load();
@@ -137,6 +141,18 @@
 	function undo() {
 		void act(
 			async () => {
+				// Its writes carry the run's id, so the items' history puts them back together.
+				if (enriched) {
+					const put = await undoBulkRun({ path: { bulk_run_id: id } });
+					if (put.error || !put.data) return put;
+					const { restored, skipped } = tally(put.data.items);
+					const marked = await undoEnrichmentRun(path());
+					if (marked.data)
+						toast.success(`Put back ${itemCount(restored)}`, {
+							description: skipped ? 'Values changed since were kept.' : undefined
+						});
+					return marked;
+				}
 				const result = await undoEnrichmentRun(path());
 				if (result.data) {
 					const count = result.data.removed;
@@ -201,10 +217,10 @@
 				>
 					Cancel run
 				</Button>
-			{:else if madeLinks && !run.undone_at}
+			{:else if (madeLinks || enriched) && !run.undone_at}
 				{#if confirmUndo}
 					<Button variant="destructive" aria-disabled={busy} onclick={undo}>
-						Remove the links it made
+						{enriched ? 'Put back what it filled in' : 'Remove the links it made'}
 					</Button>
 					<Button variant="ghost" onclick={() => (confirmUndo = false)}>Keep them</Button>
 				{:else}

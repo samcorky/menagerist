@@ -24,6 +24,8 @@ class InMemoryItemFields:
         self.edits_types = True
         # The group each write named, in order, to see what an apply passed on.
         self.groups: list[uuid.UUID | None] = []
+        # The run each write named, in order, to see what a run passed on.
+        self.runs: list[uuid.UUID | None] = []
 
     def add(
         self, owner_id: uuid.UUID, item_id: uuid.UUID, snapshot: ItemSnapshot
@@ -54,6 +56,7 @@ class InMemoryItemFields:
     ) -> ItemSnapshot:
         """Write `changes`, if the item is the one that was read, and return it."""
         self.groups.append(group_id)
+        self.runs.append(run_id)
         found = self._items.get(item_id)
         if found is None or found[0] != actor.id:
             raise ItemNotFoundError(f"Item {item_id} not found")

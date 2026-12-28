@@ -32,6 +32,11 @@ from app.modules.enrichment.application.auto_link_item import (
     ItemLinkOutcome,
     LinkedRecord,
 )
+from app.modules.enrichment.application.enrich_now import (
+    EnrichNowCommand,
+    EnrichNowResult,
+    EnrichOutcome,
+)
 from app.modules.enrichment.application.enrichment_runs import (
     ENRICHMENT_QUEUE_JOB,
     CancelEnrichmentRun,
@@ -138,6 +143,26 @@ class _Filler:
         return self.found.get(item_id, ())
 
 
+class _Enricher:
+    """Stands in for enriching one item at once: records each command it is given."""
+
+    def __init__(self) -> None:
+        self.answers: dict[uuid.UUID, EnrichNowResult | Exception] = {}
+        self.commands: list[EnrichNowCommand] = []
+
+    async def __call__(
+        self, command: EnrichNowCommand, actor: Actor
+    ) -> EnrichNowResult:
+        """Return the item's scripted result, or raise its scripted failure."""
+        self.commands.append(command)
+        answer = self.answers.get(
+            command.item_id, EnrichNowResult(outcome=EnrichOutcome.NOTHING_TO_FILL)
+        )
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
 class _Scanner:
     """Stands in for scanning one item for gaps: each call takes a scripted outcome."""
 
@@ -183,6 +208,7 @@ class _World:
         self.linker = _Linker(self)
         self.filler = _Filler()
         self.scanner = _Scanner()
+        self.enricher = _Enricher()
         self.actors = _Actors()
         self.slept: list[float] = []
 
@@ -222,6 +248,7 @@ class _World:
             self.linker,
             self.filler,
             self.scanner,
+            self.enricher,
             self.jobs,
             pause=pause,
         )
@@ -687,3 +714,77 @@ async def test_an_item_that_cannot_be_scanned_does_not_stop_the_run(
     done = await world.read(run)
     assert done.results[0].failed == (("", reason),)
     assert done.results[1].found == 1
+
+
+async def _linked(world: _World, *items: uuid.UUID) -> None:
+    for item in items:
+        await world.repos.links.add(
+            EnrichmentLink.create(ALICE.id, item, "films", "movie", f"m-{item}", {})
+        )
+
+
+async def test_an_enrich_run_fills_each_linked_item_at_once_without_linking() -> None:
+    """Written by the run, so it is undone together; what differs waits for review."""
+    world = _World()
+    await _linked(world, ONE, TWO)
+    world.enricher.answers[ONE] = EnrichNowResult(
+        outcome=EnrichOutcome.FILLED, applied=["year", "tags"], skipped=["title"]
+    )
+    run = await world.start(ONE, TWO, kind=RunKind.ENRICH)
+
+    await world.work()
+
+    done = await world.read(run)
+    asked = [(c.item_id, c.link, c.run_id, c.cover) for c in world.enricher.commands]
+    assert asked == [
+        (ONE, False, run.id, False),
+        (TWO, False, run.id, False),
+    ]
+    assert world.linker.calls == []
+    first, second = done.results
+    assert (first.written, first.differs) == (("year", "tags"), ("title",))
+    assert (done.filled, done.to_review, done.unlinked) == (1, 1, 0)
+    assert second.needs_review is False
+    assert done.found_nothing == 1
+
+
+async def test_an_enrich_run_leaves_an_item_with_no_link_and_counts_it() -> None:
+    """Linking is a link run's work, not this one's."""
+    world = _World()
+    await _linked(world, ONE)
+    run = await world.start(ONE, TWO, kind=RunKind.ENRICH)
+
+    await world.work()
+
+    done = await world.read(run)
+    assert [c.item_id for c in world.enricher.commands] == [ONE]
+    assert done.unlinked == 1
+    assert done.results[1].unlinked is True
+    assert done.found_nothing == 1
+
+
+@pytest.mark.parametrize(
+    ("failure", "reason"),
+    [
+        (ItemNotFoundError("gone"), "This item is no longer there."),
+        (RuntimeError("source down"), None),
+    ],
+)
+async def test_an_item_an_enrich_run_cannot_fill_is_listed_for_review(
+    failure: Exception, reason: str | None
+) -> None:
+    """The rest of the run goes on."""
+    world = _World()
+    await _linked(world, ONE, TWO)
+    world.enricher.answers[ONE] = failure
+    run = await world.start(ONE, TWO, kind=RunKind.ENRICH)
+
+    await world.work()
+
+    done = await world.read(run)
+    (source, why) = done.results[0].failed[0]
+    assert source == ""
+    if reason is not None:
+        assert why == reason
+    assert done.to_review == 1
+    assert len(done.results) == 2

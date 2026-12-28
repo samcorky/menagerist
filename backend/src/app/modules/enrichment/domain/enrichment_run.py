@@ -20,6 +20,8 @@ class RunKind(StrEnum):
     LINK = "link"
     FILL = "fill"
     SCAN = "scan"
+    # Fill the empty fields of items already linked, at once, without linking.
+    ENRICH = "enrich"
 
 
 class EnrichmentRunStatus(StrEnum):
@@ -76,7 +78,9 @@ class ItemResult:
     yet written, and `written` those a person's apply then wrote, which it takes out
     of `fill`. `reviewed`
     takes it off the list of items waiting for the person. A scan run's `found` counts
-    the gaps it recorded for the item.
+    the gaps it recorded for the item. An enrich run writes at once, into
+    `written`; `differs` names the fields a source holds another value for, left for
+    the person to review, and `unlinked` marks an item with no link, left alone.
     """
 
     item_id: uuid.UUID
@@ -87,11 +91,13 @@ class ItemResult:
     written: tuple[str, ...] = ()
     reviewed: bool = False
     found: int = 0
+    differs: tuple[str, ...] = ()
+    unlinked: bool = False
 
     @property
     def needs_review(self) -> bool:
         """Whether the person has something left to do about it."""
-        return bool(self.choose or self.failed) and not self.reviewed
+        return bool(self.choose or self.failed or self.differs) and not self.reviewed
 
     @property
     def waiting_to_fill(self) -> bool:
@@ -197,6 +203,11 @@ class EnrichmentRun(Identifiable, Owned, Timestamped):
         return sum(bool(result.written) for result in self.results)
 
     @property
+    def unlinked(self) -> int:
+        """How many items an enrich run left alone for having no link."""
+        return sum(result.unlinked for result in self.results)
+
+    @property
     def failed(self) -> int:
         """How many items a source could not be read for, reviewed or not."""
         return sum(bool(result.failed) for result in self.results)
@@ -205,7 +216,16 @@ class EnrichmentRun(Identifiable, Owned, Timestamped):
     def found_nothing(self) -> int:
         """How many items it could do nothing for, with nothing to review."""
         return sum(
-            not (r.linked or r.choose or r.failed or r.fill or r.written or r.found)
+            not (
+                r.linked
+                or r.choose
+                or r.failed
+                or r.fill
+                or r.written
+                or r.found
+                or r.differs
+                or r.unlinked
+            )
             for r in self.results
         )
 

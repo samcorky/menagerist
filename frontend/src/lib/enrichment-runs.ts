@@ -7,7 +7,9 @@ import { valueText } from '$lib/review';
 
 export function runTitle(run: Run): string {
 	const doing =
-		({ fill: 'Filling', scan: 'Scanning' } as Record<string, string>)[run.kind] ?? 'Linking';
+		({ fill: 'Filling', scan: 'Scanning', enrich: 'Enriching' } as Record<string, string>)[
+			run.kind
+		] ?? 'Linking';
 	const title = `${doing} ${itemCount(run.total)}`;
 	// A run the scheduled check queued, told apart from the person's own.
 	return run.scheduled ? `Scheduled check · ${title}` : title;
@@ -33,6 +35,17 @@ export function statusWords(run: Run): string {
 }
 
 export function runCounts(run: Run): string {
+	// An enrich run fills linked items at once, and leaves the rest alone: "12 enriched · 3 not linked yet".
+	if (run.kind === 'enrich') {
+		const parts = [
+			run.filled > 0 && `${run.filled} enriched`,
+			run.to_review > 0 && `${run.to_review} ${run.to_review === 1 ? 'needs' : 'need'} you`,
+			run.found_nothing > 0 && `${run.found_nothing} nothing to fill`,
+			run.unlinked > 0 && `${run.unlinked} not linked yet`,
+			run.failed > 0 && `${run.failed} could not be read`
+		].filter(Boolean);
+		return parts.join(' · ') || 'Nothing yet';
+	}
 	const parts = [
 		run.linked > 0 && `${run.linked} ${run.linked === 1 ? 'link' : 'links'} made`,
 		run.to_fill > 0 && `${run.to_fill} ${run.to_fill === 1 ? 'has' : 'have'} details to fill in`,

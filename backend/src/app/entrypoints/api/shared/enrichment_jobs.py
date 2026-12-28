@@ -34,6 +34,11 @@ from app.modules.enrichment.application.auto_link_item import (
     AutoLinkItem,
     AutoLinkItemCommand,
 )
+from app.modules.enrichment.application.enrich_now import (
+    EnrichNow,
+    EnrichNowCommand,
+    EnrichNowResult,
+)
 from app.modules.enrichment.application.enrichment_runs import ENRICHMENT_QUEUE_JOB
 from app.modules.enrichment.application.fill_plan import default_fill
 from app.modules.enrichment.application.review_all_sources import (
@@ -44,6 +49,7 @@ from app.modules.enrichment.application.run_enrichment_queue import (
     RunEnrichmentQueue,
     RunEnrichmentQueueCommand,
 )
+from app.modules.enrichment.application.save_source_picture import SaveSourcePicture
 from app.modules.enrichment.application.scan_item_for_gaps import (
     ItemScanOutcome,
     ScanItemForGaps,
@@ -180,6 +186,22 @@ async def work_enrichment_queue(
             SessionItemConnections(factory),
         ).handle(ScanItemForGapsCommand(item_id=item_id), owner)
 
+    async def enrich(command: EnrichNowCommand, owner: Actor) -> EnrichNowResult:
+        # Keeps no pictures (`cover` is off), so none is ever held or saved here.
+        pictures = InMemoryItemPictures()
+        registry = get_provider_registry()
+        settings = get_provider_settings()
+        return await EnrichNow(
+            create_enrichment_uow(factory, build_link_history),
+            guard,
+            registry,
+            settings,
+            item_types,
+            SessionItemFields(factory),
+            pictures,
+            SaveSourcePicture(guard, registry, settings, pictures, item_types),
+        ).handle(command, owner)
+
     await RunEnrichmentQueue(
         lambda: create_enrichment_uow(factory, build_link_history),
         guard,
@@ -196,6 +218,7 @@ async def work_enrichment_queue(
             InMemoryItemPictures(),
         ),
         scan,
+        enrich,
         # It only ever asks for itself again.
         SchedulingJobQueue(
             lambda: create_scheduling_uow(factory), JobRegistry([_DEFINITION])

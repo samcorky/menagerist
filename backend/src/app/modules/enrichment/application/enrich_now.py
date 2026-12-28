@@ -16,6 +16,7 @@ from app.modules.enrichment.application.apply_all_sources import (
 from app.modules.enrichment.application.auto_link_item import (
     AutoLinkItem,
     AutoLinkItemCommand,
+    ItemLinkOutcome,
 )
 from app.modules.enrichment.application.match_by_name import link_by_name
 from app.modules.enrichment.application.permissions import EnrichmentPermission
@@ -58,9 +59,17 @@ class EnrichOutcome(StrEnum):
 
 @dataclass(kw_only=True)
 class EnrichNowCommand:
-    """Request to fill an item's empty fields from the sources that are certain."""
+    """Request to fill an item's empty fields from the sources that are certain.
+
+    With `link` off, only the sources the item is linked at are read: nothing is
+    matched first. `run_id` names the enrich run it is part of, so what every item of
+    the run had written is undone together. With `cover` off, no picture is kept.
+    """
 
     item_id: uuid.UUID
+    link: bool = True
+    run_id: uuid.UUID | None = None
+    cover: bool = True
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -145,12 +154,16 @@ class EnrichNow(
                 )
             }
         link = AutoLinkItemCommand(item_id=command.item_id)
-        linked = await self._linker.handle(link, actor)
+        linked = (
+            await self._linker.handle(link, actor)
+            if command.link
+            else ItemLinkOutcome(item_id=command.item_id)
+        )
         item = await self._item_fields.get(command.item_id, scope=scope)
         if item is None:
             raise ItemNotFoundError(f"Item {command.item_id} not found")
         # Matched by name, a record's ids can then find the item at the others.
-        if await link_by_name(
+        if command.link and await link_by_name(
             self._uow,
             self._registry,
             self._settings,
@@ -189,7 +202,11 @@ class EnrichNow(
             for state in found.states
             if state.status is SourceStatus.READ and state.provider not in before
         ]
-        wanted = await self._cover_picture(command.item_id, found, actor, scope)
+        wanted = (
+            await self._cover_picture(command.item_id, found, actor, scope)
+            if command.cover
+            else []
+        )
         if not fill and not wanted:
             outcome = (
                 EnrichOutcome.NOTHING_TO_FILL
@@ -206,6 +223,7 @@ class EnrichNow(
                 fields=[_accepted(row) for row in fill],
                 mappings=seeds,
                 pictures=wanted,
+                run_id=command.run_id,
             ),
             actor,
         )
