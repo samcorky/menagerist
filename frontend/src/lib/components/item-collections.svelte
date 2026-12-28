@@ -24,7 +24,12 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
-	import { isSmart, manualCollections } from '$lib/smart-collections';
+	import {
+		hasSmartCollections,
+		isSmart,
+		manualCollections,
+		nothingToAddTo
+	} from '$lib/smart-collections';
 
 	const PAGE_SIZE = 50;
 	const MAX_PAGES = 10;
@@ -38,6 +43,8 @@
 
 	let pickerOpen = $state(false);
 	let allCollections = $state<CollectionResponse[]>([]);
+	// Whether the person has smart collections, which are not offered here.
+	let hasSmart = $state(false);
 	let pickerLoading = $state(false);
 	let pickerFailed = $state(false);
 	let busyId = $state<string | null>(null);
@@ -85,8 +92,11 @@
 		pickerLoading = true;
 		pickerFailed = false;
 		const found = await fetchAll({ kind: 'manual' });
-		if (found) allCollections = manualCollections(found);
-		else pickerFailed = true;
+		if (found) {
+			allCollections = manualCollections(found);
+			// Only asked when there is nothing to list, to say why.
+			hasSmart = allCollections.length === 0 && (await hasSmartCollections());
+		} else pickerFailed = true;
 		pickerLoading = false;
 	}
 
@@ -257,7 +267,7 @@
 					{/each}
 				</ul>
 			{:else}
-				<p class="text-sm text-muted-foreground">You have no collections yet.</p>
+				<p class="text-sm text-muted-foreground">{nothingToAddTo(hasSmart)}</p>
 			{/if}
 
 			<form class="space-y-2 border-t pt-4" onsubmit={handleCreate} novalidate>

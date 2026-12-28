@@ -1,6 +1,7 @@
 import {
 	countCollectionItems,
 	createCollection,
+	listCollections,
 	updateCollection,
 	type CollectionResponse,
 	type NodeResponse
@@ -45,6 +46,27 @@ export const COLLECTION_PARAM = 'collection';
 /** "12", or "1,000+" when the count was capped. */
 export function countLabel(count: number, capped: boolean): string {
 	return formatCount(count, capped);
+}
+
+/**
+ * Why a list of collections to add items to is empty: there are none to add to, and smart
+ * ones, which choose their own items, are not listed.
+ */
+export function nothingToAddTo(hasSmart: boolean): string {
+	const none = 'You have no collections to add to yet.';
+	return hasSmart
+		? `${none} Smart collections choose their own items, so they aren't listed.`
+		: none;
+}
+
+/** Whether the person has a smart collection, read as one row; a failure counts as none. */
+export async function hasSmartCollections(): Promise<boolean> {
+	try {
+		const { data } = await listCollections({ query: { kind: 'dynamic', limit: 1 } });
+		return (data?.length ?? 0) > 0;
+	} catch {
+		return false;
+	}
 }
 
 /** Filter out smart collections when a manual list is needed. */
