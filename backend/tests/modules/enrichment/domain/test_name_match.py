@@ -2,8 +2,10 @@
 
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.name_match import (
+    agree_words,
     agreeing,
     certain_by_name,
+    concurring,
     id_words,
     same_name,
     year_of,
@@ -237,3 +239,61 @@ def test_results_joined_through_different_ids_are_one_group() -> None:
 
     assert agreement is not None
     assert agreement.candidates.keys() == {"a", "b", "c"}
+
+
+def test_records_at_two_sources_sharing_an_id_back_each_other() -> None:
+    """Among several possible matches; the one that shares nothing is not backed."""
+    found = {
+        "tmdb": [_film("t1", "Frank", ids=("imdb:nm1",)), _film("t2", "Frank")],
+        "wiki": [_film("w1", "Frank", ids=("imdb:nm1", "viaf:9"))],
+        "books": [_film("b1", "Frank", ids=("viaf:9",))],
+    }
+
+    assert concurring(found) == {
+        ("tmdb", "t1"): (("wiki",), "imdb:nm1"),
+        ("wiki", "w1"): (("tmdb", "books"), "imdb:nm1"),
+        ("books", "b1"): (("wiki",), "viaf:9"),
+    }
+
+
+def test_records_that_contradict_each_other_do_not_back_each_other() -> None:
+    """A shared VIAF id is not enough beside two different IMDb ids."""
+    found = {
+        "tmdb": [_film("t1", "Frank", ids=("imdb:nm1", "viaf:9"))],
+        "wiki": [_film("w1", "Frank", ids=("imdb:nm2", "viaf:9"))],
+    }
+
+    assert concurring(found) == {}
+
+
+def test_two_records_at_the_same_source_do_not_back_each_other() -> None:
+    """Only another source counts."""
+    found = {
+        "tmdb": [
+            _film("t1", "A", ids=("imdb:nm1",)),
+            _film("t2", "B", ids=("imdb:nm1",)),
+        ]
+    }
+
+    assert concurring(found) == {}
+
+
+def test_what_agrees_is_worded_for_one_source_or_several() -> None:
+    """The verb agrees with the number of sources."""
+    assert agree_words(["Wikidata"], "imdb:nm1") == "Wikidata agrees: IMDb nm1"
+    assert agree_words(["TMDB", "VIAF", "Wikidata"], "viaf:9") == (
+        "TMDB, VIAF and Wikidata agree: VIAF 9"
+    )
+
+
+def test_a_source_with_two_records_backing_one_is_named_once() -> None:
+    """Both share the id; the source is still one source."""
+    found = {
+        "tmdb": [_film("t1", "Frank", ids=("imdb:nm1",))],
+        "wiki": [
+            _film("w1", "Frank", ids=("imdb:nm1",)),
+            _film("w2", "Frank", ids=("imdb:nm1",)),
+        ],
+    }
+
+    assert concurring(found)["tmdb", "t1"] == (("wiki",), "imdb:nm1")

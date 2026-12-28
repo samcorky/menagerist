@@ -20,7 +20,7 @@
 		onlinkandenrich,
 		onnotamatch
 	}: {
-		records: { record: CandidateResponse; otherItems: number }[];
+		records: { record: CandidateResponse; otherItems: number; agrees?: string }[];
 		/** The source's name, such as "TMDB". */
 		source: string;
 		/** The record being linked, by its id at the source. */
@@ -47,9 +47,15 @@
 </script>
 
 <ul class="divide-y overflow-hidden rounded-xl border">
-	{#each records as { record, otherItems } (record.external_id)}
+	{#each records as { record, otherItems, agrees } (record.external_id)}
 		<li>
-			<SourceRecordCard candidate={record} {withPictures} {source} alsoMatched={otherItems}>
+			<SourceRecordCard
+				candidate={record}
+				{withPictures}
+				{source}
+				alsoMatched={otherItems}
+				{agrees}
+			>
 				{#snippet action({ describedby, stretch })}
 					<!-- Free to wrap within the card, so three buttons fit a phone. -->
 					<div class="flex max-w-full min-w-0 flex-wrap gap-2">

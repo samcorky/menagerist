@@ -19,6 +19,7 @@
 		href,
 		editionHref,
 		alsoMatched = 0,
+		agrees = '',
 		action
 	}: {
 		candidate: CandidateResponse;
@@ -32,6 +33,8 @@
 		editionHref?: string;
 		/** How many other items of yours are already matched to this record. */
 		alsoMatched?: number;
+		/** Which other sources back the record, such as "Wikidata agrees: IMDb nm1". */
+		agrees?: string;
 		/**
 		 * The control at the end of the row. It gets the id of the detail lines, to describe it by,
 		 * so a screen reader hears the title and the lines with the button, and whether its button
@@ -109,6 +112,9 @@
 				</span>
 			{/each}
 		</span>
+		{#if agrees}
+			<span data-testid="agrees" class="text-xs font-medium">{agrees}</span>
+		{/if}
 		{#if alsoMatched > 0}
 			<span data-testid="also-matched" class="text-xs text-muted-foreground">
 				Also matched to {alsoMatched} other {alsoMatched === 1 ? 'item' : 'items'}

@@ -71751,6 +71751,12 @@
             "type": "array",
             "title": "Edition Item Ids",
             "description": "Items holding another edition of the same work (a book matched to another of its editions). The record is not theirs, but the person has the book; it can still be added as an edition of its own."
+          },
+          "agrees": {
+            "type": "string",
+            "title": "Agrees",
+            "description": "Which other sources offer a record sharing an id with this one, such as \"Wikidata agrees: IMDb nm0000005\"; empty when none do. Only the possible matches say so.",
+            "default": ""
           }
         },
         "type": "object",

@@ -619,7 +619,8 @@
 										<CandidateList
 											records={group.records.map((record) => ({
 												record,
-												otherItems: record.item_ids.length
+												otherItems: record.item_ids.length,
+												agrees: record.agrees
 											}))}
 											source={group.provider_label}
 											linking={linkingPossible}

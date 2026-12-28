@@ -21,10 +21,10 @@ from app.modules.enrichment.domain.errors import (
 from app.modules.enrichment.domain.item_identifiers import identifiers_in
 from app.modules.enrichment.domain.link_history import Origin
 from app.modules.enrichment.domain.name_match import (
+    agree_words,
     agreeing,
     certain_by_name,
     contradicts,
-    id_words,
     same_name,
     year_of,
 )
@@ -241,9 +241,9 @@ async def link_by_agreement(
     if agreement is None:
         return AgreementOutcome(failed=failed, wait=wait)
     labels = {ask.provider.info.key: ask.provider.info.label for ask in asks}
-    agreed = [labels[source] for source in agreement.candidates]
-    who = f"{', '.join(agreed[:-1])} and {agreed[-1]}"
-    because = f"{who} agree: {id_words(agreement.identifier)}"
+    because = agree_words(
+        [labels[source] for source in agreement.candidates], agreement.identifier
+    )
     kinds = {ask.provider.info.key: ask.kind for ask in asks}
     made: list[AgreedLink] = []
     async with uow as repos:

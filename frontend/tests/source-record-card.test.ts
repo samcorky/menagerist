@@ -63,6 +63,13 @@ describe('SourceRecordCard', () => {
 		expect(html()).not.toContain('Also matched');
 	});
 
+	it('says which other sources back the record, and nothing when none do', () => {
+		expect(html({ agrees: 'Wikidata agrees: IMDb nm0000005' })).toContain(
+			'Wikidata agrees: IMDb nm0000005'
+		);
+		expect(html()).not.toContain('data-testid="agrees"');
+	});
+
 	it('runs short details together on one line, so the card stays short', () => {
 		const out = html({
 			candidate: candidate({ details: ['1985', '116 minutes', 'Robert Zemeckis'] })

@@ -3612,7 +3612,7 @@ A timeline can be split into lanes (#143): one per person who signed, artist see
 
 **Overnight.** The scheduled check already queues a fill run over each person's items, unlinked ones of types with sources included, and every item a fill run works is linked first through `AutoLinkItem`. So each pass applies this rule too, within `MAX_RUN_ITEMS` a person, leaving items checked in the last six days, and pausing on a busy source.
 
-**Not done.** Marking an agreeing candidate among several in Possible matches is left for a follow-up.
+**Possible matches.** Where a name finds several records, nothing is linked, but a record sharing an id with one another source offers says so ("Wikidata agrees: IMDb nm0000005") and comes first in its source's list (`concurring` in `name_match.py`). Two records that contradict each other in a scheme do not back each other, and a record at the same source never counts. The person still judges each.
 
 ## The scheduled check can fill in empty fields by itself (2026-12-28)
 

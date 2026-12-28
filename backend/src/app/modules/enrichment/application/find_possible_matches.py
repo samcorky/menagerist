@@ -2,7 +2,7 @@
 
 import asyncio
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, ClassVar, Final
 
 from app.modules.enrichment.application.ask_by_ids import (
@@ -20,6 +20,7 @@ from app.modules.enrichment.domain.errors import (
     ProviderBusyError,
     ProviderUnavailableError,
 )
+from app.modules.enrichment.domain.name_match import agree_words, concurring
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.enrichment.ports.item_types import ItemTypes  # noqa: TC001
@@ -57,6 +58,9 @@ class FindPossibleMatches(
     stating an id that contradicts the item's matches. A source with no record to
     judge is left out, and one that cannot be asked gives its failure. It is asked
     on request only, as it sends each source a search.
+
+    A record sharing an id with one another source offers says so, and comes first in
+    its source's list (#1782): two sources backing it make it the likelier match.
     """
 
     access: ClassVar[Access] = Content(EnrichmentPermission.SOURCE_READ)
@@ -106,7 +110,31 @@ class FindPossibleMatches(
                 continue
             offered = await context.offerable(target.provider, target.kind, answer)
             answers[key] = offered[:MAX_RECORDS]
-        return await answer_groups(self._repos, targets, answers, scope)
+        groups = await answer_groups(self._repos, targets, answers, scope)
+        backed = concurring({k: a for k, a in answers.items() if isinstance(a, list)})
+        labels = {
+            target.provider.info.key: target.provider.info.label for target in targets
+        }
+        return [_backed(group, backed, labels) for group in groups]
+
+
+def _backed(
+    group: LookupGroup,
+    backed: dict[tuple[str, str], tuple[tuple[str, ...], str]],
+    labels: dict[str, str],
+) -> LookupGroup:
+    """The group with each backed record saying so, those records first."""
+    records = []
+    for record in group.records:
+        found = backed.get((group.provider, record.candidate.external_id))
+        if found is not None:
+            others, identifier = found
+            record = replace(
+                record, agrees=agree_words([labels[o] for o in others], identifier)
+            )
+        records.append(record)
+    records.sort(key=lambda record: not record.agrees)
+    return replace(group, records=tuple(records))
 
 
 async def _search(target: Target, text: str) -> Answer:
