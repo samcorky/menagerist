@@ -25,6 +25,7 @@
 		lookOnly,
 		orderedGroups,
 		recordAction,
+		recordKey,
 		requestBody
 	} from '$lib/lookup-view';
 	import { loadItemTypes } from '$lib/palette-sources';
@@ -74,7 +75,8 @@
 	let field = $state<HTMLInputElement | null>(null);
 	let types = $state<NodeTypeResponse[]>([]);
 	let ready = $state(false);
-	let adding = $state(false);
+	// The record being added, by `recordKey`; one at a time.
+	let adding = $state<string | null>(null);
 
 	// Every kind at once: one group per kind.
 	let groups = $state<LookupGroupResponse[]>([]);
@@ -241,9 +243,9 @@
 	}
 
 	async function add(provider: string, record: LookupRecordResponse, type: NodeTypeResponse) {
-		adding = true;
+		adding = recordKey(provider, record.external_id);
 		const path = await addFromRecord(record, provider, type);
-		adding = false;
+		adding = null;
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- `path` is resolved; only the query is added
 		if (path) void goto(path);
 	}
@@ -360,7 +362,8 @@
 											{types}
 											{describedby}
 											{stretch}
-											busy={adding}
+											busy={adding !== null}
+											working={adding === recordKey(chosen.provider, record.external_id)}
 											onopen={open}
 											onadd={(type) => void add(chosen.provider, record, type)}
 										/>
@@ -406,7 +409,8 @@
 													{types}
 													{describedby}
 													{stretch}
-													busy={adding}
+													busy={adding !== null}
+													working={adding === recordKey(group.provider, record.external_id)}
 													onopen={open}
 													onadd={(type) => void add(group.provider, record, type)}
 												/>
