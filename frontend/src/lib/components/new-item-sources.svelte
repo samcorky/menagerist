@@ -4,6 +4,7 @@
 	import { Link as LinkIcon } from '@lucide/svelte';
 	import {
 		linkItemToRecord,
+		listItemSources,
 		searchItemCandidates,
 		suggestItemMatches,
 		type CandidateResponse,
@@ -22,6 +23,7 @@
 	import { reviewFor, sameRecords } from '$lib/find-at-sources';
 	import { linkedTo, searchStart, withLink } from '$lib/item-sources';
 	import { ruleOutRecord } from '$lib/rule-out';
+	import { enrichAndAnnounce } from '$lib/enrich-item';
 
 	// What each source of a newly created item's type holds under its name, to link the right
 	// record at each and go on to fill the item in. Nothing links or fills in by itself, and
@@ -60,7 +62,9 @@
 	let linkedTitles = $state<Record<string, string>>({});
 	// The record being linked or ruled out, at which source; one at a time.
 	let linking = $state<{ provider: string; externalId: string } | null>(null);
+	let enriching = $state<{ provider: string; externalId: string } | null>(null);
 	let ruling = $state<{ provider: string; externalId: string } | null>(null);
+	const busy = $derived(linking !== null || enriching !== null || ruling !== null);
 	const at = (busy: { provider: string; externalId: string } | null, provider: string) =>
 		busy?.provider === provider ? busy.externalId : null;
 	let step = $state<'find' | 'review' | 'done'>('find');
@@ -102,14 +106,25 @@
 		);
 	}
 
-	async function link(source: ItemSourceResponse, record: CandidateResponse) {
-		if (linking || ruling) return;
-		linking = { provider: source.provider, externalId: record.external_id };
+	/** Link a record; with `enrich`, fill the item's empty fields at once too, with Undo. */
+	async function link(source: ItemSourceResponse, record: CandidateResponse, enrich = false) {
+		if (busy) return;
+		const pressed = { provider: source.provider, externalId: record.external_id };
+		if (enrich) enriching = pressed;
+		else linking = pressed;
 		const result = await linkItemToRecord({
 			path: { item_id: itemId, provider: source.provider },
 			body: { external_id: record.external_id }
 		});
+		// The pressed button shows the work until the item is filled in too.
+		const enriched =
+			enrich && result.data
+				? await enrichAndAnnounce(itemId, withLink(sources, source.provider, result.data), {
+						onChanged: onchanged
+					})
+				: null;
 		linking = null;
+		enriching = null;
 		if (result.error || !result.data) {
 			const { title, description } = networkAwareError(result);
 			toast.error(title, { description });
@@ -117,6 +132,11 @@
 		}
 		sources = withLink(sources, source.provider, result.data);
 		linkedTitles[source.provider] = record.title;
+		// Enrich links where a shared id is certain, so the other sources are read again.
+		if (enriched?.linked.length) {
+			const read = await listItemSources({ path: { item_id: itemId } });
+			if (read.data) sources = read.data;
+		}
 		onchanged();
 		if (sources.every(linkedTo)) return;
 		// A shared id may now name the record at the sources still without one.
@@ -125,7 +145,7 @@
 	}
 
 	async function notAMatch(source: ItemSourceResponse, record: CandidateResponse) {
-		if (linking || ruling) return;
+		if (busy) return;
 		ruling = { provider: source.provider, externalId: record.external_id };
 		const kept = await ruleOutRecord(itemId, source.provider, record);
 		ruling = null;
@@ -151,9 +171,11 @@
 		records={offered}
 		source={source.provider_label}
 		linking={at(linking, source.provider)}
+		enriching={at(enriching, source.provider)}
 		ruling={at(ruling, source.provider)}
-		disabled={linking !== null || ruling !== null}
+		disabled={busy}
 		onlink={(record) => void link(source, record)}
+		onlinkandenrich={(record) => void link(source, record, true)}
 		onnotamatch={(record) => void notAMatch(source, record)}
 	/>
 {/snippet}
@@ -189,7 +211,11 @@
 						{#if linkedTo(source)}
 							<p class="flex items-center gap-2 text-sm">
 								<LinkIcon class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-								<span class="min-w-0 break-words">Linked to {linkedTitles[source.provider]}</span>
+								<span class="min-w-0 break-words">
+									{linkedTitles[source.provider]
+										? `Linked to ${linkedTitles[source.provider]}`
+										: 'Linked by a shared id'}
+								</span>
 							</p>
 						{:else}
 							{#if known}

@@ -12,7 +12,6 @@
 	import { toast } from 'svelte-sonner';
 	import {
 		linkItemToRecord,
-		enrichItem,
 		compareItemSources,
 		findPossibleMatches,
 		listItemSources,
@@ -26,6 +25,7 @@
 	} from '$lib/api/client';
 	import { networkAwareError } from '$lib/api/errors';
 	import { announceApplied } from '$lib/undo-enrichment';
+	import { enrichAndAnnounce } from '$lib/enrich-item';
 	import CombinedReviewDialog from '$lib/components/combined-review-dialog.svelte';
 	import IconButton from '$lib/components/icon-button.svelte';
 	import LinkRecordDialog from '$lib/components/link-record-dialog.svelte';
@@ -42,11 +42,11 @@
 		canCombine,
 		canSuggest,
 		enrichLabel,
-		enrichSummary,
 		fieldsToUpdate,
 		gaveFields,
 		linkedTo,
 		relatedLabel,
+		sourceSteps,
 		updateLine,
 		withLink,
 		withoutLink,
@@ -127,6 +127,18 @@
 		)
 	);
 	const linkedLabels = $derived(sources.filter(linkedTo).map((source) => source.provider_label));
+
+	const uid = $props.id();
+
+	// What to do next, in the order the item needs it: with nothing linked, finding a match leads;
+	// once linked, filling in does. Each says what it does, so they are not guessed apart.
+	const steps = $derived(
+		sourceSteps({
+			linked: linkedLabels.length > 0,
+			combine: canCombine(sources),
+			unlinked: sources.some((source) => !linkedTo(source))
+		})
+	);
 	const linkable = $derived(offered.filter((group) => group.records.length === 1));
 
 	// What the sources without a link hold under the item's name. A name alone cannot settle a
@@ -134,6 +146,7 @@
 	let possible = $state<LookupGroupResponse[] | null>(null);
 	let lookingForPossible = $state(false);
 	let linkingPossible = $state<string | null>(null);
+	let enrichingPossible = $state<string | null>(null);
 	let ruling = $state<string | null>(null);
 
 	// Only the latest read may land, so changing the type quickly cannot show an old type's sources.
@@ -241,21 +254,37 @@
 			.filter((group) => group.failure || group.records.length > 0);
 	}
 
-	async function linkPossible(group: LookupGroupResponse, record: CandidateResponse) {
-		linkingPossible = record.external_id;
+	/** Link a possible match; with `enrich`, fill the item's empty fields from it at once too. */
+	async function linkPossible(
+		group: LookupGroupResponse,
+		record: CandidateResponse,
+		enrich = false
+	) {
+		if (enrich && enriching) return;
+		const id = nodeId;
+		if (enrich) enrichingPossible = record.external_id;
+		else linkingPossible = record.external_id;
 		const result = await linkItemToRecord({
-			path: { item_id: nodeId, provider: group.provider },
+			path: { item_id: id, provider: group.provider },
 			body: { external_id: record.external_id }
 		});
 		linkingPossible = null;
-		if (result.error || !result.data) {
+		// Gone to another item meanwhile: the link stands, but nothing more is done here.
+		if (id !== nodeId || result.error || !result.data) {
+			enrichingPossible = null;
+			if (id !== nodeId) return;
 			const { title, description } = networkAwareError(result);
 			toast.error(title, { description });
 			return;
 		}
 		sources = withLink(sources, group.provider, result.data);
-		possible = (possible ?? []).filter((one) => one.provider !== group.provider);
 		toast.success(`Linked to ${record.title} at ${group.provider_label}`);
+		// The pressed button shows the work until it is done, then the source's group goes.
+		if (enrich) {
+			await enrichNow(id);
+			enrichingPossible = null;
+		}
+		possible = (possible ?? []).filter((one) => one.provider !== group.provider);
 		if (canSuggest(sources)) void suggest();
 	}
 
@@ -300,31 +329,15 @@
 	 * Fill the item's empty fields from every source that is certain, with one click. What is not
 	 * certain, or a value the item already holds, is left for the review.
 	 */
-	async function enrichNow() {
-		const id = nodeId;
+	async function enrichNow(id = nodeId) {
+		if (enriching) return;
 		enriching = true;
-		const result = await enrichItem({ path: { item_id: id } });
-		enriching = false;
-		if (id !== nodeId) return;
-		if (result.error || !result.data) {
-			const { title, description } = networkAwareError(result);
-			toast.error(title, { description });
-			return;
-		}
-		// It may have matched sources, so what is shown and what each gave are read again.
-		handleChanged();
-		const words = enrichSummary(result.data, sources);
-		if (result.data.outcome === 'filled') {
-			announceApplied(id, result.data.applied.length, result.data.group_id, handleChanged, {
-				...words,
-				onReview: review
-			});
-			return;
-		}
-		toast.info(words.title, {
-			description: words.description,
-			cancel: { label: 'Review', onClick: review }
+		await enrichAndAnnounce(id, sources, {
+			onChanged: () => id === nodeId && handleChanged(),
+			onReview: review,
+			shown: () => id === nodeId
 		});
+		enriching = false;
 	}
 
 	function handleChanged() {
@@ -516,27 +529,54 @@
 							{updateLine(toUpdate)}
 						</p>
 					{/if}
-					<div class="mt-3 flex flex-wrap items-center gap-2">
-						<Button
-							size="sm"
-							class="pointer-coarse:min-h-11"
-							aria-disabled={enriching}
-							onclick={() => !enriching && void enrichNow()}
-						>
-							<WandSparkles class="size-4" aria-hidden="true" />
-							{enriching ? 'Enriching…' : 'Enrich'}
-						</Button>
-						{#if canCombine(sources)}
-							<Button
-								variant="outline"
-								size="sm"
-								class="pointer-coarse:min-h-11"
-								onclick={() => (combinedOpen = true)}
-							>
-								Fill in from all sources
-							</Button>
-						{/if}
-					</div>
+					<ul class="mt-3 space-y-2" aria-label="What to do next">
+						{#each steps as step, index (step.action)}
+							{const line = $derived(`${uid}-${step.action}`)}
+							<li class="flex flex-wrap items-center gap-x-3 gap-y-1">
+								{#if step.action === 'enrich'}
+									<Button
+										variant={index === 0 ? 'default' : 'outline'}
+										size="sm"
+										class="pointer-coarse:min-h-11"
+										aria-describedby={line}
+										aria-disabled={enriching || enrichingPossible !== null}
+										onclick={() => !enriching && !enrichingPossible && void enrichNow()}
+									>
+										<WandSparkles class="size-4" aria-hidden="true" />
+										{enriching ? 'Enriching…' : 'Enrich'}
+									</Button>
+								{:else if step.action === 'fill'}
+									<Button
+										variant={index === 0 ? 'default' : 'outline'}
+										size="sm"
+										class="pointer-coarse:min-h-11"
+										aria-describedby={line}
+										onclick={() => (combinedOpen = true)}
+									>
+										Fill in from all sources
+									</Button>
+								{:else}
+									<Button
+										variant={index === 0 ? 'default' : 'outline'}
+										size="sm"
+										class="pointer-coarse:min-h-11"
+										aria-describedby={line}
+										aria-disabled={lookingForPossible}
+										onclick={() => !lookingForPossible && void findPossible()}
+									>
+										{lookingForPossible
+											? 'Looking…'
+											: possible === null
+												? 'Look for possible matches'
+												: 'Look again'}
+									</Button>
+								{/if}
+								<p id={line} class="min-w-0 flex-1 basis-48 text-xs text-muted-foreground">
+									{step.line}
+								</p>
+							</li>
+						{/each}
+					</ul>
 					{#if canSuggest(sources)}
 						<div class="mt-3 flex flex-wrap items-center gap-2">
 							{#if linkable.length > 1}
@@ -559,20 +599,7 @@
 						</div>
 					{/if}
 					{#if sources.some((source) => !linkedTo(source))}
-						<div class="mt-3 space-y-3">
-							<Button
-								variant="outline"
-								size="sm"
-								class="pointer-coarse:min-h-11"
-								aria-disabled={lookingForPossible}
-								onclick={() => !lookingForPossible && void findPossible()}
-							>
-								{lookingForPossible
-									? 'Looking…'
-									: possible === null
-										? 'Look for possible matches'
-										: 'Look again'}
-							</Button>
+						<div class="mt-3 space-y-3 empty:hidden">
 							{#if possible !== null && possible.length === 0}
 								<p class="text-xs text-muted-foreground">
 									Nothing at your other sources shares this name.
@@ -596,8 +623,11 @@
 											}))}
 											source={group.provider_label}
 											linking={linkingPossible}
+											enriching={enrichingPossible}
 											{ruling}
+											disabled={enriching}
 											onlink={(record) => void linkPossible(group, record)}
+											onlinkandenrich={(record) => void linkPossible(group, record, true)}
 											onnotamatch={(record) => void notAMatch(group, record)}
 										/>
 									{/if}

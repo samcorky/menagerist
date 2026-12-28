@@ -46,6 +46,40 @@ export function canCombine(sources: ItemSourceResponse[]): boolean {
 	return sources.filter(linkedTo).length > 1;
 }
 
+export type SourceStep = { action: 'enrich' | 'fill' | 'look'; line: string };
+
+/**
+ * An item's source actions in the order it needs them, each with a line saying what it does. With
+ * nothing linked, looking for a match leads: Enrich can then only link by an id the item holds.
+ */
+export function sourceSteps({
+	linked,
+	combine,
+	unlinked
+}: {
+	/** Whether the item is linked at any source. */
+	linked: boolean;
+	/** Whether it is linked at two or more, to fill in from side by side. */
+	combine: boolean;
+	/** Whether a source is still without a link. */
+	unlinked: boolean;
+}): SourceStep[] {
+	if (!linked)
+		return [
+			{ action: 'look', line: 'Search your sources by name' },
+			{
+				action: 'enrich',
+				line: 'Links where an id the item holds, such as an ISBN, settles it, then fills empty fields'
+			}
+		];
+	const steps: SourceStep[] = [
+		{ action: 'enrich', line: 'Fills empty fields from your linked sources' }
+	];
+	if (combine) steps.push({ action: 'fill', line: 'Choose each field from every linked source' });
+	if (unlinked) steps.push({ action: 'look', line: 'Search your other sources by name' });
+	return steps;
+}
+
 /** Whether other records can be looked for: a link to go on, and a source still without one. */
 export function canSuggest(sources: ItemSourceResponse[]): boolean {
 	return sources.some(linkedTo) && !sources.every(linkedTo);

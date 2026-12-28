@@ -386,7 +386,7 @@ test('a newly created item is found at its sources, linked and filled in (#1149)
 	await request.delete(`/api/v1/nodes/${edges[0].target_id}`);
 });
 
-test('finding a new item at its sources offers Not a match and says what else is linked', async ({
+test('finding a new item at its sources offers Not a match, Link and enrich, and says what else is linked', async ({
 	page,
 	request
 }) => {
@@ -403,21 +403,29 @@ test('finding a new item at its sources offers Not a match and says what else is
 		url: null
 	});
 	const ruledOut: unknown[] = [];
+	const source = (provider: string, label: string, linked: boolean) => ({
+		provider,
+		provider_label: label,
+		kind: 'person',
+		kind_label: 'People',
+		link: linked
+			? {
+					external_id: `${provider}-1`,
+					kind: 'person',
+					fetched_at: '2026-12-05T12:00:00Z',
+					applied_at: null
+				}
+			: null,
+		attribution: null,
+		website: null,
+		gave: [],
+		search_hint: null
+	});
+	// Once enriched, Wikidata is linked by a shared id as well.
+	let enrichedYet = false;
 	await page.route('**/enrichment/items/*/sources', (route) =>
 		route.fulfill({
-			json: [
-				{
-					provider: 'tmdb',
-					provider_label: 'TMDB',
-					kind: 'person',
-					kind_label: 'People',
-					link: null,
-					attribution: null,
-					website: null,
-					gave: [],
-					search_hint: null
-				}
-			]
+			json: [source('tmdb', 'TMDB', enrichedYet), source('wikidata', 'Wikidata', enrichedYet)]
 		})
 	);
 	await page.route('**/enrichment/items/*/search', (route) =>
@@ -455,15 +463,53 @@ test('finding a new item at its sources offers Not a match and says what else is
 	await page.getByRole('button', { name: `Create “${name}” as ${person.label}` }).click();
 
 	const dialog = page.getByRole('dialog', { name: `Find “${name}” at your sources` });
+	const tmdb = dialog.getByRole('region', { name: 'TMDB' });
 	// As on the item page: how many of your other items a record is on.
-	await expect(dialog.getByText('Also matched to 2 other items')).toBeVisible();
-	await dialog.getByRole('button', { name: `${name} Jr at TMDB is not a match` }).click();
-	await expect(dialog.getByText(`${name} Jr`, { exact: true })).toHaveCount(0);
-	await expect(dialog.getByText(name, { exact: true })).toBeVisible();
+	await expect(tmdb.getByText('Also matched to 2 other items')).toBeVisible();
+	await tmdb.getByRole('button', { name: `${name} Jr at TMDB is not a match` }).click();
+	await expect(tmdb.getByText(`${name} Jr`, { exact: true })).toHaveCount(0);
+	await expect(tmdb.getByText(name, { exact: true })).toBeVisible();
 	expect(ruledOut).toEqual([expect.objectContaining({ provider: 'tmdb', external_id: 'tmdb-2' })]);
 	const shots = process.env.SHOTS_DIR;
 	if (shots)
 		await page.screenshot({
 			path: `${shots}/find-judge-${process.env.SHOTS_PHONE ? 'phone' : 'desktop'}.png`
 		});
+
+	// Link and enrich links the record, then fills the new item in at once, with Undo.
+	const asked: string[] = [];
+	await page.route('**/enrichment/items/*/links/*', (route) => {
+		asked.push('link');
+		return route.fulfill({
+			json: {
+				external_id: 'tmdb-1',
+				kind: 'person',
+				fetched_at: '2026-12-05T12:00:00Z',
+				applied_at: null
+			}
+		});
+	});
+	await page.route('**/enrichment/items/*/enrich', (route) => {
+		asked.push('enrich');
+		enrichedYet = true;
+		return route.fulfill({
+			json: {
+				outcome: 'filled',
+				linked: ['wikidata'],
+				applied: ['born'],
+				skipped: [],
+				filled_by: { tmdb: 1 },
+				review: {},
+				group_id: '00000000-0000-7000-8000-0000000000a2'
+			}
+		});
+	});
+	await tmdb.getByRole('button', { name: `Link and enrich ${name} at TMDB` }).click();
+	await expect(tmdb.getByText(`Linked to ${name}`)).toBeVisible();
+	// What Enrich linked by a shared id is shown linked, with nothing left to pick there.
+	const wikidata = dialog.getByRole('region', { name: 'Wikidata' });
+	await expect(wikidata.getByText('Linked by a shared id')).toBeVisible();
+	await expect(wikidata.getByRole('button', { name: /^Link / })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+	expect(asked).toEqual(['link', 'enrich']);
 });
