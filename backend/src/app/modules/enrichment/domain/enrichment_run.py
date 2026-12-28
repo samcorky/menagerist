@@ -50,6 +50,7 @@ class MadeLink:
     """A link a run made, kept so the run can be undone.
 
     `made_at` is when it was made; a run from before that was kept has none.
+    `because` says why, when sources agreeing on the item made it.
     """
 
     link_id: uuid.UUID
@@ -57,6 +58,7 @@ class MadeLink:
     external_id: str
     title: str
     made_at: datetime | None = None
+    because: str = ""
 
 
 @dataclass(frozen=True, kw_only=True)

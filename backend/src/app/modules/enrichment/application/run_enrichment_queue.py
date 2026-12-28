@@ -211,6 +211,7 @@ class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
                     external_id=made.external_id,
                     title=made.title,
                     made_at=datetime.now(UTC),
+                    because=made.because,
                 )
                 for made in outcome.linked
             )

@@ -1,7 +1,13 @@
 """Telling which search result is surely the item."""
 
 from app.modules.enrichment.domain.conversion import TargetKind
-from app.modules.enrichment.domain.name_match import certain_by_name, year_of
+from app.modules.enrichment.domain.name_match import (
+    agreeing,
+    certain_by_name,
+    id_words,
+    same_name,
+    year_of,
+)
 from app.modules.enrichment.domain.provider import Candidate
 from app.modules.enrichment.domain.review import FieldInfo
 
@@ -119,3 +125,115 @@ def test_two_results_with_the_name_and_year_are_not_certain() -> None:
 def test_no_results_are_not_certain() -> None:
     """There is nothing to be sure of."""
     assert certain_by_name([], "Dune", "1984", {"imdb:tt1"}) is None
+
+
+NAME = "Jennifer Runyon"
+
+
+def _person(source: str, *ids: str, title: str = NAME) -> Candidate:
+    return _film(f"{source}-1", title, ids=ids)
+
+
+def test_two_sources_with_one_result_each_sharing_an_id_agree() -> None:
+    """The IMDb id both state settles who this is."""
+    tmdb = _person("tmdb", "imdb:nm0001687", "tmdb:123")
+    wiki = _person("wiki", "imdb:nm0001687", "wikidata:Q1")
+
+    agreement = agreeing(NAME, {"tmdb": [tmdb], "wikidata": [wiki], "viaf": []})
+
+    assert agreement is not None
+    assert agreement.candidates == {"tmdb": tmdb, "wikidata": wiki}
+    assert agreement.identifier == "imdb:nm0001687"
+
+
+def test_a_source_with_several_results_does_not_agree() -> None:
+    """A person has to choose among them."""
+    one = _person("tmdb", "imdb:nm1")
+    found = {
+        "tmdb": [one, _person("tmdb", "imdb:nm2")],
+        "wiki": [_person("w", "imdb:nm1")],
+    }
+
+    assert agreeing(NAME, found) is None
+
+
+def test_a_result_named_otherwise_does_not_agree() -> None:
+    """Exactly the item's name, bar case, accents and punctuation."""
+    found = {
+        "tmdb": [_person("tmdb", "imdb:nm1", title="Jennifer Runyon Jr")],
+        "wiki": [_person("wiki", "imdb:nm1")],
+    }
+
+    assert agreeing(NAME, found) is None
+
+
+def test_results_with_no_shared_id_do_not_agree() -> None:
+    """One result each, named alike, is still two namesakes until an id ties them."""
+    found = {"tmdb": [_person("tmdb", "imdb:nm1")], "wiki": [_person("wiki", "viaf:9")]}
+
+    assert agreeing(NAME, found) is None
+
+
+def test_results_whose_ids_disagree_do_not_agree() -> None:
+    """Two share one id but state different ids in another scheme."""
+    found = {
+        "tmdb": [_person("tmdb", "imdb:nm1", "viaf:1")],
+        "wiki": [_person("wiki", "imdb:nm1", "viaf:2")],
+    }
+
+    assert agreeing(NAME, found) is None
+
+
+def test_only_the_sources_that_share_an_id_are_in_the_agreement() -> None:
+    """A third source's lone result with nothing in common is left out."""
+    found = {
+        "tmdb": [_person("tmdb", "imdb:nm1")],
+        "wiki": [_person("wiki", "imdb:nm1")],
+        "viaf": [_person("viaf", "viaf:7")],
+    }
+
+    agreement = agreeing(NAME, found)
+
+    assert agreement is not None
+    assert agreement.candidates.keys() == {"tmdb", "wiki"}
+
+
+def test_a_name_is_compared_without_case_accents_or_punctuation() -> None:
+    """And never matches when there is nothing left of it."""
+    assert same_name("JENNIFER  RUNYÓN.", NAME)
+    assert not same_name("...", "!!")
+    assert not same_name("Jennifer Runyan", NAME)
+
+
+def test_an_id_is_worded_as_a_collector_knows_its_scheme() -> None:
+    """A scheme with no known name is shown in capitals."""
+    assert id_words("imdb:nm0001687") == "IMDb nm0001687"
+    assert id_words("discogs:42") == "DISCOGS 42"
+
+
+def test_two_pairs_agreeing_on_two_people_agree_on_nothing() -> None:
+    """Whether they name the same scheme or not."""
+    same = {
+        "a": [_person("a", "imdb:nm1")],
+        "b": [_person("b", "imdb:nm1")],
+        "c": [_person("c", "imdb:nm2")],
+        "d": [_person("d", "imdb:nm2")],
+    }
+    apart = {**same, "c": [_person("c", "viaf:9")], "d": [_person("d", "viaf:9")]}
+
+    assert agreeing(NAME, same) is None
+    assert agreeing(NAME, apart) is None
+
+
+def test_results_joined_through_different_ids_are_one_group() -> None:
+    """A and B share an IMDb id, B and C a VIAF one: all three agree."""
+    found = {
+        "a": [_person("a", "imdb:nm1")],
+        "b": [_person("b", "imdb:nm1", "viaf:9")],
+        "c": [_person("c", "viaf:9")],
+    }
+
+    agreement = agreeing(NAME, found)
+
+    assert agreement is not None
+    assert agreement.candidates.keys() == {"a", "b", "c"}

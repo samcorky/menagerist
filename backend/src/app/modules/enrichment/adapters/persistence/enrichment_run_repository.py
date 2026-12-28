@@ -117,6 +117,7 @@ def _result(result: ItemResult) -> dict[str, Any]:
                 "external_id": made.external_id,
                 "title": made.title,
                 "made_at": None if made.made_at is None else made.made_at.isoformat(),
+                "because": made.because,
             }
             for made in result.linked
         ],
@@ -165,6 +166,7 @@ def _to_domain(model: EnrichmentRunModel) -> EnrichmentRun:
                             if made.get("made_at")
                             else None
                         ),
+                        because=made.get("because", ""),
                     )
                     for made in r["linked"]
                 ),

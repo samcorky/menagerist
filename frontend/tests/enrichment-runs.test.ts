@@ -114,7 +114,8 @@ describe('madeLinks', () => {
 						provider: 'wikidata',
 						external_id: 'Q1',
 						title: 'Dune',
-						made_at: '2026-12-05T12:00:03Z'
+						made_at: '2026-12-05T12:00:03Z',
+						because: 'TMDB and Wikidata agree: IMDb nm1'
 					},
 					{ provider: 'open_library', external_id: 'OL1', title: 'Dune' }
 				]),
@@ -130,7 +131,8 @@ describe('madeLinks', () => {
 				provider: 'wikidata',
 				externalId: 'Q1',
 				title: 'Dune',
-				madeAt: '2026-12-05T12:00:03Z'
+				madeAt: '2026-12-05T12:00:03Z',
+				because: 'TMDB and Wikidata agree: IMDb nm1'
 			},
 			{
 				key: 'i1:open_library',
@@ -138,7 +140,8 @@ describe('madeLinks', () => {
 				provider: 'open_library',
 				externalId: 'OL1',
 				title: 'Dune',
-				madeAt: null
+				madeAt: null,
+				because: ''
 			},
 			{
 				key: 'i3:wikidata',
@@ -146,7 +149,8 @@ describe('madeLinks', () => {
 				provider: 'wikidata',
 				externalId: 'Q3',
 				title: 'Emma',
-				madeAt: null
+				madeAt: null,
+				because: ''
 			}
 		]);
 	});

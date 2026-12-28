@@ -3603,3 +3603,13 @@ A timeline can be split into lanes (#143): one per person who signed, artist see
 **Why.** A fill run asks first because it links first, and a link it made by itself is worth a look before its values are written. An enrich run makes no links: it fills what a person's own links already vouch for, as Enrich does item by item, and one Undo for the run keeps that safe at scale. Linking stays the link run's work, so the two are not one button doing two things.
 
 **Not done.** Covers (`cover=False`): a cover stays a per-item choice, as for a fill run.
+
+## Sources that agree on an item link it (2026-12-28)
+
+**Decision.** Linking on its own (`AutoLinkItem`, which a link run and Enrich use) goes by shared ids first, as before. Then, for each source it is still not matched to, bar those the ids left to choose or that failed, the item's name is searched (`link_by_agreement`, #1782). When two or more sources each find exactly one result, named as the item (ignoring case, accents and punctuation), that result's record is read for every id it states, and results sharing an id are joined. If they form exactly one group, they agree on who this is (`agreeing` in `name_match.py`): two pairs naming two people agree on nothing. The item is linked at each of them, with history recorded as for any link made on its own. A result stating an id that contradicts one the item's matches or fields hold, or another agreeing result's in the same scheme, stops the agreement. A record the person ruled out is never counted, and if one of the agreeing sources is linked or one of the records ruled out while the sources are asked, nothing is linked. A source that is busy or down is reported and waited for, as in the rest of a link run, and a failure here never loses the links already made by id. The run keeps why, as `because` on the link ("TMDB and Wikidata agree: IMDb nm0001687"), and the run page shows it, so these links are reviewed and undone like any other a run made.
+
+**Why.** A lone result with the item's name may be a namesake, so a name alone never links (the year rule in `certain_by_name` is Enrich's only exception). Two independent sources each finding one record of that name, and those records naming the same IMDb or VIAF entry, is the evidence a person would look for before pressing Link.
+
+**Overnight.** The scheduled check already queues a fill run over each person's items, unlinked ones of types with sources included, and every item a fill run works is linked first through `AutoLinkItem`. So each pass applies this rule too, within `MAX_RUN_ITEMS` a person, leaving items checked in the last six days, and pausing on a busy source.
+
+**Not done.** Marking an agreeing candidate among several in Possible matches is left for a follow-up.

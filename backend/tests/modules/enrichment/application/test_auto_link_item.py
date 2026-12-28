@@ -1,6 +1,7 @@
 """Linking one item on its own wherever a shared id leaves no doubt."""
 
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import NoReturn
 
@@ -55,6 +56,7 @@ from app.modules.enrichment.domain.errors import (
 )
 from app.modules.enrichment.domain.link_history import LinkAction, Origin
 from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
+from app.modules.enrichment.domain.rejected_match import RejectedMatch
 from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
 from app.modules.enrichment.domain.type_source import TypeSource
 from app.modules.enrichment.ports.item_types import ItemType, TypeRef
@@ -113,6 +115,7 @@ class _World:
         item_types = InMemoryItemTypes()
         item_types.add_type(ALICE.id, PERSON)
         item_types.add_item(ALICE.id, ITEM, ItemType(type=PERSON))
+        self.item_types = item_types
         self.use_case = AutoLinkItem(
             create_in_memory_enrichment_uow(self.repos),
             InMemoryAccessGuard(),
@@ -294,3 +297,189 @@ async def test_a_busy_source_says_how_long_to_leave_it(at: str) -> None:
     outcome = await world.run()
 
     assert (outcome.failed, outcome.wait) == ((("books", "Books is busy."),), 7)
+
+
+def named(key: str, record: str, name: str, *ids: str) -> InMemoryEnrichmentProvider:
+    """A people source whose one record carries a name and ids."""
+    info = ProviderInfo(
+        key=key, label=key.title(), kinds=(RecordKind(key="person", label="People"),)
+    )
+    provider = InMemoryEnrichmentProvider(info, {"person": {record: (name, {})}})
+    provider.identifiers[record] = ids
+    return provider
+
+
+async def test_an_item_is_linked_where_its_sources_agree_on_who_it_is() -> None:
+    """One result each, named as the item, sharing an IMDb id (#1782)."""
+    world = _World(
+        named("tmdb", "t1", "Frank", "imdb:nm1", "tmdb:1"),
+        named("wikidata", "Q1", "frank", "imdb:nm1"),
+    )
+
+    outcome = await world.run()
+
+    links = await world.links()
+    assert (links["tmdb"].external_id, links["wikidata"].external_id) == ("t1", "Q1")
+    assert {made.because for made in outcome.linked} == {
+        "Tmdb and Wikidata agree: IMDb nm1"
+    }
+    history = world.repos.history
+    assert isinstance(history, InMemoryLinkHistory)
+    assert [entry.action for entry, _ in history.recorded] == [LinkAction.ADDED] * 2
+
+
+async def test_a_record_the_person_ruled_out_is_never_linked_by_agreement() -> None:
+    """With it gone, one source alone cannot agree."""
+    world = _World(
+        named("tmdb", "t1", "Frank", "imdb:nm1"),
+        named("wikidata", "Q1", "Frank", "imdb:nm1"),
+    )
+    await world.repos.rejections.add(
+        RejectedMatch.create(ALICE.id, ITEM, "tmdb", "person", "t1", "Frank")
+    )
+
+    outcome = await world.run()
+
+    assert outcome.linked == ()
+    assert await world.links() == {}
+
+
+async def test_sources_that_do_not_agree_leave_the_item_unlinked() -> None:
+    """Nothing in common, or only one source to ask, links nothing."""
+    apart = _World(
+        named("tmdb", "t1", "Frank", "imdb:nm1"),
+        named("wikidata", "Q1", "Frank", "imdb:nm2"),
+    )
+    alone = _World(named("tmdb", "t1", "Frank", "imdb:nm1"))
+
+    assert (await apart.run()).linked == ()
+    assert (await alone.run()).linked == ()
+
+
+async def test_an_item_with_no_name_type_or_values_is_not_searched() -> None:
+    """There is nothing to agree on."""
+    sources = (
+        named("tmdb", "t1", "", "imdb:nm1"),
+        named("wikidata", "Q1", "", "imdb:nm1"),
+    )
+    nameless = _World(*sources)
+    nameless.values.add(ALICE.id, ITEM, replace(snapshot(), name=" "))
+    hidden = _World(*sources)
+    hidden.values.add(BOB.id, ITEM, snapshot())
+    untyped = _World(*sources)
+    untyped.item_types.add_item(ALICE.id, ITEM, ItemType(type=None))
+
+    for world in (nameless, hidden, untyped):
+        assert (await world.run()).linked == ()
+    assert sources[0].calls == 0
+
+
+async def test_a_source_linked_while_the_others_were_searched_stops_the_agreement() -> (
+    None
+):
+    """The agreement rested on it, so nothing is linked; the person's pick stands."""
+    tmdb = named("tmdb", "t1", "Frank", "imdb:nm1")
+    world = _World(tmdb, named("wikidata", "Q1", "Frank", "imdb:nm1"))
+    search = tmdb.search
+
+    async def linked_by_hand(kind: str, text: str, **options: int) -> object:
+        await world.match("tmdb", "mine")
+        return await search(kind, text, **options)
+
+    tmdb.search = linked_by_hand  # type: ignore[method-assign, assignment]
+
+    outcome = await world.run()
+
+    assert outcome.linked == ()
+    assert set(await world.links()) == {"tmdb"}
+
+
+async def test_a_record_ruled_out_while_the_sources_were_asked_stops_it() -> None:
+    """Even one the other source agreed with."""
+    tmdb = named("tmdb", "t1", "Frank", "imdb:nm1")
+    world = _World(tmdb, named("wikidata", "Q1", "Frank", "imdb:nm1"))
+    fetch = tmdb.fetch
+
+    async def ruled_out_meanwhile(kind: str, external_id: str) -> object:
+        await world.repos.rejections.add(
+            RejectedMatch.create(ALICE.id, ITEM, "tmdb", "person", "t1", "Frank")
+        )
+        return await fetch(kind, external_id)
+
+    tmdb.fetch = ruled_out_meanwhile  # type: ignore[method-assign, assignment]
+
+    assert (await world.run()).linked == ()
+
+
+async def test_ids_a_record_states_count_though_its_search_result_lacks_them() -> None:
+    """A source's search gives only its own id; the record names the IMDb one."""
+    tmdb = named("tmdb", "t1", "Frank", "imdb:nm1")
+    search = tmdb.search
+
+    async def own_id_only(kind: str, text: str, **options: int) -> object:
+        return [
+            replace(found, identifiers=("tmdb:1",))
+            for found in await search(kind, text, **options)
+        ]
+
+    tmdb.search = own_id_only  # type: ignore[method-assign, assignment]
+    world = _World(tmdb, named("wikidata", "Q1", "Frank", "imdb:nm1"))
+
+    outcome = await world.run()
+
+    assert {made.provider for made in outcome.linked} == {"tmdb", "wikidata"}
+
+
+async def test_an_id_in_the_items_fields_that_contradicts_stops_it() -> None:
+    """The item's own IMDb id says it is someone else."""
+    world = _World(
+        named("tmdb", "t1", "Frank", "imdb:nm0000001"),
+        named("wikidata", "Q1", "Frank", "imdb:nm0000001"),
+    )
+    world.values.add(ALICE.id, ITEM, snapshot(imdb="nm0000005"))
+
+    assert (await world.run()).linked == ()
+
+
+async def test_a_source_that_is_busy_or_down_is_reported_and_waited_for() -> None:
+    """Not taken as having found nothing."""
+    busy = named("tmdb", "t1", "Frank", "imdb:nm1")
+    down = named("wikidata", "Q1", "Frank", "imdb:nm1")
+
+    async def refuse(kind: str, text: str, **options: int) -> NoReturn:
+        raise ProviderBusyError("Tmdb is busy.", retry_after=7)
+
+    async def gone(kind: str, external_id: str) -> NoReturn:
+        raise ProviderUnavailableError("Wikidata is down.")
+
+    busy.search = refuse  # type: ignore[method-assign]
+    down.fetch = gone  # type: ignore[method-assign]
+    world = _World(busy, down)
+
+    outcome = await world.run()
+
+    assert outcome.linked == ()
+    assert set(outcome.failed) == {
+        ("tmdb", "Tmdb is busy."),
+        ("wikidata", "Wikidata is down."),
+    }
+    assert outcome.wait == 7
+
+
+async def test_a_failure_while_agreeing_keeps_the_links_made_by_id() -> None:
+    """They are saved by then, so the run can still undo them."""
+    films = source("films", {"p1": ("imdb:nm1",)})
+    books = source("books", {"A1": ("imdb:nm1",)})
+    other = named("wiki", "Q1", "Frank", "viaf:1")
+
+    async def broken(kind: str, text: str, **options: int) -> NoReturn:
+        raise RuntimeError("parse error")
+
+    other.search = broken  # type: ignore[method-assign]
+    # Two sources left to search by name, so the agreement step is reached.
+    world = _World(films, books, other, named("music", "m1", "Frank", "isni:1"))
+    await world.match("films", "p1", "imdb:nm1")
+
+    outcome = await world.run()
+
+    assert [made.provider for made in outcome.linked] == ["books"]

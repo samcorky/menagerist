@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.enrichment.application.ask_by_ids import Answer, Busy, Target
+from app.modules.enrichment.application.match_by_name import link_by_agreement
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.record_link_history import record_link
 from app.modules.enrichment.application.suggest_item_matches import ask_for_item
@@ -51,6 +52,8 @@ class LinkedRecord:
     provider: str
     external_id: str
     title: str
+    # Set when it was linked because sources agreed, in words for a person.
+    because: str = ""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -122,6 +125,10 @@ class AutoLinkItem(
             )
         read, choose, failed, wait = await _read_certain(wanted, answers)
         linked = await self._save(command.item_id, read, actor) if read else ()
+        agreed = await self._agreed(command.item_id, actor, choose, failed)
+        linked = (*linked, *agreed.linked)
+        failed = (*failed, *agreed.failed)
+        wait = max((w for w in (wait, agreed.wait) if w is not None), default=None)
         logger.debug("item auto linked", item_id=command.item_id, links=len(linked))
         return ItemLinkOutcome(
             item_id=command.item_id,
@@ -129,6 +136,57 @@ class AutoLinkItem(
             choose=choose,
             failed=failed,
             wait=wait,
+        )
+
+    async def _agreed(
+        self,
+        item_id: uuid.UUID,
+        actor: Actor,
+        choose: tuple[str, ...],
+        failed: tuple[tuple[str, str], ...],
+    ) -> ItemLinkOutcome:
+        """Link where sources agree on the item, bar those its ids left in doubt.
+
+        The links by id are saved by then, so a failure here is logged and left: it
+        must not lose them from the outcome.
+        """
+        scope = self.scope(actor)
+        try:
+            item = await self._item_values.get(item_id, scope=scope)
+            if item is None:
+                return ItemLinkOutcome(item_id=item_id)
+            agreed = await link_by_agreement(
+                self._uow,
+                self._registry,
+                self._settings,
+                self._item_types,
+                item_id,
+                item,
+                actor,
+                scope,
+                skip={*choose, *(source for source, _ in failed)},
+            )
+        except Exception as error:
+            logger.warning(
+                "linking by agreement failed",
+                item_id=item_id,
+                error=type(error).__name__,
+            )
+            return ItemLinkOutcome(item_id=item_id)
+        return ItemLinkOutcome(
+            item_id=item_id,
+            linked=tuple(
+                LinkedRecord(
+                    link_id=made.link_id,
+                    provider=made.provider,
+                    external_id=made.external_id,
+                    title=made.title,
+                    because=made.because,
+                )
+                for made in agreed.links
+            ),
+            failed=agreed.failed,
+            wait=agreed.wait,
         )
 
     async def _save(
