@@ -122,6 +122,7 @@ async def create_edge_type(
     "/{edge_type_id}",
     response_model=EdgeTypeResponse,
     operation_id="get_edge_type",
+    openapi_extra={"x-caller": "API clients reading one connection type."},
     responses={
         **conditional_get_responses(),
         **error_response(

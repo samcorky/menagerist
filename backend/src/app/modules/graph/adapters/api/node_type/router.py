@@ -35,7 +35,6 @@ from app.modules.graph.adapters.api.dependencies import (
     get_list_attribute_values_use_case,
     get_list_node_types_use_case,
     get_list_shared_subtype_fields_use_case,
-    get_list_subtypes_use_case,
     get_list_type_history_use_case,
     get_plan_parent_change_use_case,
     get_promote_subtype_field_use_case,
@@ -84,7 +83,6 @@ from app.modules.graph.application.list_shared_subtype_fields import (
     ListSharedSubtypeFields,
     ListSharedSubtypeFieldsQuery,
 )
-from app.modules.graph.application.list_subtypes import ListSubtypes, ListSubtypesQuery
 from app.modules.graph.application.list_type_history import (
     ListTypeHistory,
     ListTypeHistoryQuery,
@@ -162,6 +160,7 @@ async def create_node_type(
     "/{node_type_id}",
     response_model=NodeTypeResponse,
     operation_id="get_node_type",
+    openapi_extra={"x-caller": "API clients reading one item type."},
     responses={
         **conditional_get_responses(),
         **error_response(
@@ -201,43 +200,6 @@ async def list_node_types(
     """List node types, by id unless sorted."""
     result = await use_case.handle(
         ListNodeTypesQuery(
-            after=page.cursor,
-            limit=page.limit,
-            sort=page.first_sort,
-            order=page.first_order,
-            then_by=page.then_by,
-            q=page.q,
-        ),
-        actor,
-    )
-    set_page_headers(request, response, result)
-    return [NodeTypeResponse.from_domain(nt) for nt in result.items]
-
-
-@router.get(
-    "/{node_type_id}/subtypes",
-    response_model=list[NodeTypeResponse],
-    operation_id="list_subtypes",
-    responses={
-        **paging_responses("Subtypes"),
-        **error_response(
-            NodeTypeNotFoundError,
-            detail="NodeType 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
-        ),
-    },
-)
-async def list_subtypes(
-    node_type_id: NodeTypeId,
-    use_case: Annotated[ListSubtypes, Depends(get_list_subtypes_use_case)],
-    actor: Annotated[Actor, Depends(get_current_actor)],
-    request: Request,
-    response: Response,
-    page: Annotated[SearchPageParams[NodeTypeSort], Query()],
-) -> list[NodeTypeResponse]:
-    """List the subtypes of an item type, by id unless sorted."""
-    result = await use_case.handle(
-        ListSubtypesQuery(
-            node_type_id=node_type_id,
             after=page.cursor,
             limit=page.limit,
             sort=page.first_sort,

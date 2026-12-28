@@ -273,6 +273,7 @@ async def list_source_credits(
 @router.get(
     "/sources/{provider}/images/{ref}",
     operation_id="get_candidate_image",
+    openapi_extra={"x-caller": "The app, by the `image_url` the API returns."},
     response_class=Response,
     response_model=None,
     dependencies=[Depends(rate_limited(RateLimitBucket.THUMBNAILS))],

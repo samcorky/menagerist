@@ -13,8 +13,11 @@ The conventions follow the [IBM API Handbook](https://cloud.ibm.com/docs/api-han
 | Schema is current           | `poe check-schema`              | `openapi.json` out of step with the API                                          |
 | Breaking changes            | `api-breaking-changes` workflow | A removed or narrowed operation, field or status                                 |
 | **Style lint (this guide)** | `poe lint-schema`               | The IBM rules, with the divergences below                                        |
+| Every route has a caller    | `poe test-frontend`             | A route the app does not call and that does not say who does (`x-caller`)        |
 
 `poe lint-schema` runs in CI as "API schema style". Errors always fail, and every rule is now an error. Warnings are a ratchet for any rule added later at `warn`: [`scripts/api-lint/baseline.json`](../scripts/api-lint/baseline.json) records the count per rule, and a rule may not gain findings. After fixing some, run `poe lint-schema-baseline` and commit the lower counts. The ruleset is [`scripts/api-lint/.spectral.yaml`](../scripts/api-lint/.spectral.yaml); switching a rule off needs a reason in that file and, if it is a convention, a line here. An exception for a single schema or path goes under `overrides` in the same file, so the rule still guards everything else.
+
+**Callers.** Every route is called by the app through the generated client, or says on itself who calls it: `openapi_extra={"x-caller": "Prometheus."}`. That covers what the app reaches only by an address the API returns (pictures, downloads), outside callers (probes, Prometheus, browsers) and plain reads kept for API clients. `frontend/tests/api-callers.test.ts` fails on a route with neither, and on one with both. A route whose caller is still being built waits in that test's `PENDING`, with where it is built.
 
 When a rule goes over its baseline the failure also lists the new findings by rule and schema path. The baseline holds only counts, so "new" means a finding that is not in the committed `openapi.json` on `origin/main` (or `main`); if neither ref exists, as in a shallow clone, it lists every warning of the rules that went over instead, up to 40 lines. To see every finding, run the validator directly:
 

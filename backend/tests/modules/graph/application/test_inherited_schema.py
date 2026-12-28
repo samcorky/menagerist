@@ -26,7 +26,6 @@ from app.modules.graph.application.list_node_types import (
     ListNodeTypes,
     ListNodeTypesQuery,
 )
-from app.modules.graph.application.list_subtypes import ListSubtypes, ListSubtypesQuery
 from app.modules.graph.application.update_node import UpdateNode, UpdateNodeCommand
 from app.modules.graph.application.update_node_type import (
     UpdateNodeType,
@@ -144,18 +143,6 @@ async def test_list_reports_each_types_effective_schema() -> None:
         "year",
         "width",
     ]
-
-
-async def test_subtypes_are_listed_with_their_effective_schema() -> None:
-    """The subtype list reports what each subtype uses."""
-    _, repos = _uow()
-    parent, _ = await _memorabilia_and_poster(repos)
-
-    found = await ListSubtypes(repos, GUARD).handle(
-        ListSubtypesQuery(node_type_id=parent.id), SYSTEM_ACTOR
-    )
-
-    assert list(found.items[0].effective_schema["properties"]) == ["year", "width"]  # type: ignore[index]
 
 
 async def test_create_and_update_report_the_effective_schema_too() -> None:

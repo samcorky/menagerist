@@ -139,6 +139,7 @@ async def list_user_exports(
 @router.get(
     "/exports/{export_id}/download",
     operation_id="download_user_export",
+    openapi_extra={"x-caller": "The app's personal exports, by link."},
     response_class=Response,
     responses={
         **error_response(

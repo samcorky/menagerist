@@ -105,8 +105,6 @@ def test_other_user_gets_404_on_every_asset_route(world: _World) -> None:
     assert bob.get(f"{url}/content").status_code == 404
     assert bob.get(f"{url}/thumbnail").status_code == 404
     assert bob.patch(url, json={"filename": "mine"}).status_code == 404
-    assert bob.post(f"{url}/promote").status_code == 404
-    assert bob.post(f"{url}/orphan").status_code == 404
     assert bob.delete(f"{url}/attachments", params=body).status_code == 404
     assert bob.post(f"{url}/attachments/cover", json=body).status_code == 404
     assert bob.delete(f"{url}/attachments/cover", params=body).status_code == 404

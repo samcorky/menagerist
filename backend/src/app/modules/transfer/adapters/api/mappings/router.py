@@ -132,6 +132,7 @@ async def list_saved_mappings(
     "/{mapping_id}",
     response_model=SavedMappingResponse,
     operation_id="get_saved_mapping",
+    openapi_extra={"x-caller": "API clients reading one saved mapping."},
     responses={**conditional_get_responses(), **_NOT_FOUND},
 )
 async def get_saved_mapping(

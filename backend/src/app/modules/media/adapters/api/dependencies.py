@@ -29,8 +29,6 @@ from app.modules.media.application.detach_media import DetachMedia
 from app.modules.media.application.get_media import GetMedia
 from app.modules.media.application.get_media_location import GetMediaLocation
 from app.modules.media.application.list_node_media import ListNodeMedia
-from app.modules.media.application.orphan_media import OrphanMedia
-from app.modules.media.application.promote_media import PromoteMedia
 from app.modules.media.application.remove_media_location import RemoveMediaLocation
 from app.modules.media.application.set_media_cover import SetMediaCover
 from app.modules.media.application.set_media_set import SetMediaSet
@@ -125,27 +123,11 @@ def get_get_media_use_case(
     return GetMedia(repos, guard)
 
 
-def get_promote_media_use_case(
-    uow: Annotated[MediaUnitOfWork, Depends(get_media_uow)],
-    guard: Annotated[AccessGuard, Depends(get_access_guard)],
-    storage: Annotated[MediaStoragePort, Depends(get_media_storage)],
-) -> PromoteMedia:
-    return PromoteMedia(uow, guard, storage)
-
-
 def get_update_media_use_case(
     uow: Annotated[MediaUnitOfWork, Depends(get_media_uow)],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> UpdateMedia:
     return UpdateMedia(uow, guard)
-
-
-def get_orphan_media_use_case(
-    uow: Annotated[MediaUnitOfWork, Depends(get_media_uow)],
-    guard: Annotated[AccessGuard, Depends(get_access_guard)],
-    storage: Annotated[MediaStoragePort, Depends(get_media_storage)],
-) -> OrphanMedia:
-    return OrphanMedia(uow, guard, storage)
 
 
 def get_delete_media_use_case(

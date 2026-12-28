@@ -580,7 +580,6 @@ ALLOWED: dict[Route, str] = {
     ("GET", "/api/v1/node-types/{node_type_id}"): VOCABULARY,
     ("POST", "/api/v1/node-types"): VOCABULARY,
     ("PATCH", "/api/v1/node-types/{node_type_id}"): VOCABULARY,
-    ("GET", "/api/v1/node-types/{node_type_id}/subtypes"): VOCABULARY,
     ("POST", "/api/v1/node-types/{node_type_id}/parent/plan"): VOCABULARY,
     ("GET", "/api/v1/node-types/{node_type_id}/subtypes/fields"): VOCABULARY,
     ("POST", "/api/v1/node-types/{node_type_id}/subtypes/fields/{key}/promote"): (
@@ -1757,8 +1756,6 @@ SMART_DEFINITION: dict[str, Any] = {
     "v": 1,
     "where": {"op": "and", "children": [{"kind": "text", "q": "xenomorph"}]},
 }
-# Routes that only make sense on a staged (not yet attached) asset.
-STAGED_ONLY: set[Route] = {("POST", "/api/v1/media/{asset_id}/promote")}
 # Steps that only make sense for a run in another state than the waiting one.
 RUN_FOR: dict[Route, Callable[[Seed], str]] = {
     ("POST", "/api/v1/enrichment/runs/{run_id}/resume"): lambda s: s.paused_run,
@@ -1917,7 +1914,7 @@ def build_request(
     """Return the URL and `client.request` kwargs for a case, filled with A's ids."""
     path_names = re.findall(r"{(\w+)}", case.template)
     values = _fill(case, PATH_PARAMS, path_names, seed, "path")
-    if case.variant == "staged" or (case.method, case.template) in STAGED_ONLY:
+    if case.variant == "staged":
         values["asset_id"] = seed.staged
     _aim_at_run(case, values, seed)
     _aim_at_type_entry(case, values, seed)

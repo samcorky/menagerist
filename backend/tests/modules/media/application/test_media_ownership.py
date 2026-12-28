@@ -40,11 +40,6 @@ from app.modules.media.application.list_node_media import (
     ListNodeMedia,
     ListNodeMediaQuery,
 )
-from app.modules.media.application.orphan_media import OrphanMedia, OrphanMediaCommand
-from app.modules.media.application.promote_media import (
-    PromoteMedia,
-    PromoteMediaCommand,
-)
 from app.modules.media.application.set_media_cover import (
     SetMediaCover,
     SetMediaCoverCommand,
@@ -237,32 +232,6 @@ async def test_owner_can_delete_their_asset(world: World) -> None:
 
     assert await world.assets.get(asset.id, scope=ContentFilter.everyone()) is None
     assert (asset.id, "staged") not in world.storage._files
-
-
-async def test_promote_by_another_owner_changes_nothing(world: World) -> None:
-    """B cannot promote A's staged asset."""
-    asset = await _asset(world, ALICE)
-
-    with pytest.raises(MediaAssetNotFoundError):
-        await PromoteMedia(world.uow, POLICY, world.storage).handle(
-            PromoteMediaCommand(asset_id=asset.id), BOB
-        )
-
-    _no_writes(world)
-    assert asset.status is MediaStatus.STAGED
-
-
-async def test_orphan_by_another_owner_changes_nothing(world: World) -> None:
-    """B cannot orphan A's attached asset."""
-    asset = await _asset(world, ALICE, status=MediaStatus.ATTACHED)
-
-    with pytest.raises(MediaAssetNotFoundError):
-        await OrphanMedia(world.uow, POLICY, world.storage).handle(
-            OrphanMediaCommand(asset_id=asset.id), BOB
-        )
-
-    _no_writes(world)
-    assert asset.status is MediaStatus.ATTACHED
 
 
 # ── Attaching ──────────────────────────────────────────────────────────────────
