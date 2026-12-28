@@ -23,7 +23,7 @@
   "semanticCommitScope": "deps",
   "osvVulnerabilityAlerts": true,
   "dependencyDashboard": {
-    "header": "This issue lists Renovate updates and detected dependencies; the [Dependency Dashboard](https://docs.renovatebot.com/key-concepts/dashboard/) docs explain the layout.\n\n**How we use Renovate**\n\n- Updates are raised before 6am UTC on Saturday, Sunday and Monday. Security fixes are raised at any time and are never automerged.\n- Minor, patch and digest updates automerge once CI passes for GitHub Actions, pre-commit hooks, the compose test images and dev-only dependencies.\n- Major updates, runtime dependencies, the Postgres image, the Python and Node versions and lock file maintenance need a manual review.\n- Each rule in `.github/renovate.json` has a `description` that says why it exists.",
+    "header": "This issue lists Renovate updates and detected dependencies; the [Dependency Dashboard](https://docs.renovatebot.com/key-concepts/dashboard/) docs explain the layout.\n\n**How we use Renovate**\n\n- Updates are raised before 6am UTC on Saturday, Sunday and Monday. Security fixes are raised at any time and are never automerged.\n- Minor, patch and digest updates automerge once CI passes for GitHub Actions, pre-commit hooks, the compose test images and dev-only dependencies.\n- Major updates, runtime dependencies, the Postgres image, the Python and Node versions and lock file maintenance need a manual review. A new Postgres major is raised only once it is ticked here.\n- Each rule in `.github/renovate.json` has a `description` that says why it exists.",
     "footer": "To check that a rule matches, see \"Renovate\" in [CONTRIBUTING.md](https://github.com/samcorky/menagerist/blob/main/CONTRIBUTING.md).",
     "osvVulnerabilitySummary": "all"
   },
@@ -87,7 +87,21 @@
     },
     {
       "customType": "regex",
-      "description": "The Python floor in requires-python, so it moves with .python-version in one pull request",
+      "description": "The Python version in .python-version (CI, local tools and the image read it), in place of the pyenv manager, so it is dated by python.org's releases like the requires-python floors. It names major.minor only: uv installs the newest patch of it",
+      "managerFilePatterns": [
+        "/^\\.python-version$/"
+      ],
+      "matchStrings": [
+        "^(?<currentValue>\\d+\\.\\d+)\\s*$"
+      ],
+      "depNameTemplate": "python",
+      "datasourceTemplate": "python-version",
+      "extractVersionTemplate": "^(?<version>\\d+\\.\\d+)",
+      "versioningTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "The Python floor in requires-python, so it moves with .python-version in one pull request. Dated by python.org's releases, not the Docker tag, which is pushed again with every patch and rebuild and so never grew old enough for the 90-day wait; the version is cut to major.minor",
       "managerFilePatterns": [
         "/^pyproject\\.toml$/",
         "/^backend/pyproject\\.toml$/"
@@ -96,19 +110,39 @@
         "requires-python = \">=(?<currentValue>3\\.\\d+)\""
       ],
       "depNameTemplate": "python",
-      "datasourceTemplate": "docker",
+      "datasourceTemplate": "python-version",
+      "versioningTemplate": "docker",
+      "extractVersionTemplate": "^(?<version>\\d+\\.\\d+)"
+    },
+    {
+      "customType": "regex",
+      "description": "The Postgres image in compose.yaml, in place of the docker-compose manager, so a new major is dated by endoflife.date's release of it: the floating 18-alpine tag is pushed again with every point release and rebuild, so the 90-day wait never ended. The tag names a major only, so only majors are proposed",
+      "managerFilePatterns": [
+        "/^compose\\.yaml$/"
+      ],
+      "matchStrings": [
+        "image: postgres:(?<currentValue>\\d+)-alpine"
+      ],
+      "depNameTemplate": "postgres",
+      "packageNameTemplate": "postgresql",
+      "datasourceTemplate": "endoflife-date",
+      "extractVersionTemplate": "^(?<version>\\d+)",
       "versioningTemplate": "docker"
     },
     {
       "customType": "regex",
-      "description": "The Postgres image testcontainers starts, so it moves with compose.yaml",
+      "description": "The Postgres image testcontainers starts, so it moves with compose.yaml. Dated by endoflife.date's release of each major, like compose.yaml",
       "managerFilePatterns": [
         "/^backend/tests/conftest\\.py$/"
       ],
       "matchStrings": [
-        "PostgresContainer\\(\"(?<depName>postgres):(?<currentValue>[^\"]+)\"\\)"
+        "PostgresContainer\\(\"postgres:(?<currentValue>\\d+)-alpine\"\\)"
       ],
-      "datasourceTemplate": "docker"
+      "depNameTemplate": "postgres",
+      "packageNameTemplate": "postgresql",
+      "datasourceTemplate": "endoflife-date",
+      "extractVersionTemplate": "^(?<version>\\d+)",
+      "versioningTemplate": "docker"
     },
     {
       "customType": "regex",
@@ -224,18 +258,25 @@
       "platformAutomerge": true
     },
     {
-      "description": "One Postgres bump updates compose.yaml and backend/tests/conftest.py together. No digest pin: the CI image cache is keyed on the compose.yaml name and the tests ask for the tag",
-      "matchDatasources": [
-        "docker"
+      "description": "compose.yaml's Postgres image is followed by a custom manager dated by endoflife.date, so the docker-compose manager leaves it alone",
+      "matchManagers": [
+        "docker-compose"
       ],
       "matchPackageNames": [
         "postgres"
       ],
+      "enabled": false
+    },
+    {
+      "description": "One Postgres bump updates compose.yaml and backend/tests/conftest.py together. No digest pin: the CI image cache is keyed on the compose.yaml name and the tests ask for the tag",
       "groupName": "postgres image",
       "dependencyDashboardCategory": "Docker images and compose files",
       "pinDigests": false,
       "automerge": false,
-      "minimumReleaseAge": "14 days"
+      "minimumReleaseAge": "14 days",
+      "matchDepNames": [
+        "postgres"
+      ]
     },
     {
       "description": "uv moves in one pull request: the required-version in pyproject.toml (read by CI, local tools and the lock files of the scripts) and the uv tag the image copies. Review by hand, since a new uv can change how scripts are locked",
@@ -250,17 +291,15 @@
       "automerge": false
     },
     {
-      "description": "Wait three months before proposing a new Postgres major, so its first point releases have fixed what early adopters find. Moving a database across a major also needs an upgrade path for existing installs, so there is no rush",
-      "matchDatasources": [
-        "docker"
-      ],
-      "matchPackageNames": [
-        "postgres"
-      ],
+      "description": "A new Postgres major waits three months, so its first point releases have fixed what early adopters find, and then waits on the Dependency Dashboard until it is ticked: moving a database across a major needs an upgrade path for existing installs, so a person decides when",
       "matchUpdateTypes": [
         "major"
       ],
-      "minimumReleaseAge": "90 days"
+      "minimumReleaseAge": "90 days",
+      "matchDepNames": [
+        "postgres"
+      ],
+      "dependencyDashboardApproval": true
     },
     {
       "description": "Group all Python interpreter version bumps (.python-version and the requires-python floors) into one PR, and treat as a major/manual-review change",
@@ -651,5 +690,9 @@
       "minimumReleaseAge": "14 days",
       "automerge": false
     }
-  ]
+  ],
+  "pyenv": {
+    "description": "Off: .python-version has a custom manager dated by python.org (see customManagers)",
+    "enabled": false
+  }
 }
