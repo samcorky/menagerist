@@ -229,6 +229,32 @@ def test_prune_has_explicit_preview(client: TestClient) -> None:
     assert len(client.get("/api/v1/backups").json()) == 3
 
 
+def test_prune_with_if_match_deletes_only_what_the_preview_listed(
+    client: TestClient,
+) -> None:
+    """A changed set of backups to delete answers 412 and deletes nothing."""
+    for _ in range(3):
+        assert client.post("/api/v1/backups", json={}).status_code == 201
+    body = {"keep_last": 1}
+    tag = client.post("/api/v1/backups/prune", json={**body, "dry_run": True}).headers[
+        "ETag"
+    ]
+    assert client.post("/api/v1/backups", json={}).status_code == 201
+
+    stale = client.post("/api/v1/backups/prune", json=body, headers={"If-Match": tag})
+
+    assert stale.status_code == 412
+    assert stale.json()["title"] == "RetentionChangedError"
+    assert len(client.get("/api/v1/backups").json()) == 4
+    fresh = client.post("/api/v1/backups/prune", json={**body, "dry_run": True})
+    done = client.post(
+        "/api/v1/backups/prune", json=body, headers={"If-Match": fresh.headers["ETag"]}
+    )
+    assert done.status_code == 200
+    assert done.json()["deleted"] == fresh.json()["deleted"]
+    assert len(client.get("/api/v1/backups").json()) == 1
+
+
 def test_personal_export_download_isolation_and_import(client: TestClient) -> None:
     """Members can move their own content without reaching another user's archive."""
     assert isinstance(client.app, FastAPI)

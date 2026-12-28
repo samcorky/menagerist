@@ -13,6 +13,7 @@ from app.entrypoints.api.shared.http.http_headers import (
 )
 from app.entrypoints.api.shared.http.parameters import (
     BackupId,
+    IfMatch,
     NewestFirstSearchPageParams,
 )
 from app.entrypoints.api.shared.http.problem_response import error_response
@@ -175,11 +176,18 @@ async def prune_backups(
     payload: PruneBackupsRequest,
     use_case: Annotated[PruneBackups, Depends(get_prune_backups)],
     actor: Annotated[Actor, Depends(get_current_actor)],
+    response: Response,
+    if_match: IfMatch = None,
 ) -> PruneResponse:
-    """Preview or apply separate ordinary and migration retention."""
-    return PruneResponse.model_validate(
-        await use_case.handle(payload.to_command(), actor)
-    )
+    """Preview or apply separate ordinary and migration retention.
+
+    The `ETag` names the backups deleted, or that a dry run would delete. Send it
+    back as `If-Match` to delete only if the same backups would still go; 412 and
+    nothing deleted if they would not.
+    """
+    report = await use_case.handle(payload.to_command(if_match=if_match), actor)
+    response.headers["ETag"] = report.tag
+    return PruneResponse.model_validate(report)
 
 
 @router.post(

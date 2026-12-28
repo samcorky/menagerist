@@ -1,3 +1,4 @@
+import hashlib
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, ClassVar
@@ -30,8 +31,18 @@ class PruneBackupsCommand:
     older_than: timedelta | None = None
     pre_migration_keep: int | None = None
     dry_run: bool = False
-    # The ids a preview showed: delete only if it would delete exactly these.
-    expected: frozenset[str] | None = None
+    # The tag of a preview: delete only if the same backups would go.
+    if_match: str | None = None
+
+
+def retention_tag(deleted: list[str]) -> str:
+    """A weak ETag naming a set of backups to delete, whatever their order."""
+    digest = hashlib.sha256(",".join(sorted(deleted)).encode()).hexdigest()
+    return f'W/"{digest[:16]}"'
+
+
+def _unweak(tag: str) -> str:
+    return tag.strip().removeprefix("W/")
 
 
 class PruneBackups(UseCase[PruneBackupsCommand, PruneReport]):
@@ -101,7 +112,8 @@ class PruneBackups(UseCase[PruneBackupsCommand, PruneReport]):
                 doomed.append(summary.id)
                 deleted.append(str(summary.id))
                 freed += summary.size
-        if request.expected is not None and set(deleted) != request.expected:
+        tag = retention_tag(deleted)
+        if request.if_match is not None and _unweak(request.if_match) != _unweak(tag):
             raise RetentionChangedError(
                 "The backups to clear out have changed since they were listed."
             )
@@ -122,6 +134,7 @@ class PruneBackups(UseCase[PruneBackupsCommand, PruneReport]):
             orphans_removed=orphans,
             unreadable=unreadable,
             user_exports_removed=user_exports,
+            tag=tag,
         )
         logger.info(
             "instance backups pruned",

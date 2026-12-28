@@ -118,6 +118,11 @@ overrides:
       - "**#/components/schemas/ViewPermission"
     rules:
       ibm-enum-casing-convention: "off"
+  # Clearing out backups is an action, not a resource with a GET: its dry run hands out
+  # the ETag that names the backups it would delete, and the delete sends it as If-Match.
+  - files: ["**#/paths/~1api~1v1~1backups~1prune"]
+    rules:
+      ibm-etag-header: "off"
   # draft-inadarei-api-health-check names these properties in camelCase.
   - files: ["**#/components/schemas/CheckObservation"]
     rules:

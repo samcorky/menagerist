@@ -511,17 +511,42 @@
           "Backups"
         ],
         "summary": "Prune Backups",
-        "description": "Preview or apply separate ordinary and migration retention.\n\n**Requires permission:** `backup:archive:delete`",
+        "description": "Preview or apply separate ordinary and migration retention.\n\nThe `ETag` names the backups deleted, or that a dry run would delete. Send it\nback as `If-Match` to delete only if the same backups would still go; 412 and\nnothing deleted if they would not.\n\n**Requires permission:** `backup:archive:delete`",
         "operationId": "prune_backups",
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The ETag you last read; 412 if the resource has changed.",
+              "title": "If-Match"
+            },
+            "description": "The ETag you last read; 412 if the resource has changed."
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PruneBackupsRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -593,7 +618,7 @@
               }
             }
           },
-          "409": {
+          "412": {
             "description": "The backups retention would delete are not the ones the caller expected.",
             "content": {
               "application/problem+json": {
@@ -603,7 +628,7 @@
                 "example": {
                   "type": "about:blank",
                   "title": "RetentionChangedError",
-                  "status": 409,
+                  "status": 412,
                   "detail": "The backups to clear out have changed since they were listed.",
                   "instance": "https://menagerist.example/api/v1/backups/prune"
                 }
@@ -659,11 +684,6 @@
             }
           }
         },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "x-required-permission": "backup:archive:delete"
       }
     },
@@ -74269,23 +74289,6 @@
             "title": "Dry Run",
             "description": "Only report what would be deleted.",
             "default": false
-          },
-          "expected": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "type": "array",
-                "maxItems": 10000
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Expected",
-            "description": "The ids a dry run listed; nothing is deleted if they differ."
           }
         },
         "additionalProperties": false,

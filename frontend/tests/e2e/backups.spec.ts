@@ -144,11 +144,14 @@ test('old backups are cleared out after a look at what would go', async ({ page 
 	let shown = rows;
 	await page.route(backupList, (route) => route.fulfill({ json: shown }));
 	const asked: { dry_run?: boolean }[] = [];
+	const matched: (string | undefined)[] = [];
 	await page.route('**/api/v1/backups/prune', async (route) => {
 		const body = route.request().postDataJSON() as { dry_run?: boolean };
 		asked.push(body);
+		if (!body.dry_run) matched.push(route.request().headers()['if-match']);
 		if (!body.dry_run) shown = rows.slice(0, 1);
 		await route.fulfill({
+			headers: { ETag: 'W/"preview"' },
 			json: {
 				deleted: ['b2', 'b1'],
 				kept: ['b3'],
@@ -177,7 +180,8 @@ test('old backups are cleared out after a look at what would go', async ({ page 
 
 	await expect(page.getByText('Deleted 2 old backups, freeing 6.0 MB')).toBeVisible();
 	await expect(dialog).toBeHidden();
-	expect(asked).toEqual([{ dry_run: true }, { expected: ['b2', 'b1'] }]);
+	expect(asked).toEqual([{ dry_run: true }, {}]);
+	expect(matched).toEqual(['W/"preview"']);
 	await expect(page.getByText('manual')).toHaveCount(0);
 });
 
@@ -189,9 +193,9 @@ test('when what would go has changed, nothing is deleted and the new list is sho
 		const body = route.request().postDataJSON() as { dry_run?: boolean };
 		if (!body.dry_run)
 			return route.fulfill({
-				status: 409,
+				status: 412,
 				contentType: 'application/problem+json',
-				body: JSON.stringify({ title: 'RetentionChangedError', status: 409 })
+				body: JSON.stringify({ title: 'RetentionChangedError', status: 412 })
 			});
 		previews += 1;
 		await route.fulfill({

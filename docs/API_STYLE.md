@@ -123,7 +123,7 @@ The web app sends it on every request, from the person's chosen zone or else the
 
 ## Conditional requests
 
-`GET` responses carry a weak `ETag` (see [Weak ETags](DECISIONS.md#weak-etags-to-survive-a-compressing-proxy-open-question-76)), `If-None-Match` returns 304, and `PATCH` honours `If-Match` and answers 412 with a problem body and the current `ETag`. A route takes `ConditionalGetDep` or `ConditionalPatchDep`, which declare `If-None-Match` or `If-Match` as parameters so they appear in `openapi.json` and the generated client. The date forms, `If-Modified-Since` and `If-Unmodified-Since`, are honoured but not declared, so the contract steers clients to ETags as IBM recommends.
+`GET` responses carry a weak `ETag` (see [Weak ETags](DECISIONS.md#weak-etags-to-survive-a-compressing-proxy-open-question-76)), `If-None-Match` returns 304, and `PATCH` honours `If-Match` and answers 412 with a problem body and the current `ETag`. A route takes `ConditionalGetDep` or `ConditionalPatchDep`, which declare `If-None-Match` or `If-Match` as parameters so they appear in `openapi.json` and the generated client. The date forms, `If-Modified-Since` and `If-Unmodified-Since`, are honoured but not declared, so the contract steers clients to ETags as IBM recommends. One action uses the same pair without a `GET`: `POST /backups/prune` answers with an `ETag` naming the backups it deleted or, as a dry run, would delete, and a delete sent with that `If-Match` goes ahead only while the same backups would go (412 otherwise), so a person deletes only what they were shown. `ibm-etag-header`, which expects a `GET` beside an `If-Match`, is off for that path.
 
 ## Request bodies, names and models
 

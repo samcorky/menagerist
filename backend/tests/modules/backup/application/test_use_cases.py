@@ -199,15 +199,11 @@ async def test_prune_deletes_nothing_when_the_listed_backups_have_changed() -> N
     await _creator(store).handle(CreateBackupCommand(verify=False), SYSTEM_ACTOR)
 
     with pytest.raises(RetentionChangedError):
-        await prune.handle(
-            PruneBackupsCommand(expected=frozenset(preview.deleted)), SYSTEM_ACTOR
-        )
+        await prune.handle(PruneBackupsCommand(if_match=preview.tag), SYSTEM_ACTOR)
     assert len(await store.list()) == 4
 
     again = await prune.handle(PruneBackupsCommand(dry_run=True), SYSTEM_ACTOR)
-    done = await prune.handle(
-        PruneBackupsCommand(expected=frozenset(again.deleted)), SYSTEM_ACTOR
-    )
+    done = await prune.handle(PruneBackupsCommand(if_match=again.tag), SYSTEM_ACTOR)
     assert done.deleted == again.deleted
     assert len(await store.list()) == 2
 

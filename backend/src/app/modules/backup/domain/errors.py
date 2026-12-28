@@ -2,6 +2,7 @@ from app.shared_kernel.errors import (
     ConflictError,
     DomainError,
     NotFoundError,
+    PreconditionFailedError,
     ValidationError,
 )
 
@@ -26,7 +27,7 @@ class RestoreTargetNotEmptyError(ConflictError):
     """Restore would overwrite existing instance content."""
 
 
-class RetentionChangedError(ConflictError):
+class RetentionChangedError(PreconditionFailedError):
     """The backups retention would delete are not the ones the caller expected."""
 
 

@@ -69,6 +69,8 @@
 	let clearPreview = $state<PruneResponse | null>(null);
 	let clearError = $state<string | null>(null);
 	let clearChanged = $state(false);
+	// Names the backups the preview listed; deleting goes ahead only while it still matches.
+	let clearTag: string | null = null;
 	const clearing = $derived(
 		clearPreview ? backups.filter((b) => clearPreview?.deleted.includes(b.id)) : []
 	);
@@ -194,7 +196,10 @@
 		clearChanged = false;
 		const result = await pruneBackups({ body: { dry_run: true } });
 		if (result.error || !result.data) clearError = networkAwareError(result).title;
-		else clearPreview = result.data;
+		else {
+			clearTag = result.response?.headers.get('ETag') ?? null;
+			clearPreview = result.data;
+		}
 	}
 	async function clearOut() {
 		if (busy || !canDelete || !clearPreview) return;
@@ -202,8 +207,11 @@
 		clearError = null;
 		try {
 			// Only the backups listed go: if that has changed since, nothing is deleted.
-			const result = await pruneBackups({ body: { expected: clearPreview.deleted } });
-			if (result.response?.status === 409) {
+			const result = await pruneBackups({
+				body: {},
+				headers: clearTag ? { 'If-Match': clearTag } : undefined
+			});
+			if (result.response?.status === 412) {
 				busy = null;
 				await load();
 				await previewClear();
