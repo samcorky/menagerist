@@ -39,8 +39,19 @@ async def test_a_bug_in_one_call_cancels_the_others() -> None:
         await asyncio.sleep(0)
         raise KeyError("bug")
 
-    with pytest.raises(ExceptionGroup) as raised:
+    with pytest.raises(KeyError) as raised:
         await side_by_side([slow(), broken()])
 
-    assert raised.group_contains(KeyError)
     assert (cancelled, finished) == (["slow"], [])
+    assert isinstance(raised.value.__cause__, ExceptionGroup)
+
+
+async def test_when_several_fail_at_once_the_first_is_raised_as_itself() -> None:
+    """A lost database in every call answers as one outage, not as a bug."""
+
+    async def down(name: str) -> str:
+        await asyncio.sleep(0)
+        raise ConnectionError(name)
+
+    with pytest.raises(ConnectionError, match="first"):
+        await side_by_side([down("first"), down("second")])
