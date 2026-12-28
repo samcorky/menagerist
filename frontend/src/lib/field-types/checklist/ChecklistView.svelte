@@ -23,7 +23,7 @@
 				<input
 					type="checkbox"
 					checked={done}
-					class="pointer-events-none h-4 w-4 cursor-default rounded border-input accent-primary"
+					class="pointer-events-none h-4 w-4 rounded border-input accent-primary"
 				/>
 				<span class={done ? 'text-muted-foreground line-through' : ''}>{String(item.text)}</span>
 			</li>

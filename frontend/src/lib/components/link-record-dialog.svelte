@@ -402,7 +402,7 @@
 			{/if}
 			{#if ruledOut.length > 0 && !picked}
 				<details class="mt-4 rounded-xl border px-3 py-2 text-sm" data-testid="ruled-out">
-					<summary class="cursor-pointer font-medium pointer-coarse:min-h-11">
+					<summary class="font-medium pointer-coarse:min-h-11">
 						Ruled out for this item ({ruledOut.length})
 					</summary>
 					<ul class="mt-2 divide-y">

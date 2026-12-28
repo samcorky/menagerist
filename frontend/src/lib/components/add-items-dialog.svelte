@@ -200,8 +200,8 @@
 							<li>
 								<label
 									class="flex items-center gap-3 px-3 py-2.5 text-sm {already
-										? 'cursor-not-allowed opacity-60'
-										: 'cursor-pointer hover:bg-accent'}"
+										? 'opacity-60'
+										: 'hover:bg-accent'}"
 								>
 									<input
 										type="checkbox"

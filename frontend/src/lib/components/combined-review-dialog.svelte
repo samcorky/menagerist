@@ -387,7 +387,7 @@
 				/>
 				{#if review.unmapped.length > 0}
 					<details class="rounded-xl border px-3 py-2">
-						<summary class="cursor-pointer text-sm font-medium pointer-coarse:min-h-11">
+						<summary class="text-sm font-medium pointer-coarse:min-h-11">
 							Not placed ({review.unmapped.length})
 						</summary>
 						<ul class="divide-y">

@@ -27,7 +27,7 @@
 </script>
 
 <details class="basis-full">
-	<summary class="cursor-pointer py-1 text-xs text-muted-foreground pointer-coarse:min-h-11">
+	<summary class="py-1 text-xs text-muted-foreground pointer-coarse:min-h-11">
 		Saved mappings ({entries.length})
 	</summary>
 	<ul aria-label="Saved mappings for {sourceName}" class="space-y-2 pt-1">

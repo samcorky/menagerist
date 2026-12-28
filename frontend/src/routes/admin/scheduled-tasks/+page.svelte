@@ -616,7 +616,7 @@
 						{/if}
 						{#if run.error && (run.status === 'failed' || run.status === 'abandoned')}
 							<details class="text-xs text-muted-foreground">
-								<summary class="cursor-pointer">Details</summary>
+								<summary>Details</summary>
 								<p class="mt-1 break-words whitespace-pre-wrap">{run.error}</p>
 							</details>
 						{/if}

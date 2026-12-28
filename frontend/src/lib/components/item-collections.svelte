@@ -257,7 +257,7 @@
 								type="button"
 								disabled={added || busyId !== null}
 								onclick={() => void addTo(collection)}
-								class="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent"
+								class="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm hover:bg-accent disabled:opacity-60 disabled:hover:bg-transparent"
 							>
 								<span class="min-w-0 truncate">{collection.name}</span>
 								{#if added}

@@ -199,7 +199,7 @@
 	<div
 		role="presentation"
 		data-selectable-card
-		class="group relative block cursor-pointer"
+		class="group relative block"
 		onclick={handleCardClick}
 		onkeydown={handleKeydown}
 	>

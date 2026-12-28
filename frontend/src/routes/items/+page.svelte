@@ -79,7 +79,7 @@
 		type WarningMarks
 	} from '$lib/query/warnings';
 	import type { Path, Query } from '$lib/query/types';
-	import { Badge } from '$lib/components/ui/badge/index.js';
+	import { Badge, badgeVariants } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import LoadFailed from '$lib/components/load-failed.svelte';
 	import { offlineController } from '$lib/offline.svelte.js';
@@ -686,21 +686,24 @@
 
 	{#if allCategories.length > 1}
 		<div class="flex flex-wrap gap-2">
-			<Badge
-				variant={selectedType === null ? 'default' : 'outline'}
-				class="cursor-pointer"
+			<!-- Buttons, so the keyboard reaches them; each says whether it is the one chosen. -->
+			<button
+				type="button"
+				class={badgeVariants({ variant: selectedType === null ? 'default' : 'outline' })}
+				aria-pressed={selectedType === null}
 				onclick={() => selectType(null)}
 			>
 				All
-			</Badge>
+			</button>
 			{#each inFamilyOrder(allCategories) as cat (cat.slug)}
-				<Badge
-					variant={selectedType === cat.slug ? 'default' : 'outline'}
-					class="cursor-pointer"
+				<button
+					type="button"
+					class={badgeVariants({ variant: selectedType === cat.slug ? 'default' : 'outline' })}
+					aria-pressed={selectedType === cat.slug}
 					onclick={() => selectType(cat.slug)}
 				>
 					{typeName.path(cat.slug)}
-				</Badge>
+				</button>
 			{/each}
 		</div>
 	{/if}

@@ -19,7 +19,7 @@
 </script>
 
 <details open={initiallyOpen} class="mt-1.5 ml-4 border-l border-input pl-3">
-	<summary class="cursor-pointer text-xs text-muted-foreground select-none hover:text-foreground">
+	<summary class="text-xs text-muted-foreground select-none hover:text-foreground">
 		Validation (optional)
 	</summary>
 	<div class="mt-1.5 space-y-1.5">

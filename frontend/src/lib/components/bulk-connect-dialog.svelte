@@ -160,9 +160,7 @@
 						<ul class="divide-y rounded-md border" aria-label="Matching items">
 							{#each choices as choice (choice.id)}
 								<li>
-									<label
-										class="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm pointer-coarse:min-h-11"
-									>
+									<label class="flex items-center gap-3 px-3 py-2 text-sm pointer-coarse:min-h-11">
 										<input
 											type="radio"
 											name="bulk-connect-target"

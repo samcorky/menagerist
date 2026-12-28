@@ -88,7 +88,7 @@
 						<div role="radiogroup" aria-label="Fields from {previousLabel}" class="grid gap-2">
 							{#each options as option (option.value)}
 								<label
-									class="flex cursor-pointer items-start gap-3 rounded-md border border-input p-3 has-checked:border-primary has-checked:bg-accent/40 has-focus-visible:ring-1 has-focus-visible:ring-ring pointer-coarse:min-h-11"
+									class="flex items-start gap-3 rounded-md border border-input p-3 has-checked:border-primary has-checked:bg-accent/40 has-focus-visible:ring-1 has-focus-visible:ring-ring pointer-coarse:min-h-11"
 								>
 									<input
 										type="radio"

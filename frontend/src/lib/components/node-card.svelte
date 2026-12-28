@@ -162,7 +162,7 @@
 				{...props}
 				role="presentation"
 				data-selectable-card
-				class={[props.class, 'cursor-pointer']}
+				class={props.class as string | undefined}
 				onclick={handleCardClick}
 				onkeydown={handleKeydown}
 			>
