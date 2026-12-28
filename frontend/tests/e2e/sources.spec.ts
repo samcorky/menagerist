@@ -333,3 +333,48 @@ test('several kinds can be chosen, with presets for the common sets', async ({ p
 	await expect(page).toHaveURL(/kind=tmdb%3Amovie&kind=tmdb%3Atv&kind=tmdb%3Aperson$/);
 	await expect(page.getByRole('button', { name: '3 kinds' })).toBeVisible();
 });
+
+test('Recent linking names a run the scheduled check queued', async ({ page }) => {
+	// Recent linking shows once a source is set up.
+	await page.route('**/api/v1/enrichment/sources', (route) => route.fulfill({ json: providers }));
+	const at = new Date().toISOString();
+	const run = (id: string, scheduled: boolean, total: number) => ({
+		id,
+		kind: 'fill',
+		status: 'finished',
+		total,
+		done: total,
+		linked: 0,
+		to_review: 0,
+		to_fill: 0,
+		filled: 0,
+		found_nothing: total,
+		found: 0,
+		failed: 0,
+		created_at: at,
+		started_at: at,
+		finished_at: at,
+		undone_at: null,
+		failure: null,
+		scheduled
+	});
+	await page.route(/\/api\/v1\/enrichment\/runs(\?.*)?$/, (route) =>
+		route.fulfill({
+			json: [
+				run('0195c0de-0000-7000-8000-000000000001', true, 40),
+				run('0195c0de-0000-7000-8000-000000000002', false, 3)
+			]
+		})
+	);
+	await page.goto('/sources');
+
+	const recent = page.getByRole('region', { name: 'Recent linking' });
+	await expect(recent.getByText('Scheduled check · Filling 40 items')).toBeVisible();
+	await expect(recent.getByText('Filling 3 items', { exact: true })).toBeVisible();
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		const where = test.info().project.name === 'mobile' ? 'phone' : 'desktop';
+		await recent.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/scheduled-run-${where}.png` });
+	}
+});

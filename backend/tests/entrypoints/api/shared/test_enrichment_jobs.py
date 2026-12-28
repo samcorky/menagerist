@@ -45,7 +45,11 @@ from app.modules.enrichment.adapters.providers.in_memory_provider import (
 from app.modules.enrichment.application.enrichment_runs import ENRICHMENT_QUEUE_JOB
 from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.application.run_enrichment_queue import RunEnrichmentQueue
-from app.modules.enrichment.application.schedule_fill_runs import ScheduleFillRuns
+from app.modules.enrichment.application.schedule_fill_runs import (
+    QueuedRuns,
+    ScheduledCheck,
+    ScheduleFillRuns,
+)
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.enrichment_run import FillField
@@ -86,11 +90,58 @@ async def test_the_check_of_linked_items_runs_over_the_database(
 ) -> None:
     """Everything it composes can be built over the database."""
     with patch.object(
-        ScheduleFillRuns, "handle", new=AsyncMock(return_value=0)
+        ScheduleFillRuns, "handle", new=AsyncMock(return_value=ScheduledCheck())
     ) as handle:
-        await enrichment_jobs.check_linked_items(SYSTEM_ACTOR)
+        scheduled = await enrichment_jobs.check_linked_items(SYSTEM_ACTOR)
+        by_hand = await enrichment_jobs.check_linked_items(
+            SYSTEM_ACTOR, arguments={"every_item": True}
+        )
 
-    handle.assert_awaited_once()
+    assert scheduled.message == "Queued no runs."
+    assert by_hand.message == "Queued no runs."
+    commands = [call.args[0] for call in handle.await_args_list]
+    assert [c.every_item for c in commands] == [False, True]
+
+
+def test_the_check_of_linked_items_checks_every_item_when_run_by_hand() -> None:
+    """The schedule keeps its window; Run now always sets `every_item`."""
+    definition = get_job_catalogue().registry.get("enrichment.check_linked")
+
+    assert definition.run_now_requires == {"every_item": True}
+    assert definition.arguments_with_defaults({}) == {"every_item": False}
+
+
+def test_a_check_says_what_it_queued_and_what_it_left() -> None:
+    """Runs per kind, then each reason items were left, with the counts behind it."""
+    check = ScheduledCheck(
+        fills=QueuedRuns(people=2, items=40),
+        scans=QueuedRuns(people=1, items=1),
+        checked_lately=25,
+        next_due=datetime(2027, 1, 2, 3, 0, tzinfo=UTC),
+        held_over=1,
+        turned_off=1,
+    )
+
+    result = enrichment_jobs.check_summary(check)
+
+    assert result.message == (
+        "Queued fill runs for 2 people (40 items) and scans for 1 person (1 item); "
+        + "25 items were checked within 6 days, next due on 2027-01-02; "
+        + "1 item waits for the next pass; 1 person has the check turned off."
+    )
+    assert result.counts["fill_items"] == 40
+    assert result.counts["checked_lately"] == 25
+
+
+def test_a_check_that_queued_nothing_says_why() -> None:
+    """Plural wording, and no date when nothing is waiting on the window."""
+    check = ScheduledCheck(checked_lately=1, in_a_run=3, held_over=2, turned_off=2)
+
+    assert enrichment_jobs.check_summary(check).message == (
+        "Queued no runs; 1 item was checked within 6 days; "
+        + "3 items are already in a run not yet worked; "
+        + "2 items wait for the next pass; 2 people have the check turned off."
+    )
 
 
 @pytest.mark.integration

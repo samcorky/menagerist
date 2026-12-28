@@ -111,6 +111,8 @@ class EnrichmentRun(Identifiable, Owned, Timestamped):
     item_ids: tuple[uuid.UUID, ...]
     results: tuple[ItemResult, ...] = ()
     grants: frozenset[str] | None = None
+    # Queued by the scheduled source check, not by the person.
+    scheduled: bool = False
     started_at: datetime | None = None
     finished_at: datetime | None = None
     undone_at: datetime | None = None
@@ -124,8 +126,11 @@ class EnrichmentRun(Identifiable, Owned, Timestamped):
         item_ids: Iterable[uuid.UUID],
         *,
         grants: frozenset[str] | None,
+        scheduled: bool = False,
     ) -> EnrichmentRun:
         """Queue a run over each of `item_ids` once, in the order given.
+
+        `scheduled` marks a run the scheduled source check queued.
 
         Raises:
             ValidationError: With no items, or more than `MAX_RUN_ITEMS`.
@@ -144,6 +149,7 @@ class EnrichmentRun(Identifiable, Owned, Timestamped):
             status=EnrichmentRunStatus.QUEUED,
             item_ids=items,
             grants=grants,
+            scheduled=scheduled,
             created_at=now,
             updated_at=now,
         )

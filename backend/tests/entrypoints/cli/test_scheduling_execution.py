@@ -4,6 +4,7 @@ import asyncio
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
+from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid7
 
 import pytest
@@ -38,6 +39,7 @@ from app.modules.scheduling.adapters.persistence.unit_of_work import (
 from app.modules.scheduling.adapters.platform.in_memory_schedule_source import (
     InMemoryScheduleSource,
 )
+from app.modules.scheduling.application.run_job_now import RunJobNow
 from app.modules.scheduling.domain.job_run import JobRun, RunStatus
 from app.platform.advisory_locks import AdvisoryLock
 from app.platform.config.backup import BackupSettings
@@ -560,3 +562,21 @@ async def test_cli_restore_holds_exclusive_lock_through_use_case(
             )
     finally:
         await engine.dispose()
+
+
+async def test_a_job_run_from_the_cli_takes_what_a_run_by_hand_requires() -> None:
+    """As Run now does, so a job with a requirement can still be run from a shell."""
+    stop = RuntimeError("stop after submitting")
+    with (
+        patch.object(RunJobNow, "handle", AsyncMock(side_effect=stop)) as handle,
+        pytest.raises(RuntimeError),
+    ):
+        await run_registered_job(
+            MagicMock(),
+            get_access_guard(),
+            build_catalogue(),
+            "enrichment.check_linked",
+        )
+
+    assert handle.await_args is not None
+    assert handle.await_args.args[0].arguments == {"every_item": True}

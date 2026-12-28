@@ -55,6 +55,7 @@ _SUMMARY_EXAMPLE: dict[str, Any] = {
     "finished_at": None,
     "undone_at": None,
     "failure": None,
+    "scheduled": False,
 }
 RUN_SUMMARY_EXAMPLE = _SUMMARY_EXAMPLE
 RUN_EXAMPLE = {**_SUMMARY_EXAMPLE, "results": [_RESULT_EXAMPLE]}
@@ -206,7 +207,7 @@ class RunSummaryResponse(BaseModel):
         description="Items a source could not be read for; they are among those "
         + "waiting for the person to try again."
     )
-    created_at: datetime = Field(description="When it was started by the person.")
+    created_at: datetime = Field(description="When it was queued.")
     started_at: datetime | None = Field(
         default=None, description="When the worker first took it."
     )
@@ -216,6 +217,10 @@ class RunSummaryResponse(BaseModel):
     )
     failure: str | None = Field(
         default=None, description="Why it could not go on, if it failed."
+    )
+    scheduled: bool = Field(
+        default=False,
+        description="Whether the scheduled source check queued it, not the person.",
     )
 
     @classmethod
@@ -298,4 +303,5 @@ def _summary(run: EnrichmentRun) -> dict[str, object]:
         "finished_at": run.finished_at,
         "undone_at": run.undone_at,
         "failure": run.failure,
+        "scheduled": run.scheduled,
     }

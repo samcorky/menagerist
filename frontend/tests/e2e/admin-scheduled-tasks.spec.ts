@@ -343,3 +343,33 @@ test('a task that did not finish says where it stopped', async ({ page }) => {
 	await expect(row.getByText('Stopped while saving photos and files')).toBeVisible();
 	await expect(row.getByRole('progressbar')).toHaveCount(0);
 });
+
+test('the source check by hand checks every item and says what it queued and left', async ({
+	page
+}) => {
+	const task = 'Check linked items against their sources';
+	await page.goto('/admin/scheduled-tasks');
+	const row = page
+		.getByRole('table', { name: 'Scheduled tasks' })
+		.getByRole('row')
+		.filter({ has: page.getByRole('rowheader', { name: task }) });
+
+	await row.getByRole('button', { name: `Run ${task} now` }).click();
+	const dialog = page.getByRole('dialog', { name: `Run "${task}" now` });
+	// By hand the six-day window does not apply: every item is checked.
+	await expect(dialog.getByText('Started by hand, it runs with Every item: Yes.')).toBeVisible();
+	await dialog.getByRole('button', { name: 'Run now' }).click();
+	await expect(row.getByText('Finished', { exact: true })).toBeVisible({ timeout: 30_000 });
+
+	await row.getByRole('button', { name: `Recent runs of ${task}` }).click();
+	const runs = page.getByRole('list', { name: `Recent runs of ${task}` });
+	await expect(runs.getByText(/^Queued (no runs|fill runs|scans)/)).toBeVisible();
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await runs.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/source-check-desktop.png` });
+		await page.setViewportSize({ width: 390, height: 844 });
+		await runs.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/source-check-phone.png` });
+	}
+});

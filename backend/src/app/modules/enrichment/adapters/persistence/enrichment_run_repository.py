@@ -99,6 +99,7 @@ def _values(run: EnrichmentRun) -> dict[str, Any]:
         "item_ids": [str(item) for item in run.item_ids],
         "results": [_result(result) for result in run.results],
         "grants": None if run.grants is None else sorted(run.grants),
+        "scheduled": run.scheduled,
         "started_at": run.started_at,
         "finished_at": run.finished_at,
         "undone_at": run.undone_at,
@@ -177,6 +178,7 @@ def _to_domain(model: EnrichmentRunModel) -> EnrichmentRun:
             for r in model.results
         ),
         grants=None if model.grants is None else frozenset(model.grants),
+        scheduled=model.scheduled,
         started_at=model.started_at,
         finished_at=model.finished_at,
         undone_at=model.undone_at,

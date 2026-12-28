@@ -175,6 +175,13 @@ describe('a scan run', () => {
 });
 
 describe('a fill run', () => {
+	it('names one the scheduled check queued as such', () => {
+		expect(runTitle(run({ kind: 'fill', total: 40, scheduled: true }))).toBe(
+			'Scheduled check · Filling 40 items'
+		);
+		expect(runTitle(run({ kind: 'scan', total: 3, scheduled: false }))).toBe('Scanning 3 items');
+	});
+
 	it('is named for filling and counts what waits and what was written', () => {
 		expect(runTitle(run({ kind: 'fill', total: 3 }))).toBe('Filling 3 items');
 		expect(

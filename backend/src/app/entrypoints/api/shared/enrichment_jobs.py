@@ -5,7 +5,7 @@ theirs, so the job is composed here rather than in the enrichment module.
 """
 
 import asyncio
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
 from app.entrypoints.api.shared.bridges.enrichment_item_fields import (
@@ -50,6 +50,8 @@ from app.modules.enrichment.application.scan_item_for_gaps import (
     ScanItemForGapsCommand,
 )
 from app.modules.enrichment.application.schedule_fill_runs import (
+    CHECKED_WITHIN,
+    ScheduledCheck,
     ScheduleFillRuns,
     ScheduleFillRunsCommand,
 )
@@ -59,7 +61,7 @@ from app.modules.scheduling.adapters.persistence.unit_of_work import (
 from app.modules.scheduling.domain.registry import JobRegistry
 from app.platform.config import get_enrichment_schedule_settings
 from app.platform.database import get_session_factory
-from app.shared_kernel.jobs import JobContribution, JobDefinition, Lane, job
+from app.shared_kernel.jobs import JobContribution, JobDefinition, JobResult, Lane, job
 from app.shared_kernel.progress import NULL_PROGRESS
 
 if TYPE_CHECKING:
@@ -102,8 +104,23 @@ _CHECK_DEFINITION = JobDefinition(
         "Queues a run for each person over their items that have sources: it links "
         + "an item wherever a shared id leaves no doubt, then reads what the sources "
         + "would put in it and lists that on the Sources page. It fills in nothing. "
-        + "Off until a schedule is set."
+        + "On a schedule it leaves items checked in the last 6 days; run by hand it "
+        + "checks every item. Off until a schedule is set."
     ),
+    # By hand an administrator wants every item read now, not only the ones the
+    # schedule's window has let through.
+    run_now_requires={"every_item": True},
+    inputs={
+        "type": "object",
+        "properties": {
+            "every_item": {
+                "type": "boolean",
+                "title": "Every item",
+                "description": "Check items checked in the last 6 days too.",
+                "default": False,
+            },
+        },
+    },
 )
 
 
@@ -189,11 +206,14 @@ async def work_enrichment_queue(
 
 @job(_CHECK_DEFINITION)
 async def check_linked_items(
-    actor: Actor, progress: ProgressReporter = NULL_PROGRESS
-) -> None:
+    actor: Actor,
+    progress: ProgressReporter = NULL_PROGRESS,
+    arguments: dict[str, Any] | None = None,
+) -> JobResult:
     """Queue a fill run and a scan for each person with items due a check."""
+    every_item = bool((arguments or {}).get("every_item", False))
     factory = get_session_factory()
-    await ScheduleFillRuns(
+    check = await ScheduleFillRuns(
         create_enrichment_uow(factory),
         get_access_guard(),
         SchedulingJobQueue(
@@ -201,7 +221,50 @@ async def check_linked_items(
         ),
         get_settings_reader(),
         SessionItemTypes(factory),
-    ).handle(ScheduleFillRunsCommand(), actor)
+    ).handle(ScheduleFillRunsCommand(every_item=every_item), actor)
+    return check_summary(check)
+
+
+def _count(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
+
+
+def check_summary(check: ScheduledCheck) -> JobResult:
+    """Word what a source check queued, and what it left and why."""
+    queued = [
+        f"{what} for {_count(runs.people, 'person', 'people')} "
+        + f"({_count(runs.items, 'item', 'items')})"
+        for what, runs in (("fill runs", check.fills), ("scans", check.scans))
+        if runs.people
+    ]
+    parts = [f"Queued {' and '.join(queued)}" if queued else "Queued no runs"]
+    if check.checked_lately:
+        days = CHECKED_WITHIN.days
+        lately = _count(check.checked_lately, "item was", "items were")
+        due = f", next due on {check.next_due:%Y-%m-%d}" if check.next_due else ""
+        parts.append(f"{lately} checked within {days} days{due}")
+    if check.in_a_run:
+        held = _count(check.in_a_run, "item is", "items are")
+        parts.append(f"{held} already in a run not yet worked")
+    if check.held_over:
+        waiting = _count(check.held_over, "item waits", "items wait")
+        parts.append(f"{waiting} for the next pass")
+    if check.turned_off:
+        people = _count(check.turned_off, "person has", "people have")
+        parts.append(f"{people} the check turned off")
+    return JobResult(
+        message="; ".join(parts) + ".",
+        counts={
+            "fill_people": check.fills.people,
+            "fill_items": check.fills.items,
+            "scan_people": check.scans.people,
+            "scan_items": check.scans.items,
+            "checked_lately": check.checked_lately,
+            "in_a_run": check.in_a_run,
+            "held_over": check.held_over,
+            "turned_off": check.turned_off,
+        },
+    )
 
 
 def _schedules() -> dict[str, str]:

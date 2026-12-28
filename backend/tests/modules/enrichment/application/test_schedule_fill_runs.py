@@ -30,6 +30,9 @@ from app.modules.enrichment.adapters.platform.in_memory_item_types import (
 )
 from app.modules.enrichment.application.enrichment_runs import ENRICHMENT_QUEUE_JOB
 from app.modules.enrichment.application.schedule_fill_runs import (
+    CHECKED_WITHIN,
+    QueuedRuns,
+    ScheduledCheck,
     ScheduleFillRuns,
     ScheduleFillRunsCommand,
 )
@@ -82,6 +85,7 @@ class _World:
         self.preferences = _Preferences()
         self.item_types = InMemoryItemTypes()
         self.queued = 0
+        self.check = ScheduledCheck()
 
     async def link(self, owner: uuid.UUID, count: int = 1) -> list[uuid.UUID]:
         items = [uuid.uuid7() for _ in range(count)]
@@ -94,7 +98,16 @@ class _World:
     async def checked(
         self, owner: uuid.UUID, items: list[uuid.UUID], kind: RunKind = RunKind.FILL
     ) -> None:
-        await self.repos.runs.add(EnrichmentRun.create(owner, kind, items, grants=None))
+        """A run of `kind` over the items, over now."""
+        run = EnrichmentRun.create(owner, kind, items, grants=None)
+        run.cancel(datetime.now(UTC))
+        await self.repos.runs.add(run)
+
+    async def waiting(self, owner: uuid.UUID, items: list[uuid.UUID]) -> None:
+        """A fill run over the items, queued and not yet worked."""
+        await self.repos.runs.add(
+            EnrichmentRun.create(owner, RunKind.FILL, items, grants=None)
+        )
 
     async def typed(
         self,
@@ -124,16 +137,17 @@ class _World:
             self.item_types.add_item(owner, item, ItemType(type=type_ref))
         return items
 
-    async def schedule(self) -> int:
+    async def schedule(self, *, every_item: bool = False) -> int:
         """Run the pass; how many fill runs it queued (scans are counted apart)."""
         before = len(await self.runs())
-        self.queued = await ScheduleFillRuns(
+        self.check = await ScheduleFillRuns(
             create_in_memory_enrichment_uow(self.repos),
             InMemoryAccessGuard(),
             self.jobs,
             self.preferences,  # type: ignore[arg-type]
             self.item_types,
-        ).handle(ScheduleFillRunsCommand(), SYSTEM_ACTOR)
+        ).handle(ScheduleFillRunsCommand(every_item=every_item), SYSTEM_ACTOR)
+        self.queued = self.check.queued
         return len(await self.runs()) - before
 
     async def runs(self, kind: RunKind = RunKind.FILL) -> list[EnrichmentRun]:
@@ -401,3 +415,112 @@ async def test_a_scan_holds_at_most_a_runs_items_and_skips_the_ones_who_opted_ou
     (scan,) = await world.scans()
     assert scan.owner_id == ALICE
     assert scan.item_ids == tuple(sorted(items))[:MAX_RUN_ITEMS]
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_a_pass_says_what_it_queued(world: _World) -> None:
+    """People and items per kind; a scan covers the linked items only."""
+    await world.link(ALICE, 2)
+    await world.link(BOB)
+    await world.typed(BOB)
+
+    await world.schedule()
+
+    assert world.check.fills == QueuedRuns(people=2, items=4)
+    assert world.check.scans == QueuedRuns(people=2, items=3)
+    assert world.check.queued == 4
+    assert world.check.checked_lately == 0
+    assert world.check.next_due is None
+
+
+async def test_a_pass_says_what_it_left_for_being_checked_lately_and_when_it_is_due(
+    world: _World,
+) -> None:
+    """The first of them to come due is named, a window after its last check."""
+    older, newer = await world.link(ALICE), await world.link(ALICE)
+    with time_machine.travel(NOW - timedelta(days=3), tick=False):
+        await world.checked(ALICE, older)
+    with time_machine.travel(NOW - timedelta(days=1), tick=False):
+        await world.checked(ALICE, older + newer)
+
+    with time_machine.travel(NOW, tick=False):
+        await world.schedule()
+
+    assert world.check.fills == QueuedRuns()
+    assert world.check.checked_lately == 2
+    assert world.check.next_due == NOW - timedelta(days=1) + CHECKED_WITHIN
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_every_item_checks_items_however_lately_they_were_checked(
+    world: _World,
+) -> None:
+    """A run by hand is not hidden by the window."""
+    items = await world.link(ALICE, 2)
+    await world.checked(ALICE, items)
+    await world.checked(ALICE, items, RunKind.SCAN)
+
+    assert await world.schedule(every_item=True) == 1
+
+    assert world.check.fills == QueuedRuns(people=1, items=2)
+    assert world.check.checked_lately == 0
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_a_pass_says_what_waits_past_a_runs_limit_and_who_turned_it_off(
+    world: _World,
+) -> None:
+    """Items past the limit wait; a person who turned it off is counted once."""
+    await world.link(ALICE, MAX_RUN_ITEMS + 5)
+    await world.link(BOB)
+    world.preferences.off.add(BOB)
+
+    await world.schedule()
+
+    assert world.check.fills == QueuedRuns(people=1, items=MAX_RUN_ITEMS)
+    assert world.check.held_over == 5
+    assert world.check.turned_off == 1
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_runs_the_pass_queues_are_marked_as_scheduled(world: _World) -> None:
+    """So a person can tell them from their own."""
+    await world.link(ALICE)
+
+    await world.schedule()
+
+    runs = [*await world.runs(), *await world.scans()]
+    assert runs
+    assert all(run.scheduled for run in runs)
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_items_a_run_still_holds_are_not_queued_again_even_by_hand(
+    world: _World,
+) -> None:
+    """Pressing Run now twice does not ask the sources twice."""
+    held, free = await world.link(ALICE), await world.link(ALICE)
+    await world.waiting(ALICE, held)
+
+    await world.schedule(every_item=True)
+
+    (queued,) = [run for run in await world.runs() if run.scheduled]
+    assert queued.item_ids == tuple(free)
+    assert world.check.in_a_run == 1
+
+
+async def test_items_checked_least_lately_go_first_so_a_pass_by_hand_moves_on(
+    world: _World,
+) -> None:
+    """Items past a run's limit are first in the next pass."""
+    items = await world.link(ALICE, 3)
+    with time_machine.travel(NOW - timedelta(days=2), tick=False):
+        await world.checked(ALICE, items[:1])
+    with time_machine.travel(NOW - timedelta(days=1), tick=False):
+        await world.checked(ALICE, items[1:2])
+
+    with time_machine.travel(NOW, tick=False):
+        await world.schedule(every_item=True)
+
+    newest = max(await world.runs(), key=lambda run: run.created_at)
+    assert newest.item_ids == (items[2], items[0], items[1])

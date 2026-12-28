@@ -8,7 +8,9 @@ import { valueText } from '$lib/review';
 export function runTitle(run: Run): string {
 	const doing =
 		({ fill: 'Filling', scan: 'Scanning' } as Record<string, string>)[run.kind] ?? 'Linking';
-	return `${doing} ${itemCount(run.total)}`;
+	const title = `${doing} ${itemCount(run.total)}`;
+	// A run the scheduled check queued, told apart from the person's own.
+	return run.scheduled ? `Scheduled check · ${title}` : title;
 }
 
 export function statusWords(run: Run): string {
