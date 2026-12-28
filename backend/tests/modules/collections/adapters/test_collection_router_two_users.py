@@ -103,7 +103,8 @@ def test_other_user_gets_404_on_every_collection_route(world: _World) -> None:
     assert bob.get(url).status_code == 404
     assert bob.patch(url, json={"name": "Mine"}).status_code == 404
     assert bob.put(f"{url}/items", json={"item_ids": [str(item)]}).status_code == 404
-    assert bob.delete(f"{url}/items/{item}").status_code == 404
+    removed = bob.post(f"{url}/items/remove", json={"item_ids": [str(item)]})
+    assert removed.status_code == 404
     assert bob.delete(url).status_code == 404
     assert world.act_as(ALICE).get(url).json()["name"] == "Jazz"
 
@@ -212,6 +213,7 @@ def test_other_users_slug_is_404_everywhere_and_never_resolves(world: _World) ->
     assert bob.patch(url, json={"name": "Mine"}).status_code == 404
     assert bob.get(f"{url}/items/count").status_code == 404
     assert bob.put(f"{url}/items", json={"item_ids": [str(item)]}).status_code == 404
-    assert bob.delete(f"{url}/items/{item}").status_code == 404
+    removed = bob.post(f"{url}/items/remove", json={"item_ids": [str(item)]})
+    assert removed.status_code == 404
     assert bob.delete(url).status_code == 404
     assert world.act_as(ALICE).get(url).json()["id"] == shelf["id"]
