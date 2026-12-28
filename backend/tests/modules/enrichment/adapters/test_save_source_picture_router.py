@@ -246,7 +246,8 @@ def test_refreshing_an_items_pictures_fills_in_a_match_that_has_none() -> None:
         lambda: create_in_memory_enrichment_uow(repos)
     )
 
-    response = client.post(f"/api/v1/enrichment/items/{ITEM}/pictures/refresh")
+    response = client.post(f"/api/v1/enrichment/items/{ITEM}/links/refresh", json={})
 
-    assert response.status_code == 204, response.text
+    assert response.status_code == 200, response.text
+    assert response.json() == {"pictures": 1, "read": ["films"], "failed": []}
     assert link.image == "m1"

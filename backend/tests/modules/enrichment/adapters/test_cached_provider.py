@@ -299,6 +299,19 @@ async def test_a_fetched_record_is_cached_with_its_fields() -> None:
     assert inner.calls == 1
 
 
+async def test_asking_afresh_passes_the_cache_by_and_keeps_the_answer() -> None:
+    """The source is asked even with a copy held, and the next fetch has the new one."""
+    cached, inner = build()
+    with time_machine.travel(NOW, tick=False) as clock:
+        await cached.fetch("book", "B1")
+        clock.shift(timedelta(minutes=30))
+        fresh = await cached.fetch_afresh("book", "B1")
+        again = await cached.fetch("book", "B1")
+
+    assert fresh.read_at == again.read_at == NOW + timedelta(minutes=30)
+    assert inner.calls == 2
+
+
 async def test_a_lookup_is_forgotten_after_the_cache_lifetime() -> None:
     """After the hours the administrator set, the source is asked again."""
     cached, inner = build(the_policy=policy(hours=2))

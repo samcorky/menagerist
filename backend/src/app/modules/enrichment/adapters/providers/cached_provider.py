@@ -136,6 +136,17 @@ class CachedProvider:
         record = load_record(await self._remembered(address))
         if record is not None:
             return record
+        return await self._ask_for(policy, address, kind, external_id)
+
+    async def fetch_afresh(self, kind: str, external_id: str) -> EnrichedRecord:
+        """Ask the source (within its rate) whatever is cached, and keep its answer."""
+        policy = await self._settings.policy(self.info.key)
+        address = self._address(policy, "fetch", kind, external_id, None)
+        return await self._ask_for(policy, address, kind, external_id)
+
+    async def _ask_for(
+        self, policy: ProviderPolicy, address: str, kind: str, external_id: str
+    ) -> EnrichedRecord:
         await self._admit(policy)
         record = replace(
             await self._recorded(self._provider.fetch(kind, external_id)),

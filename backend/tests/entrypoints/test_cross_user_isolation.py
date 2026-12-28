@@ -713,6 +713,7 @@ _CSV_IMPORT: dict[str, Any] = {
 }
 BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
     "UpdateNodeRequest": lambda s: {"json": {"name": "Stolen"}},
+    "RefreshItemLinksRequest": lambda s: {"json": {"fresh": True}},
     "UpdateViewRequest": lambda s: {"json": {"name": "Stolen"}},
     "UndoRequest": lambda s: {"json": {"fields": ["tags"]}},
     "CollectionUndoRequest": lambda s: {"json": {"fields": ["description"]}},
@@ -968,7 +969,7 @@ POSITIVE_PREP: dict[Route, Callable[[World], None]] = {
             ("PUT", "/api/v1/enrichment/items/{item_id}/links/{provider}"),
             ("POST", "/api/v1/enrichment/items/{item_id}/rejections"),
             ("POST", "/api/v1/enrichment/items/{item_id}/pictures"),
-            ("POST", "/api/v1/enrichment/items/{item_id}/pictures/refresh"),
+            ("POST", "/api/v1/enrichment/items/{item_id}/links/refresh"),
             ("POST", "/api/v1/enrichment/items/{item_id}/comparison"),
             ("POST", "/api/v1/enrichment/items/{item_id}/comparison/apply"),
             ("POST", "/api/v1/enrichment/items/{item_id}/enrich"),

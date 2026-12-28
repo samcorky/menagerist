@@ -522,6 +522,31 @@ def test_a_review_can_be_of_one_source_and_its_chosen_record(
     assert unused.status_code == 400
 
 
+def test_a_review_of_what_was_kept_asks_no_source(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Linking keeps the record; the review reads it back with when it was read."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+    base = f"/api/v1/enrichment/items/{ITEM}"
+    assert (
+        client.put(f"{base}/links/films", json={"external_id": "m1"}).status_code == 200
+    )
+    before = films.calls
+
+    kept = client.post(f"{base}/comparison", json={"kept": True})
+    mixed = client.post(
+        f"{base}/comparison", json={"kept": True, "records": {"films": "m1"}}
+    )
+
+    assert kept.status_code == 200, kept.text
+    [source] = kept.json()["sources"]
+    assert (source["status"], source["linked"]) == ("read", True)
+    assert source["read_at"] is not None
+    assert films.calls == before
+    assert mixed.status_code == 400
+
+
 def _apply(client: TestClient, **overrides: object) -> Any:  # noqa: ANN401
     body: dict[str, object] = {
         "providers": ["films"],
@@ -1003,6 +1028,7 @@ def test_one_review_covers_every_source_of_the_type(
             "external_id": "m1",
             "linked": False,
             "attribution": None,
+            "read_at": None,
         }
     ]
     assert body["rows"] == [

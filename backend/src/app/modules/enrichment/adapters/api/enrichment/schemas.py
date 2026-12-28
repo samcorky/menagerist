@@ -26,6 +26,10 @@ from app.modules.enrichment.application.look_up_records import (
     LookUpRecordsQuery,
 )
 from app.modules.enrichment.application.read_all_sources import SourceStatus
+from app.modules.enrichment.application.refresh_item_links import (
+    RefreshedLinks,
+    RefreshItemLinksCommand,
+)
 from app.modules.enrichment.application.reject_match import RejectMatchCommand
 from app.modules.enrichment.application.review_all_sources import (
     OfferedPicture,
@@ -1026,6 +1030,84 @@ class OfferedPictureResponse(BaseModel):
         )
 
 
+class RefreshItemLinksRequest(RequestModel):
+    """Which of an item's matches to read again, and whether to ask the source now."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [{}, {"providers": ["tmdb"], "fresh": True}]},
+    )
+
+    providers: list[str] | None = Field(
+        default=None,
+        description="Only the matches at these sources. Without it, all of them.",
+        min_length=1,
+        max_length=20,
+    )
+    fresh: bool = Field(
+        default=False,
+        description="Read every match asked for from its source now, rather than "
+        + "only those with no picture kept, from the source cache where it holds them.",
+    )
+
+    def to_command(self, item_id: uuid.UUID) -> RefreshItemLinksCommand:
+        """Build the command for the item."""
+        return RefreshItemLinksCommand(
+            item_id=item_id,
+            providers=tuple(self.providers) if self.providers is not None else None,
+            fresh=self.fresh,
+        )
+
+
+class SourceNotReadResponse(BaseModel):
+    """A source that could not be read again, and why."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{"provider": "wikidata", "message": "Wikidata is busy."}]
+        }
+    )
+
+    provider: str = Field(description="Key of the source.")
+    message: str = Field(description="Why it could not be read.")
+
+
+class RefreshItemLinksResponse(BaseModel):
+    """What reading an item's matches again did."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "pictures": 1,
+                    "read": ["tmdb"],
+                    "failed": [
+                        {"provider": "wikidata", "message": "Wikidata is busy."}
+                    ],
+                }
+            ]
+        }
+    )
+
+    pictures: int = Field(description="How many matches gained a picture.")
+    read: list[str] = Field(description="The sources read, by key.")
+    failed: list[SourceNotReadResponse] = Field(
+        description="The sources that could not be read, and why."
+    )
+
+    @classmethod
+    def from_domain(cls, result: RefreshedLinks) -> RefreshItemLinksResponse:
+        """Build from what was read."""
+        return cls(
+            pictures=result.pictures,
+            read=result.read,
+            failed=[
+                SourceNotReadResponse(provider=f.provider, message=f.message)
+                for f in result.failed
+            ],
+        )
+
+
 class CombinedReviewRequest(RequestModel):
     """Choices to make while looking at all of a type's sources for an item."""
 
@@ -1044,6 +1126,12 @@ class CombinedReviewRequest(RequestModel):
         description="Only these of the type's sources, such as one whose record is "
         + "looked at before it is linked. Without it, all of them.",
         max_length=20,
+    )
+    kept: bool = Field(
+        default=False,
+        description="Read the record kept on each of the item's matches, asking no "
+        + "source. A source with none kept, or one kept longer than its terms allow, "
+        + "is `not_yet_read`. Not with `records`.",
     )
     records: dict[str, str] = Field(
         default_factory=dict,
@@ -1076,6 +1164,7 @@ class CombinedReviewRequest(RequestModel):
         return ReviewAllSourcesQuery(
             item_id=item_id,
             providers=None if self.providers is None else tuple(self.providers),
+            kept=self.kept,
             records=self.records,
             mappings=self.mappings,
             new_fields=[added.to_domain() for added in self.new_fields],
@@ -1205,7 +1294,9 @@ class SourceStateResponse(BaseModel):
     kind: str = Field(description="Key of the kind of record.")
     status: SourceStatus = Field(
         description="`read`, `not_matched` (no record chosen), `off`, `unavailable` "
-        + "(it could not be read) or `not_kept` (its terms do not let values be kept)."
+        + "(it could not be read), `not_kept` (its terms do not let values be "
+        + "kept) or `not_yet_read` (asked for what is kept, and nothing is kept yet, "
+        + "or what was is past its source's terms)."
     )
     message: str | None = Field(
         description="Why the source could not be read, or null."
@@ -1214,6 +1305,10 @@ class SourceStateResponse(BaseModel):
     linked: bool = Field(description="Whether the item is matched to that record.")
     attribution: str | None = Field(
         description="The credit the source asks for beside its values, or null."
+    )
+    read_at: datetime | None = Field(
+        default=None,
+        description="When the source gave the record read, or null when none was.",
     )
 
     @classmethod
@@ -1228,6 +1323,7 @@ class SourceStateResponse(BaseModel):
             external_id=state.external_id,
             linked=state.linked,
             attribution=state.attribution,
+            read_at=state.read_at,
         )
 
 
@@ -1366,6 +1462,11 @@ class ApplyComparisonRequest(RequestModel):
         description="The sources compared, as the review was asked for.",
         max_length=20,
     )
+    kept: bool = Field(
+        default=False,
+        description="Write from the records kept on the item's matches, as the "
+        + "review asked with `kept` showed them.",
+    )
     records: dict[str, str] = Field(
         default_factory=dict,
         description="The records chosen, as the review was asked for.",
@@ -1400,6 +1501,7 @@ class ApplyComparisonRequest(RequestModel):
                 AcceptedValue(target=f.target, provider=f.provider) for f in self.fields
             ],
             providers=None if self.providers is None else tuple(self.providers),
+            kept=self.kept,
             records=self.records,
             mappings=self.mappings,
             new_fields=[added.to_domain() for added in self.new_fields],
