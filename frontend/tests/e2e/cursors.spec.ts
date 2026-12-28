@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { ownedData, uniqueName } from './helpers';
 
@@ -10,6 +11,12 @@ test.afterEach(({ request }) => cleanUp(request));
 
 const cursor = (el: Element) => getComputedStyle(el).cursor;
 
+async function shot(page: Page, name: string) {
+	if (!process.env.SHOTS_DIR) return;
+	const where = process.env.SHOTS_PHONE ? 'phone' : 'desktop';
+	await page.screenshot({ path: `${process.env.SHOTS_DIR}/${name}-${where}.png` });
+}
+
 test('cards, chips, buttons and menu rows show the hand; disabled ones the arrow', async ({
 	page,
 	request
@@ -19,6 +26,7 @@ test('cards, chips, buttons and menu rows show the hand; disabled ones the arrow
 	// The type chips show once there is more than one type to choose from.
 	const other = await makeItemType(request, uniqueName('Book'));
 	await makeItem(request, 'Cursor test too', other.slug);
+	if (process.env.SHOTS_PHONE) await page.setViewportSize({ width: 360, height: 740 });
 	await page.goto('/items');
 
 	const chip = page.getByRole('button', { name: type.label, exact: true });
@@ -26,6 +34,12 @@ test('cards, chips, buttons and menu rows show the hand; disabled ones the arrow
 	expect(await chip.evaluate(cursor)).toBe('pointer');
 	await chip.click();
 	await expect(chip).toHaveAttribute('aria-pressed', 'true');
+	// The chips are buttons now, so the keyboard reaches them.
+	await chip.focus();
+	await page.keyboard.press('Shift+Tab');
+	await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+	await shot(page, 'type-chips');
+	if (process.env.SHOTS_PHONE) return;
 
 	await page.getByRole('button', { name: 'Select', exact: true }).click();
 	const card = page.locator('[data-selectable-card]').first();
