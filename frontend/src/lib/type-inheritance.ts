@@ -31,7 +31,12 @@ export function appearanceOf(
  */
 export type TypeSettings = Pick<
 	EffectiveTypeSettingsResponse,
-	'source_picture' | 'connections_first' | 'card_fit' | 'card_style' | 'enrich_pictures'
+	| 'source_picture'
+	| 'connections_first'
+	| 'card_fit'
+	| 'card_style'
+	| 'enrich_pictures'
+	| 'sources_panel'
 >;
 
 type SettingsType = { slug: string; effective_settings?: TypeSettings | null };
@@ -42,7 +47,8 @@ export const DEFAULT_TYPE_SETTINGS: TypeSettings = {
 	connections_first: false,
 	card_fit: 'fill',
 	card_style: 'standard',
-	enrich_pictures: false
+	enrich_pictures: false,
+	sources_panel: true
 };
 
 /** The settings an item of the type with this slug follows. */
@@ -89,6 +95,14 @@ export function connectionsComeFirst(
 	types: readonly SettingsType[]
 ): boolean {
 	return settingsOf(slug, types).connections_first;
+}
+
+/** Whether an item of this type shows what its linked sources said, From your sources (#1786). */
+export function showsSourcesPanel(
+	slug: string | null | undefined,
+	types: readonly SettingsType[]
+): boolean {
+	return settingsOf(slug, types).sources_panel;
 }
 
 /** What the "Subtype of" picker reads from an item type or a connection type. */

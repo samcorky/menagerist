@@ -6270,7 +6270,8 @@
                       "card_style": "picture",
                       "connections_first": false,
                       "enrich_pictures": false,
-                      "source_picture": true
+                      "source_picture": true,
+                      "sources_panel": true
                     },
                     "icon": "clapperboard",
                     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
@@ -13642,7 +13643,8 @@
                     "card_style": "picture",
                     "connections_first": false,
                     "enrich_pictures": false,
-                    "source_picture": true
+                    "source_picture": true,
+                    "sources_panel": true
                   },
                   "icon": "clapperboard",
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
@@ -13992,7 +13994,8 @@
                       "card_style": "picture",
                       "connections_first": false,
                       "enrich_pictures": false,
-                      "source_picture": true
+                      "source_picture": true,
+                      "sources_panel": true
                     },
                     "icon": "clapperboard",
                     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
@@ -14257,7 +14260,8 @@
                     "card_style": "picture",
                     "connections_first": false,
                     "enrich_pictures": false,
-                    "source_picture": true
+                    "source_picture": true,
+                    "sources_panel": true
                   },
                   "icon": "clapperboard",
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
@@ -14547,7 +14551,8 @@
                     "card_style": "picture",
                     "connections_first": false,
                     "enrich_pictures": false,
-                    "source_picture": true
+                    "source_picture": true,
+                    "sources_panel": true
                   },
                   "icon": "clapperboard",
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
@@ -15220,7 +15225,8 @@
                       "card_style": "picture",
                       "connections_first": false,
                       "enrich_pictures": false,
-                      "source_picture": true
+                      "source_picture": true,
+                      "sources_panel": true
                     },
                     "icon": "clapperboard",
                     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
@@ -66005,6 +66011,11 @@
             "type": "boolean",
             "title": "Enrich Pictures",
             "description": "Whether enriching an item in one go also keeps a picture from a source whose terms allow it, as the item's cover, when the item has none. Default: off."
+          },
+          "sources_panel": {
+            "type": "boolean",
+            "title": "Sources Panel",
+            "description": "Whether an item's page shows From your sources: what each linked source said when it was last read, with a button to add it. Each person can also turn it off for themselves. Default: on."
           }
         },
         "type": "object",
@@ -66013,7 +66024,8 @@
           "connections_first",
           "card_fit",
           "card_style",
-          "enrich_pictures"
+          "enrich_pictures",
+          "sources_panel"
         ],
         "title": "EffectiveTypeSettingsResponse",
         "description": "What an item type does once its parent's choices and the defaults apply.",
@@ -66023,7 +66035,8 @@
             "card_style": "picture",
             "connections_first": false,
             "enrich_pictures": false,
-            "source_picture": true
+            "source_picture": true,
+            "sources_panel": true
           }
         ]
       },
@@ -72531,7 +72544,8 @@
               "card_style": "picture",
               "connections_first": false,
               "enrich_pictures": false,
-              "source_picture": true
+              "source_picture": true,
+              "sources_panel": true
             },
             "icon": "clapperboard",
             "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
@@ -74225,7 +74239,8 @@
                 "card_style": "picture",
                 "connections_first": false,
                 "enrich_pictures": false,
-                "source_picture": true
+                "source_picture": true,
+                "sources_panel": true
               },
               "icon": "clapperboard",
               "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
@@ -74269,7 +74284,8 @@
                 "card_style": "picture",
                 "connections_first": false,
                 "enrich_pictures": false,
-                "source_picture": true
+                "source_picture": true,
+                "sources_panel": true
               },
               "icon": "clapperboard",
               "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
@@ -79543,6 +79559,18 @@
             ],
             "title": "Enrich Pictures",
             "description": "Whether enriching an item in one go also keeps a picture from a source whose terms allow it, as the item's cover, when the item has none. Default: off."
+          },
+          "sources_panel": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources Panel",
+            "description": "Whether an item's page shows From your sources: what each linked source said when it was last read, with a button to add it. Each person can also turn it off for themselves. Default: on."
           }
         },
         "additionalProperties": false,
@@ -79625,6 +79653,18 @@
             ],
             "title": "Enrich Pictures",
             "description": "Whether enriching an item in one go also keeps a picture from a source whose terms allow it, as the item's cover, when the item has none. Default: off."
+          },
+          "sources_panel": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources Panel",
+            "description": "Whether an item's page shows From your sources: what each linked source said when it was last read, with a button to add it. Each person can also turn it off for themselves. Default: on."
           }
         },
         "type": "object",

@@ -123,8 +123,11 @@
 		appearanceOf,
 		connectionsComeFirst,
 		inheritedFromParent,
-		showsSourcePicture
+		showsSourcePicture,
+		showsSourcesPanel
 	} from '$lib/type-inheritance';
+	import SourcesPanel from '$lib/components/sources-panel.svelte';
+	import { preferences } from '$lib/preferences.svelte';
 	import CoverPlaceholder from '$lib/components/cover-placeholder.svelte';
 	import MediaGallery from '$lib/components/media-gallery.svelte';
 	import { mediaSetsOf } from '$lib/media-sets';
@@ -192,6 +195,14 @@
 	let nodeSchema = $derived(effectiveSchema(nodeTypes.find((nt) => nt.slug === node?.type)));
 	// An item the connections say most about shows them before its fields (#1079).
 	const connectionsFirst = $derived(connectionsComeFirst(node?.type, nodeTypes));
+	// From your sources shows unless the item's type or the person has turned it off (#1786). It
+	// waits for the item's type, which is read after the item, so a type that turns it off is never
+	// overtaken by the default.
+	const sourcesPanel = $derived(
+		(node?.type == null || nodeTypes.some((type) => type.slug === node?.type)) &&
+			showsSourcesPanel(node?.type, nodeTypes) &&
+			preferences.value('enrichment.sources_panel') !== false
+	);
 	let schemaLayout = $derived(
 		nodeSchema ? normalise(readSchemaMeta(nodeSchema).layout, nodeSchema.properties) : []
 	);
@@ -1889,6 +1900,14 @@
 								})}
 							onchanged={() => void Promise.all([refreshItem(), refreshEdges()])}
 						/>
+						<!-- Not while editing: an add reads the item again, which would drop unsaved edits. -->
+						{#if sourcesPanel && mode !== 'edit'}
+							<SourcesPanel
+								itemId={node.id}
+								version={node.updated_at}
+								onChanged={() => void refreshItem()}
+							/>
+						{/if}
 					{/key}
 				{/if}
 

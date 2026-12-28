@@ -59,6 +59,19 @@ class EnrichmentScheduleSettings(
         ),
         Tunable(scope=Scope.USER),
     ] = False
+    sources_panel: Annotated[
+        bool,
+        Field(
+            title="Show what your sources say on an item",
+            description=(
+                "Show From your sources on an item's page: what each linked source "
+                + "said when it was last read, with a button to add it. It asks no "
+                + "source as the page opens. An item type can turn it off for its "
+                + "items."
+            ),
+        ),
+        Tunable(scope=Scope.USER),
+    ] = True
 
 
 @lru_cache(maxsize=1)

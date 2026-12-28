@@ -28,10 +28,17 @@ class TypeSettings:
     card_style: CardStyle | None = None
     # Whether enriching in one go also keeps a source's picture as an item's cover.
     enrich_pictures: bool | None = None
+    # Whether an item's page shows what its linked sources said, with buttons to add it.
+    sources_panel: bool | None = None
 
     def __post_init__(self) -> None:
         """Reject a value outside what a setting allows."""
-        for name in ("source_picture", "connections_first", "enrich_pictures"):
+        for name in (
+            "source_picture",
+            "connections_first",
+            "enrich_pictures",
+            "sources_panel",
+        ):
             value = getattr(self, name)
             if value is not None and not isinstance(value, bool):
                 raise ValidationError(f"settings/{name} must be true or false")
@@ -67,6 +74,7 @@ class EffectiveTypeSettings:
     card_fit: CardFit
     card_style: CardStyle
     enrich_pictures: bool
+    sources_panel: bool
 
 
 def effective_settings(
@@ -88,4 +96,5 @@ def effective_settings(
         card_fit=pick(own.card_fit, inherited.card_fit, "fill"),
         card_style=pick(own.card_style, inherited.card_style, "standard"),
         enrich_pictures=pick(own.enrich_pictures, inherited.enrich_pictures, False),
+        sources_panel=pick(own.sources_panel, inherited.sources_panel, True),
     )

@@ -5,6 +5,7 @@ import {
 	DEFAULT_TYPE_SETTINGS,
 	settingsOf,
 	showsSourcePicture,
+	showsSourcesPanel,
 	appearanceOf,
 	inheritedFieldRows,
 	inheritedFromParent,
@@ -162,12 +163,14 @@ describe('type settings', () => {
 		card_fit: 'fill' as const,
 		card_style: 'standard' as const,
 		enrich_pictures: false,
+		sources_panel: true,
 		...patch
 	});
 	const types = [
 		{ slug: 'poster', effective_settings: settings({ card_fit: 'fit', card_style: 'picture' }) },
 		{ slug: 'film', effective_settings: settings({ source_picture: false }) },
 		{ slug: 'signature', effective_settings: settings({ connections_first: true }) },
+		{ slug: 'ticket', effective_settings: settings({ sources_panel: false }) },
 		{ slug: 'bare' }
 	];
 
@@ -175,6 +178,8 @@ describe('type settings', () => {
 		expect(cardLookOf('poster', types)).toEqual({ fit: 'fit', style: 'picture' });
 		expect(showsSourcePicture('film', types)).toBe(false);
 		expect(connectionsComeFirst('signature', types)).toBe(true);
+		expect(showsSourcesPanel('ticket', types)).toBe(false);
+		expect(showsSourcesPanel('film', types)).toBe(true);
 	});
 
 	it('is the plain card, with the source picture on, for any other type', () => {
