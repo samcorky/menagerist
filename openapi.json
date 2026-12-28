@@ -40370,7 +40370,7 @@
           "Enrichment"
         ],
         "summary": "Undo Enrichment Run",
-        "description": "Remove the links a run that is over made, bar any changed since.\n\n**Requires permission:** `enrichment:source:write`",
+        "description": "Take back what a run that is over did, bar anything changed since.\n\nThe links it made are removed, and what an enrich run wrote into items is put back.\n\n**Requires permission:** `enrichment:source:write`",
         "operationId": "undo_enrichment_run",
         "security": [
           {
@@ -40403,7 +40403,8 @@
                   "$ref": "#/components/schemas/UndoRunResponse"
                 },
                 "example": {
-                  "removed": 61
+                  "removed": 61,
+                  "restored": 0
                 }
               }
             }
@@ -82543,6 +82544,12 @@
             "type": "integer",
             "title": "Removed",
             "description": "Links removed. Ones changed or filled from since are kept."
+          },
+          "restored": {
+            "type": "integer",
+            "title": "Restored",
+            "description": "Items an enrich run wrote into that were put back. Values changed since are kept.",
+            "default": 0
           }
         },
         "type": "object",
@@ -82553,7 +82560,8 @@
         "description": "What undoing a run took back.",
         "examples": [
           {
-            "removed": 61
+            "removed": 61,
+            "restored": 0
           }
         ]
       },

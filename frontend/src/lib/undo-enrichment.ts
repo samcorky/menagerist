@@ -45,7 +45,7 @@ async function undo(groupId: string, onUndone: () => void) {
 }
 
 /** How many entries of the group were put back, and how many were left. */
-export function tally(items: { restored: string[]; reversed: boolean; skipped: unknown[] }[]) {
+function tally(items: { restored: string[]; reversed: boolean; skipped: unknown[] }[]) {
 	const restored = items.filter((item) => item.restored.length > 0 || item.reversed).length;
 	return { restored, skipped: items.some((item) => item.skipped.length > 0) };
 }

@@ -10,13 +10,11 @@
 		getEnrichmentRun,
 		pauseEnrichmentRun,
 		resumeEnrichmentRun,
-		undoBulkRun,
 		undoEnrichmentRun,
 		type RunResponse
 	} from '$lib/api/client';
 	import { errorMessage, networkAwareError } from '$lib/api/errors';
 	import { itemCount } from '$lib/bulk-actions';
-	import { tally } from '$lib/undo-enrichment';
 	import { enrichmentSources } from '$lib/enrichment-sources.svelte';
 	import { sourcesWaiting } from '$lib/sources-waiting.svelte';
 	import {
@@ -58,8 +56,11 @@
 	const ready = $derived(run ? waitingToFill(run) : []);
 	const made = $derived(run ? linksOf(run) : []);
 	const madeLinks = $derived((run?.linked ?? 0) > 0);
-	// An enrich run makes no links: what it undoes is what it filled in.
-	const enriched = $derived(run?.kind === 'enrich' && run.filled > 0);
+	// An enrich run makes no links: what it undoes is what it filled in. An item listed
+	// as failed may still have had some of its fields written.
+	const enriched = $derived(
+		run?.kind === 'enrich' && (run.filled > 0 || run.results.some((r) => r.failed.length))
+	);
 
 	$effect(() => {
 		void enrichmentSources.load();
@@ -141,20 +142,11 @@
 	function undo() {
 		void act(
 			async () => {
-				// Its writes carry the run's id, so the items' history puts them back together.
-				if (enriched) {
-					const put = await undoBulkRun({ path: { bulk_run_id: id } });
-					if (put.error || !put.data) return put;
-					const { restored, skipped } = tally(put.data.items);
-					const marked = await undoEnrichmentRun(path());
-					if (marked.data)
-						toast.success(`Put back ${itemCount(restored)}`, {
-							description: skipped ? 'Values changed since were kept.' : undefined
-						});
-					return marked;
-				}
 				const result = await undoEnrichmentRun(path());
-				if (result.data) {
+				if (result.data && enriched) {
+					// Values changed since are kept, so this can be fewer than it filled.
+					toast.success(`Put back ${itemCount(result.data.restored ?? 0)}`);
+				} else if (result.data) {
 					const count = result.data.removed;
 					toast.success(`Removed ${count} ${count === 1 ? 'link' : 'links'}`);
 				}

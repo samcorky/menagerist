@@ -61,6 +61,10 @@ class SourceNotUsedError(ValidationError):
     """Raised when an item type is not set up to be enriched from a source."""
 
 
+class SourceStoppedAnsweringError(ValidationError):
+    """Raised when no source has a value now for a field chosen from them."""
+
+
 class StorageNotAllowedError(ConflictError):
     """Raised when a source's terms do not let its values be kept on an item."""
 

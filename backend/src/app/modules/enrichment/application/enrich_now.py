@@ -79,8 +79,9 @@ class EnrichNowResult:
     `linked` are the sources the item was matched to by this go. `applied` are the item
     fields written and `skipped` those a source has a different value for, which are
     left alone. `filled_by` counts the fields each source gave.
-    `review` says, by source, why it was not used. `outcome` is `NEEDS_REVIEW` when
-    no source could be used at all.
+    `review` says, by source, why it was not used, and `unanswered` holds those of
+    them that were busy or down, so worth trying again. `outcome` is `NEEDS_REVIEW`
+    when no source could be used at all.
     """
 
     outcome: EnrichOutcome
@@ -89,6 +90,7 @@ class EnrichNowResult:
     skipped: list[str] = field(default_factory=list)
     filled_by: dict[str, int] = field(default_factory=dict)
     review: dict[str, str] = field(default_factory=dict)
+    unanswered: dict[str, str] = field(default_factory=dict)
     group_id: uuid.UUID | None = None
     pictures: int = 0
 
@@ -192,6 +194,11 @@ class EnrichNow(
                     item=item,
                 )
         review = _why_not_used(found, linked.choose)
+        unanswered = {
+            state.provider: review[state.provider]
+            for state in found.states
+            if state.status is SourceStatus.UNAVAILABLE
+        }
         # A source with nothing that fits has no mapping, so it gives no row.
         mapped = [values for values in found.values if values.mapping]
         rows = combine(mapped, item, given=found.given, order=found.order).rows
@@ -214,7 +221,11 @@ class EnrichNow(
                 else EnrichOutcome.NEEDS_REVIEW
             )
             return EnrichNowResult(
-                outcome=outcome, linked=matched, skipped=skipped, review=review
+                outcome=outcome,
+                linked=matched,
+                skipped=skipped,
+                review=review,
+                unanswered=unanswered,
             )
         applied = await self._applier.handle(
             ApplyAllSourcesCommand(
@@ -235,6 +246,7 @@ class EnrichNow(
             skipped=skipped,
             filled_by=_counts(fill),
             review=review,
+            unanswered=unanswered,
             group_id=applied.group_id,
             pictures=applied.pictures,
         )
@@ -299,8 +311,16 @@ def _fillable(row: CombinedRow) -> bool:
 
 
 def _differs(row: CombinedRow) -> bool:
-    """Whether a source has a value for a field the item already holds differently."""
-    return row.status is not FieldStatus.SAME and not _fillable(row)
+    """Whether a source has a value for a field the item already holds differently.
+
+    Not one the person has changed from what a source gave (theirs is chosen), nor a
+    list the source only has more entries for: each run would list it again.
+    """
+    if row.status in (FieldStatus.SAME, FieldStatus.ITEM_EDITED) or _fillable(row):
+        return False
+    if isinstance(row.current, list) and isinstance(row.proposed, list):
+        return any(entry not in row.proposed for entry in row.current)
+    return True
 
 
 def _accepted(row: CombinedRow) -> AcceptedValue:

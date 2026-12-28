@@ -235,9 +235,12 @@ async def undo_enrichment_run(
     use_case: Annotated[UndoEnrichmentRun, Depends(get_undo_run_use_case)],
     actor: _ActorDep,
 ) -> UndoRunResponse:
-    """Remove the links a run that is over made, bar any changed since."""
-    command = EnrichmentRunCommand(run_id=run_id)
-    return UndoRunResponse(removed=await use_case.handle(command, actor))
+    """Take back what a run that is over did, bar anything changed since.
+
+    The links it made are removed, and what an enrich run wrote into items is put back.
+    """
+    undone = await use_case.handle(EnrichmentRunCommand(run_id=run_id), actor)
+    return UndoRunResponse(removed=undone.removed, restored=undone.restored)
 
 
 @router.post(

@@ -295,10 +295,17 @@ class ApplyRunFillsResponse(BaseModel):
 class UndoRunResponse(BaseModel):
     """What undoing a run took back."""
 
-    model_config = ConfigDict(json_schema_extra={"examples": [{"removed": 61}]})
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"removed": 61, "restored": 0}]}
+    )
 
     removed: int = Field(
         description="Links removed. Ones changed or filled from since are kept."
+    )
+    restored: int = Field(
+        default=0,
+        description="Items an enrich run wrote into that were put back. "
+        + "Values changed since are kept.",
     )
 
 

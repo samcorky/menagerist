@@ -145,27 +145,16 @@ test('the run says what it filled and left, and its undo puts the values back', 
 	await page.route(`**/api/v1/enrichment/runs/${RUN_ID}`, (route) =>
 		route.fulfill({ json: current })
 	);
+	// The run's own undo puts back what it wrote; nothing else is asked.
 	const undone: string[] = [];
 	await page.route(`**/api/v1/nodes/runs/${RUN_ID}/undo`, (route) => {
 		undone.push('values');
-		return route.fulfill({
-			json: {
-				run_id: RUN_ID,
-				undo_run_id: '01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40',
-				items: [differs.id, '01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e31'].map((id, at) => ({
-					entry_id: `01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e5${at}`,
-					item_id: id,
-					restored: ['born'],
-					skipped: [],
-					reversed: false
-				}))
-			}
-		});
+		return route.abort();
 	});
 	await page.route(`**/api/v1/enrichment/runs/${RUN_ID}/undo`, (route) => {
 		undone.push('run');
 		current = { ...current, undone_at: '2026-12-27T20:00:00Z' };
-		return route.fulfill({ json: { removed: 0 } });
+		return route.fulfill({ json: { removed: 0, restored: 2 } });
 	});
 	await page.goto(`/sources/runs/${RUN_ID}`);
 
@@ -180,6 +169,6 @@ test('the run says what it filled and left, and its undo puts the values back', 
 	await page.getByRole('button', { name: 'Undo' }).click();
 	await page.getByRole('button', { name: 'Put back what it filled in' }).click();
 	await expect(page.getByText('Put back 2 items')).toBeVisible();
-	expect(undone).toEqual(['values', 'run']);
+	expect(undone).toEqual(['run']);
 	await expect(page.getByRole('status').filter({ hasText: 'Undone' })).toBeVisible();
 });

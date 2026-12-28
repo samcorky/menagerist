@@ -7,7 +7,10 @@ from typing import TYPE_CHECKING, ClassVar, Final
 
 import structlog
 
-from app.modules.enrichment.application.enrich_now import EnrichNowCommand
+from app.modules.enrichment.application.enrich_now import (
+    EnrichNowCommand,
+    EnrichOutcome,
+)
 from app.modules.enrichment.application.enrichment_runs import ENRICHMENT_QUEUE_JOB
 from app.modules.enrichment.domain.enrichment_run import (
     EnrichmentRun,
@@ -17,7 +20,10 @@ from app.modules.enrichment.domain.enrichment_run import (
     MadeLink,
     RunKind,
 )
-from app.modules.enrichment.domain.errors import ItemNotFoundError
+from app.modules.enrichment.domain.errors import (
+    ItemNotFoundError,
+    SourceStoppedAnsweringError,
+)
 from app.shared_kernel.access import Access, System
 from app.shared_kernel.content_filter import ContentFilter
 from app.shared_kernel.cqrs import UseCase
@@ -46,6 +52,9 @@ MAX_ITEM_WAIT: Final = 60
 _TRIES: Final = 3
 _OWNER_GONE: Final = "The account that started this run can no longer link items."
 _ITEM_GONE: Final = "This item is no longer there."
+_SOURCE_STOPPED: Final = (
+    "A source stopped answering part way, so nothing was written. Try again."
+)
 
 
 @dataclass(kw_only=True)
@@ -247,15 +256,26 @@ class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
             enriched = await self._enrich(command, owner)
         except ItemNotFoundError:
             return _unworked(item_id, [], _ITEM_GONE)
+        except SourceStoppedAnsweringError:
+            # The run chose only what its sources had just offered.
+            return _unworked(item_id, [], _SOURCE_STOPPED)
         except Exception as error:
             logger.warning(
                 "enrich run item failed", item_id=item_id, error=type(error).__name__
             )
             return _unworked(item_id, [], failure_reason(error))
+        # A busy or down source is worth trying again, so the item waits for its person
+        # rather than counting as having nothing to fill; so does one no source served.
+        failed = tuple(
+            (enriched.unanswered or enriched.review).items()
+            if enriched.unanswered or enriched.outcome is EnrichOutcome.NEEDS_REVIEW
+            else ()
+        )
         return ItemResult(
             item_id=item_id,
             written=tuple(enriched.applied),
             differs=tuple(enriched.skipped),
+            failed=failed,
         )
 
     async def _scan_item(self, item_id: uuid.UUID, owner: Actor) -> ItemResult:

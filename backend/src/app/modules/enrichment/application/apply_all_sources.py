@@ -21,7 +21,10 @@ from app.modules.enrichment.application.save_source_picture import (
 )
 from app.modules.enrichment.domain.combined_review import CombinedRow, combine
 from app.modules.enrichment.domain.contributions import Contribution, contributions
-from app.modules.enrichment.domain.errors import ItemNotFoundError
+from app.modules.enrichment.domain.errors import (
+    ItemNotFoundError,
+    SourceStoppedAnsweringError,
+)
 from app.modules.enrichment.domain.link_history import Origin
 from app.modules.enrichment.domain.new_choices import NewChoice
 from app.modules.enrichment.domain.new_fields import NewField
@@ -287,7 +290,7 @@ class ApplyAllSources(
             row = rows.get(accepted.target)
             if row is None:
                 msg = f"Now no source offers a value for '{accepted.target}'."
-                raise ValidationError(msg)
+                raise SourceStoppedAnsweringError(msg)
             if accepted.provider is None and isinstance(row.proposed, list):
                 values[accepted.target] = row.proposed
                 continue

@@ -28,6 +28,9 @@ from app.modules.enrichment.adapters.persistence.in_memory_type_source_repositor
 from app.modules.enrichment.adapters.persistence.unit_of_work import (
     create_in_memory_enrichment_uow,
 )
+from app.modules.enrichment.adapters.platform.in_memory_run_writes import (
+    InMemoryRunWrites,
+)
 from app.modules.enrichment.application.auto_link_item import (
     ItemLinkOutcome,
     LinkedRecord,
@@ -46,6 +49,7 @@ from app.modules.enrichment.application.enrichment_runs import (
     GetEnrichmentRun,
     PauseEnrichmentRun,
     ResumeEnrichmentRun,
+    RunUndone,
     StartEnrichmentRun,
     StartEnrichmentRunCommand,
     UndoEnrichmentRun,
@@ -63,7 +67,12 @@ from app.modules.enrichment.domain.enrichment_run import (
     FillField,
     RunKind,
 )
-from app.modules.enrichment.domain.errors import ItemNotFoundError, RunNotFoundError
+from app.modules.enrichment.domain.errors import (
+    InvalidRunStateError,
+    ItemNotFoundError,
+    RunNotFoundError,
+    SourceStoppedAnsweringError,
+)
 from app.modules.enrichment.domain.link_history import LinkAction, Origin
 from app.modules.enrichment.ports.unit_of_work import (
     EnrichmentRepos,
@@ -210,6 +219,7 @@ class _World:
         self.scanner = _Scanner()
         self.enricher = _Enricher()
         self.actors = _Actors()
+        self.writes = InMemoryRunWrites()
         self.slept: list[float] = []
 
     def uow(self) -> EnrichmentUnitOfWork:
@@ -233,6 +243,8 @@ class _World:
         built = (
             use_case(self.uow(), InMemoryAccessGuard(), self.jobs)
             if use_case is ResumeEnrichmentRun
+            else use_case(self.uow(), InMemoryAccessGuard(), self.writes)
+            if use_case is UndoEnrichmentRun
             else use_case(self.uow(), InMemoryAccessGuard())
         )
         return await built.handle(EnrichmentRunCommand(run_id=run.id), actor)
@@ -479,7 +491,8 @@ async def test_undo_removes_only_the_links_still_as_the_run_made_them() -> None:
     moved.relink("author", "A9", {})
     await world.repos.links.save(moved)
 
-    assert await world.steer(UndoEnrichmentRun, run) == 1
+    assert await world.steer(UndoEnrichmentRun, run) == RunUndone(removed=1)
+    assert world.writes.put_back_by == []
 
     assert await world.links(ONE) == []
     assert len(await world.links(TWO)) == 1
@@ -768,6 +781,10 @@ async def test_an_enrich_run_leaves_an_item_with_no_link_and_counts_it() -> None
     [
         (ItemNotFoundError("gone"), "This item is no longer there."),
         (RuntimeError("source down"), None),
+        (
+            SourceStoppedAnsweringError("Now no source offers a value for 'year'."),
+            "A source stopped answering part way, so nothing was written. Try again.",
+        ),
     ],
 )
 async def test_an_item_an_enrich_run_cannot_fill_is_listed_for_review(
@@ -788,3 +805,54 @@ async def test_an_item_an_enrich_run_cannot_fill_is_listed_for_review(
         assert why == reason
     assert done.to_review == 1
     assert len(done.results) == 2
+
+
+async def test_undoing_an_enrich_run_puts_back_what_it_wrote() -> None:
+    """From the items' history, through the run's own undo."""
+    world = _World()
+    await _linked(world, ONE)
+    world.enricher.answers[ONE] = EnrichNowResult(
+        outcome=EnrichOutcome.FILLED, applied=["year"]
+    )
+    run = await world.start(ONE, kind=RunKind.ENRICH)
+    await world.work()
+    world.writes.written[run.id] = 1
+
+    assert await world.steer(UndoEnrichmentRun, run) == RunUndone(removed=0, restored=1)
+    assert world.writes.put_back_by == [(run.id, ALICE.id)]
+    assert (await world.read(run)).undone_at is not None
+
+
+async def test_an_enrich_run_not_over_is_not_put_back() -> None:
+    """Nothing is undone while it may still write."""
+    world = _World()
+    run = await world.start(ONE, kind=RunKind.ENRICH)
+
+    with pytest.raises(InvalidRunStateError):
+        await world.steer(UndoEnrichmentRun, run)
+    assert world.writes.put_back_by == []
+
+
+async def test_an_enrich_run_lists_an_item_whose_source_did_not_answer() -> None:
+    """Worth trying again, so not counted as having nothing to fill."""
+    world = _World()
+    await _linked(world, ONE, TWO)
+    world.enricher.answers[ONE] = EnrichNowResult(
+        outcome=EnrichOutcome.FILLED,
+        applied=["year"],
+        review={"books": "Books is busy.", "films": "Nothing fits."},
+        unanswered={"books": "Books is busy."},
+    )
+    world.enricher.answers[TWO] = EnrichNowResult(
+        outcome=EnrichOutcome.NEEDS_REVIEW, review={"books": "No match yet."}
+    )
+    run = await world.start(ONE, TWO, kind=RunKind.ENRICH)
+
+    await world.work()
+
+    done = await world.read(run)
+    first, second = done.results
+    assert first.failed == (("books", "Books is busy."),)
+    assert first.written == ("year",)
+    assert second.failed == (("books", "No match yet."),)
+    assert (done.to_review, done.found_nothing) == (2, 0)

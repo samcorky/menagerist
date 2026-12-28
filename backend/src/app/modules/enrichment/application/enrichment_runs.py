@@ -30,6 +30,7 @@ from app.shared_kernel.paging import (
 )
 
 if TYPE_CHECKING:
+    from app.modules.enrichment.ports.run_writes import RunWrites
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
     from app.shared_kernel.content_filter import ContentFilter
@@ -240,20 +241,42 @@ class DismissRunItem(
         return run
 
 
-class UndoEnrichmentRun(
-    CommandHandler[EnrichmentUnitOfWork, EnrichmentRunCommand, int]
-):
-    """Remove the links a finished run made; return how many.
+@dataclass(frozen=True, kw_only=True)
+class RunUndone:
+    """What undoing a run took back: links removed, and items put back."""
 
-    A link is left when it is no longer as the run made it: pointed at another
-    record, or filled from since.
+    removed: int
+    restored: int = 0
+
+
+class UndoEnrichmentRun(
+    CommandHandler[EnrichmentUnitOfWork, EnrichmentRunCommand, RunUndone]
+):
+    """Take back what a finished run did.
+
+    The links it made are removed, bar one no longer as the run made it: pointed at
+    another record, or filled from since. What an enrich run wrote into items is put
+    back from the items' history, bar values changed since.
     """
 
     access: ClassVar[Access] = _WRITE
 
-    async def _handle(self, command: EnrichmentRunCommand, actor: Actor) -> int:
-        """Mark the run undone, remove its links and commit."""
+    def __init__(
+        self, uow: EnrichmentUnitOfWork, guard: AccessGuard, writes: RunWrites
+    ) -> None:
+        super().__init__(uow, guard)
+        self._writes = writes
+
+    async def _handle(self, command: EnrichmentRunCommand, actor: Actor) -> RunUndone:
+        """Put back what it wrote, then mark it undone, remove its links and commit."""
         scope = self.scope(actor)
+        restored = 0
+        async with self._uow as repos:
+            run = await owned_run(repos, command.run_id, scope)
+            # Checked before anything is put back, so a run not over is left alone.
+            run.mark_undone(datetime.now(UTC))
+        if run.kind is RunKind.ENRICH:
+            restored = await self._writes.put_back(command.run_id, actor)
         removed = 0
         async with self._uow as repos:
             run = await owned_run(repos, command.run_id, scope)
@@ -280,4 +303,4 @@ class UndoEnrichmentRun(
                         removed += 1
             await repos.runs.save(run)
             await self._uow.commit()
-        return removed
+        return RunUndone(removed=removed, restored=restored)

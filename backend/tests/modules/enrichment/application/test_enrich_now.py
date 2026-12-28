@@ -57,14 +57,17 @@ from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.errors import (
     ItemNotFoundError,
+    ProviderBusyError,
     ProviderUnavailableError,
 )
 from app.modules.enrichment.domain.link_history import LinkAction
 from app.modules.enrichment.domain.provider import (
     Candidate,
+    EnrichedRecord,
     ProviderImage,
     ProviderInfo,
     RecordKind,
+    SourceRecord,
 )
 from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
 from app.modules.enrichment.domain.type_source import TypeSource
@@ -73,6 +76,7 @@ from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
 from app.shared_kernel.access import Content
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
+from app.shared_kernel.field_hash import value_hash
 
 ALICE = Actor(id=uuid.UUID(int=0xA1), roles=frozenset({"member"}))
 BOB = Actor(id=uuid.UUID(int=0xB0), roles=frozenset({"member"}))
@@ -344,6 +348,17 @@ async def test_a_list_the_person_started_is_not_added_to() -> None:
 
     assert (await world.item()).attributes["aka"] == ["Neo"]
     assert "aka" in result.skipped
+
+
+async def test_a_list_a_source_only_has_more_entries_for_is_not_a_difference() -> None:
+    """Listed again on every run otherwise, though nothing disagrees."""
+    world = _World(attributes={"aka": ["Matrix"]})
+    await world.set_up()
+
+    result = await world.enrich()
+
+    assert (await world.item()).attributes["aka"] == ["Matrix"]
+    assert "aka" not in result.skipped
 
 
 async def test_a_value_the_item_already_has_is_not_a_difference() -> None:
@@ -735,3 +750,50 @@ async def test_with_the_cover_off_no_picture_is_kept() -> None:
 
     assert result.pictures == 0
     assert world.pictures.saved == []
+
+
+class _Busy(InMemoryEnrichmentProvider):
+    async def fetch(self, kind: str, external_id: str) -> EnrichedRecord:
+        raise ProviderBusyError("Films is busy just now.")
+
+    async def record(self, kind: str, external_id: str) -> SourceRecord:
+        raise ProviderBusyError("Films is busy just now.")
+
+
+async def test_a_linked_source_that_does_not_answer_is_named_to_try_again() -> None:
+    """Apart from one that only has nothing that fits."""
+    world = _World()
+    info = ProviderInfo(
+        key="films", label="Films", kinds=(RecordKind(key="movie", label="Movies"),)
+    )
+    world.registry = ProviderRegistry(
+        [
+            _provider("wiki", WIKI),
+            _Busy(info, {"movie": {"films-1": ("M", FILMS)}}),
+        ]
+    )
+    await world.set_up(linked=("wiki", "films"))
+
+    result = await world.enrich(link=False)
+
+    assert result.unanswered.keys() == {"films"}
+    assert result.filled_by.keys() == {"wiki"}
+
+
+async def test_a_value_the_person_changed_from_the_sources_is_not_a_difference() -> (
+    None
+):
+    """Theirs was chosen over what the source gave, so it is not raised again."""
+    world = _World(attributes={"length": 90})
+    await world.set_up()
+    async with world.uow as repos:
+        scope = InMemoryAccessGuard().scope_for(ALICE)
+        [link] = await repos.links.list_for_item(ITEM, scope=scope)
+        link.record_fetch("wiki-1", {"length": value_hash(136)})
+        await repos.links.save(link)
+        await world.uow.commit()
+
+    result = await world.enrich()
+
+    assert "length" not in result.skipped
+    assert (await world.item()).attributes["length"] == 90
