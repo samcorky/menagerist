@@ -912,6 +912,22 @@ async def test_a_match_with_nothing_kept_is_not_yet_read() -> None:
     assert states["films"].status == SourceStatus.READ
 
 
+async def test_what_was_kept_of_another_record_is_never_shown() -> None:
+    """A copy kept before the match moved speaks for nothing the match points at now."""
+    world = await _linked_and_kept()
+    wiki = await world.link("wiki")
+    assert wiki is not None
+    assert wiki.kept is not None
+    wiki.kept = replace(wiki.kept, external_id="Q-other")
+    async with world.uow as repos:
+        await repos.links.save(wiki)
+
+    review = await _review(world, records={}, kept=True)
+
+    states = {s.provider: s.status for s in review.sources}
+    assert states == {"wiki": SourceStatus.NOT_YET_READ, "films": SourceStatus.READ}
+
+
 async def test_what_was_kept_past_its_source_s_terms_is_not_shown() -> None:
     """Even before the nightly job forgets it."""
     world = await _linked_and_kept()

@@ -283,6 +283,11 @@ class SourceReader:
         if external_id is None:
             return _state(source, provider, SourceStatus.NOT_MATCHED)
         held = link.kept if link is not None else None
+        if held is not None and (
+            held.external_id != external_id or held.kind != source.kind
+        ):
+            # Kept of another record than the one read: it speaks for nothing here.
+            held = None
         if kept and (held is None or _too_old(link, provider)):
             return _state(source, provider, SourceStatus.NOT_YET_READ)
         return _Ask(
