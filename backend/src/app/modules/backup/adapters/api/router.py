@@ -77,6 +77,7 @@ from app.modules.backup.domain.errors import (
     CorruptBackupError,
     RestoreProgressNotFoundError,
     RestoreTargetNotEmptyError,
+    RetentionChangedError,
 )
 from app.shared_kernel.actor import ANONYMOUS_ACTOR, Actor
 from app.shared_kernel.errors import ForbiddenError
@@ -162,7 +163,13 @@ async def list_backups(
     "/prune",
     response_model=PruneResponse,
     operation_id="prune_backups",
-    responses=ADMIN_RESPONSES,
+    responses={
+        **ADMIN_RESPONSES,
+        **error_response(
+            RetentionChangedError,
+            detail="The backups to clear out have changed since they were listed.",
+        ),
+    },
 )
 async def prune_backups(
     payload: PruneBackupsRequest,

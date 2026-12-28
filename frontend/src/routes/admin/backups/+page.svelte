@@ -68,6 +68,7 @@
 	// What clearing out would delete, read before anything is: null while it is being read.
 	let clearPreview = $state<PruneResponse | null>(null);
 	let clearError = $state<string | null>(null);
+	let clearChanged = $state(false);
 	const clearing = $derived(
 		clearPreview ? backups.filter((b) => clearPreview?.deleted.includes(b.id)) : []
 	);
@@ -190,17 +191,24 @@
 		clearOpen = true;
 		clearPreview = null;
 		clearError = null;
+		clearChanged = false;
 		const result = await pruneBackups({ body: { dry_run: true } });
 		if (result.error || !result.data) clearError = networkAwareError(result).title;
 		else clearPreview = result.data;
 	}
 	async function clearOut() {
-		if (busy || !canDelete) return;
+		if (busy || !canDelete || !clearPreview) return;
 		busy = 'clear';
 		clearError = null;
 		try {
-			const result = await pruneBackups({ body: {} });
-			if (result.error || !result.data) clearError = networkAwareError(result).title;
+			// Only the backups listed go: if that has changed since, nothing is deleted.
+			const result = await pruneBackups({ body: { expected: clearPreview.deleted } });
+			if (result.response?.status === 409) {
+				busy = null;
+				await load();
+				await previewClear();
+				clearChanged = true;
+			} else if (result.error || !result.data) clearError = networkAwareError(result).title;
 			else {
 				const gone = result.data.deleted.length;
 				clearOpen = false;
@@ -548,6 +556,12 @@
 			before an update. Older ones are deleted for good.
 		</ResponsiveDialog.Description>
 		<div class="mt-4 space-y-3 text-sm" aria-live="polite">
+			{#if clearChanged}
+				<p class="rounded-lg bg-muted px-3 py-2">
+					Which backups would go changed since they were listed, so none were deleted. Check the new
+					list.
+				</p>
+			{/if}
 			{#if clearError}
 				<Alert.Root variant="destructive">
 					<Alert.Description>{clearError}</Alert.Description>

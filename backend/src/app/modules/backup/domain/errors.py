@@ -26,6 +26,10 @@ class RestoreTargetNotEmptyError(ConflictError):
     """Restore would overwrite existing instance content."""
 
 
+class RetentionChangedError(ConflictError):
+    """The backups retention would delete are not the ones the caller expected."""
+
+
 class ImportCollisionError(ConflictError):
     """Imported identifiers or vocabulary conflict with existing content."""
 

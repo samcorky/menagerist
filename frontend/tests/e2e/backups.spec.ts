@@ -177,8 +177,41 @@ test('old backups are cleared out after a look at what would go', async ({ page 
 
 	await expect(page.getByText('Deleted 2 old backups, freeing 6.0 MB')).toBeVisible();
 	await expect(dialog).toBeHidden();
-	expect(asked).toEqual([{ dry_run: true }, {}]);
+	expect(asked).toEqual([{ dry_run: true }, { expected: ['b2', 'b1'] }]);
 	await expect(page.getByText('manual')).toHaveCount(0);
+});
+
+test('when what would go has changed, nothing is deleted and the new list is shown', async ({
+	page
+}) => {
+	let previews = 0;
+	await page.route('**/api/v1/backups/prune', async (route) => {
+		const body = route.request().postDataJSON() as { dry_run?: boolean };
+		if (!body.dry_run)
+			return route.fulfill({
+				status: 409,
+				contentType: 'application/problem+json',
+				body: JSON.stringify({ title: 'RetentionChangedError', status: 409 })
+			});
+		previews += 1;
+		await route.fulfill({
+			json: {
+				deleted: previews === 1 ? ['b1'] : ['b2', 'b1'],
+				kept: ['b3'],
+				freed_bytes: 1048576 * previews,
+				orphans_removed: [],
+				unreadable: [],
+				user_exports_removed: []
+			}
+		});
+	});
+	await page.goto('/admin/backups');
+	await page.getByRole('button', { name: 'Clear out old backups' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Clear out old backups' });
+	await dialog.getByRole('button', { name: 'Delete 1 backup' }).click();
+
+	await expect(dialog).toContainText('changed since they were listed, so none were deleted');
+	await expect(dialog.getByRole('button', { name: 'Delete 2 backups' })).toBeVisible();
 });
 
 test('with nothing old enough, clearing out offers no delete', async ({ page }) => {

@@ -166,6 +166,11 @@ class PruneBackupsRequest(RequestModel):
     dry_run: bool = Field(
         default=False, description="Only report what would be deleted."
     )
+    expected: list[UUID] | None = Field(
+        default=None,
+        max_length=10000,
+        description="The ids a dry run listed; nothing is deleted if they differ.",
+    )
 
     def to_command(self) -> PruneBackupsCommand:
         """Translate validated request values into a use-case command."""
@@ -176,6 +181,9 @@ class PruneBackupsRequest(RequestModel):
             else timedelta(days=self.older_than_days),
             pre_migration_keep=self.pre_migration_keep,
             dry_run=self.dry_run,
+            expected=None
+            if self.expected is None
+            else frozenset(str(backup_id) for backup_id in self.expected),
         )
 
 

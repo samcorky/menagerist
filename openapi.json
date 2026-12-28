@@ -593,6 +593,23 @@
               }
             }
           },
+          "409": {
+            "description": "The backups retention would delete are not the ones the caller expected.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "RetentionChangedError",
+                  "status": 409,
+                  "detail": "The backups to clear out have changed since they were listed.",
+                  "instance": "https://menagerist.example/api/v1/backups/prune"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A field is missing or has the wrong type.",
             "content": {
@@ -74252,6 +74269,23 @@
             "title": "Dry Run",
             "description": "Only report what would be deleted.",
             "default": false
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array",
+                "maxItems": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected",
+            "description": "The ids a dry run listed; nothing is deleted if they differ."
           }
         },
         "additionalProperties": false,
