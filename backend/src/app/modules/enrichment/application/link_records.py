@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     import uuid
     from collections.abc import Collection, Mapping, Sequence
 
+    from app.modules.enrichment.application.read_all_sources import SourcesRead
     from app.modules.enrichment.domain.provider import EnrichedRecord
     from app.modules.enrichment.domain.type_source import TypeSource
     from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
@@ -66,6 +67,26 @@ async def record_on_link(
     link.attribute(placed or {})
     await repos.links.save(link)
     await record_link(repos, actor, link_history.updated(before, link, origin))
+
+
+async def keep_fetched(
+    repos: EnrichmentRepos,
+    item_id: uuid.UUID,
+    found: SourcesRead,
+    *,
+    scope: ContentFilter,
+) -> None:
+    """Keep on each of the item's matches the record its source just gave.
+
+    A match whose source was not read is left as it is. Only a match to the record
+    that was read keeps it, and only when it is newer than the one kept; it is not
+    part of the link's history.
+    """
+    fetched = {read.source.provider: read.fetched for read in found.read}
+    for link in await repos.links.list_for_item(item_id, scope=scope):
+        if (record := fetched.get(link.provider)) is not None:
+            link.keep(record)
+            await repos.links.save(link)
 
 
 async def remember_mappings(

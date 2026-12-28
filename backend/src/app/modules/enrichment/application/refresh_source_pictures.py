@@ -77,10 +77,13 @@ class RefreshSourcePictures(
                     record = await provider.fetch(link.kind, link.external_id)
                 except NotFoundError, ProviderUnavailableError, ProviderBusyError:
                     continue
+                before = link.updated_at
+                if provider.info.storage_allowed:
+                    link.keep(record)
                 if record.image:
                     link.see_picture(record.image)
-                    await repos.links.save(link)
                     changed += 1
-            if changed:
-                await self._uow.commit()
+                if link.updated_at != before:
+                    await repos.links.save(link)
+            await self._uow.commit()
         return changed

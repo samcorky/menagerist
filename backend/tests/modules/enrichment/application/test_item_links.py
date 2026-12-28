@@ -1,7 +1,7 @@
 """Searching a source for an item, linking it to a record and unlinking it."""
 
 import uuid
-from typing import TYPE_CHECKING
+from dataclasses import replace
 
 import pytest
 
@@ -32,6 +32,9 @@ from app.modules.enrichment.adapters.platform.in_memory_item_types import (
 from app.modules.enrichment.adapters.platform.in_memory_provider_settings import (
     InMemoryProviderSettings,
 )
+from app.modules.enrichment.adapters.providers.in_memory_provider import (
+    InMemoryEnrichmentProvider,
+)
 from app.modules.enrichment.application.link_item import LinkItem, LinkItemCommand
 from app.modules.enrichment.application.list_source_records import (
     ListSourceRecords,
@@ -51,11 +54,6 @@ from app.shared_kernel.access import Content
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.errors import ConflictError, NotFoundError, ValidationError
-
-if TYPE_CHECKING:
-    from app.modules.enrichment.adapters.providers.in_memory_provider import (
-        InMemoryEnrichmentProvider,
-    )
 
 ALICE = Actor(id=uuid.UUID(int=0xA1), roles=frozenset({"member"}))
 BOB = Actor(id=uuid.UUID(int=0xB0), roles=frozenset({"member"}))
@@ -189,6 +187,40 @@ async def test_linking_stores_the_record_the_source_resolved(
         link.id,
     )
     assert (change.origin, actor) == (Origin(cause="edit"), ALICE)
+
+
+async def test_linking_keeps_the_record_its_source_gave(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """What the source knows about the item can be shown without asking it again."""
+    world = _World(films, books, enabled=["films"])
+    await world.set_up()
+
+    link = await world.link.handle(
+        LinkItemCommand(item_id=ITEM, provider="films", external_id="m1"), ALICE
+    )
+
+    assert link.kept is not None
+    assert (link.kept.external_id, link.kept.fields) == ("m1", {"year": 1999})
+    assert link.kept.read_at is not None
+
+
+async def test_linking_at_a_source_that_may_not_be_kept_keeps_nothing(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Its terms say no, so only the match is stored."""
+    kept_not = InMemoryEnrichmentProvider(
+        replace(films.info, storage_allowed=False),
+        {"movie": {"m1": ("The Matrix", {})}},
+    )
+    world = _World(kept_not, books, enabled=["films"])
+    await world.set_up()
+
+    link = await world.link.handle(
+        LinkItemCommand(item_id=ITEM, provider="films", external_id="m1"), ALICE
+    )
+
+    assert link.kept is None
 
 
 async def test_linking_keeps_the_ids_other_sources_share(

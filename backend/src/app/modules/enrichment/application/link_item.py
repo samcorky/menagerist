@@ -80,6 +80,8 @@ class LinkItem(CommandHandler[EnrichmentUnitOfWork, LinkItemCommand, EnrichmentL
             )
             link.know(record.identifiers)
             link.see_picture(record.image)
+            if provider.info.storage_allowed:
+                link.keep(record)
             await repos.links.add(link)
             await record_link(
                 repos, actor, link_history.added(link, Origin(cause="edit"))

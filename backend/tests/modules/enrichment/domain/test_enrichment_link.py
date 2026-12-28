@@ -1,14 +1,16 @@
 """An item's remembered match to an outside record."""
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
+import time_machine
 
 from app.modules.enrichment.domain.combined_review import entry_key
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.errors import NothingToTakeBackError
+from app.modules.enrichment.domain.provider import EnrichedRecord
 from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
 from app.modules.enrichment.domain.undo import LinkState
 from app.shared_kernel.errors import ValidationError
@@ -297,3 +299,96 @@ def test_a_link_gives_its_state_to_be_put_back() -> None:
     assert "published" in state.fields
     link.restore(state)
     assert link.fields["published"] == value_hash("1965")
+
+
+def _record(external_id: str = "OL1M", **overrides: object) -> EnrichedRecord:
+    values: dict[str, object] = {
+        "external_id": external_id,
+        "kind": "book",
+        "fields": {"title": "Dune", "pages": 412},
+    }
+    values.update(overrides)
+    return EnrichedRecord(**values)  # type: ignore[arg-type]
+
+
+def test_a_link_keeps_the_record_its_source_gave_with_when_it_was_read() -> None:
+    """A record that says when it was read keeps that time; one that does not is now."""
+    link = _link()
+    read = datetime(2026, 12, 1, tzinfo=UTC)
+
+    link.keep(_record(read_at=read))
+    assert link.kept == _record(read_at=read)
+
+    with time_machine.travel(datetime(2026, 12, 2, tzinfo=UTC), tick=False):
+        link.keep(_record(fields={"title": "Dune Messiah"}))
+    assert link.kept is not None
+    assert link.kept.read_at == datetime(2026, 12, 2, tzinfo=UTC)
+    assert link.kept.fields == {"title": "Dune Messiah"}
+
+
+def test_a_link_keeps_only_its_own_record_and_only_a_newer_copy() -> None:
+    """Another record, or one read before the one kept, changes nothing."""
+    link = _link()
+    newer = datetime(2026, 12, 5, tzinfo=UTC)
+    link.keep(_record(read_at=newer))
+    before = link.updated_at
+
+    link.keep(_record("OL2M", read_at=datetime(2026, 12, 9, tzinfo=UTC)))
+    link.keep(
+        _record(fields={"title": "Old"}, read_at=datetime(2026, 12, 1, tzinfo=UTC))
+    )
+    link.keep(_record(read_at=newer))
+
+    assert link.kept == _record(read_at=newer)
+    assert link.updated_at == before
+
+
+def test_a_kept_record_expires_after_the_source_s_limit_and_can_be_dropped() -> None:
+    """With no limit, or nothing kept, it never expires."""
+    link = _link()
+    assert not link.kept_expired(timedelta(days=180))
+    link.keep(_record(read_at=datetime(2026, 1, 1, tzinfo=UTC)))
+
+    with time_machine.travel(datetime(2026, 6, 30, tzinfo=UTC), tick=False):
+        assert not link.kept_expired(timedelta(days=180))
+        assert not link.kept_expired(None)
+    with time_machine.travel(datetime(2026, 7, 1, tzinfo=UTC), tick=False):
+        assert link.kept_expired(timedelta(days=180))
+
+    link.drop_kept()
+    assert link.kept is None
+
+
+def test_the_kept_record_is_not_part_of_the_link_s_history() -> None:
+    """Undoing an apply leaves what the source last gave as it is."""
+    link = _link()
+    state = link.state()
+    link.keep(_record(read_at=datetime(2026, 12, 1, tzinfo=UTC)))
+
+    link.restore(state)
+
+    assert link.kept == _record(read_at=datetime(2026, 12, 1, tzinfo=UTC))
+    assert "kept" not in LinkState.__dataclass_fields__
+
+
+def test_a_link_moved_to_another_record_keeps_that_one_whenever_it_was_read() -> None:
+    """The old record's copy is replaced even by an older copy of the new one."""
+    link = _link()
+    link.keep(_record(read_at=datetime(2026, 12, 9, tzinfo=UTC)))
+
+    link.relink("book", "OL2M", {})
+    link.keep(_record("OL2M", read_at=datetime(2026, 12, 1, tzinfo=UTC)))
+
+    assert link.kept == _record("OL2M", read_at=datetime(2026, 12, 1, tzinfo=UTC))
+
+
+def test_undoing_a_move_to_another_record_forgets_that_record() -> None:
+    """What is kept never speaks for a record the link no longer points at."""
+    link = _link()
+    state = link.state()
+    link.relink("book", "OL2M", {})
+    link.keep(_record("OL2M", read_at=datetime(2026, 12, 1, tzinfo=UTC)))
+
+    link.restore(state)
+
+    assert (link.external_id, link.kept) == ("OL1M", None)

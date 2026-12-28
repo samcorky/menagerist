@@ -41,6 +41,10 @@ from app.modules.enrichment.application.enrich_now import (
 )
 from app.modules.enrichment.application.enrichment_runs import ENRICHMENT_QUEUE_JOB
 from app.modules.enrichment.application.fill_plan import default_fill
+from app.modules.enrichment.application.forget_expired_records import (
+    ForgetExpiredRecords,
+    ForgetExpiredRecordsCommand,
+)
 from app.modules.enrichment.application.review_all_sources import (
     ReviewAllSources,
     ReviewAllSourcesQuery,
@@ -248,6 +252,39 @@ async def check_linked_items(
     return check_summary(check)
 
 
+_FORGET_KEY: Final = "enrichment.forget_schedule"
+# Once a day is enough: a source's limit is months, not hours.
+_FORGET_SCHEDULE: Final = "17 3 * * *"
+_FORGET_DEFINITION = JobDefinition(
+    job_key="enrichment.forget_expired",
+    schedule_key=_FORGET_KEY,
+    title="Forget source data past its time",
+    description=(
+        "Forgets what a source gave about an item once that source's terms no "
+        + "longer let it be kept, such as TMDB's six months. The next read of the "
+        + "item's sources fills it in again. Items' own fields are not touched."
+    ),
+)
+
+
+@job(_FORGET_DEFINITION)
+async def forget_expired_records(
+    actor: Actor,
+    progress: ProgressReporter = NULL_PROGRESS,
+    arguments: dict[str, Any] | None = None,
+) -> JobResult:
+    """Forget kept records past their sources' limits."""
+    gone = await ForgetExpiredRecords(
+        create_enrichment_uow(get_session_factory()),
+        get_access_guard(),
+        get_provider_registry(),
+    ).handle(ForgetExpiredRecordsCommand(), actor)
+    return JobResult(
+        message=f"Forgot what sources gave on {_count(gone, 'link', 'links')}.",
+        counts={"links": gone},
+    )
+
+
 def _count(n: int, one: str, many: str) -> str:
     return f"{n} {one if n == 1 else many}"
 
@@ -300,11 +337,15 @@ def _schedules() -> dict[str, str]:
     return {
         _SCHEDULE_KEY: _SCHEDULE,
         _CHECK_KEY: get_enrichment_schedule_settings().schedule,
+        _FORGET_KEY: _FORGET_SCHEDULE,
     }
 
 
 def enrichment_job_contribution() -> JobContribution:
     """The jobs that work the enrichment queue and fill it on a schedule."""
     return JobContribution.from_handlers(
-        work_enrichment_queue, check_linked_items, schedules=_schedules
+        work_enrichment_queue,
+        check_linked_items,
+        forget_expired_records,
+        schedules=_schedules,
     )

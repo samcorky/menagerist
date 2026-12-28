@@ -279,17 +279,21 @@ async def test_a_later_window_is_passed_on_and_kept_on_its_own() -> None:
 
 
 async def test_a_fetched_record_is_cached_with_its_fields() -> None:
-    """The record comes back whole from the cache."""
+    """The record comes back whole from the cache, dated when the source was asked."""
     cached, inner = build()
-
-    first = await cached.fetch("book", "B1")
-    second = await cached.fetch("book", "B1")
+    with time_machine.travel(NOW, tick=False) as clock:
+        first = await cached.fetch("book", "B1")
+        clock.shift(timedelta(minutes=30))
+        second = await cached.fetch("book", "B1")
 
     assert (
         first
         == second
         == EnrichedRecord(
-            external_id="B1", kind="book", fields={"pages": 412, "subjects": ["sf"]}
+            external_id="B1",
+            kind="book",
+            fields={"pages": 412, "subjects": ["sf"]},
+            read_at=NOW,
         )
     )
     assert inner.calls == 1
@@ -794,22 +798,6 @@ async def test_a_cached_record_keeps_its_picture() -> None:
 
     assert inner.calls == 1
     assert again.image == first_id
-
-
-def test_a_record_kept_before_pictures_were_remembered_is_read_again() -> None:
-    """Its picture is unknown, not absent, so the cache does not answer for it."""
-    from app.modules.enrichment.adapters.providers.cached_provider import _record
-
-    old: dict[str, JsonValue] = {
-        "external_id": "x",
-        "kind": "book",
-        "fields": {},
-        "identifiers": [],
-    }
-
-    assert _record(old) is None
-    assert _record({**old, "image": None}) is not None
-    assert _record({**old, "image": "OL1A"}) is not None
 
 
 @pytest.mark.parametrize(("forget", "asked"), [(True, 2), (False, 1)])

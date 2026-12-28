@@ -71,6 +71,9 @@ class ReadSource:
     label: str
     # Whether the source's terms let its pictures be kept as the item's own files.
     pictures_saveable: bool
+    # The record as the source gave it, before it was made the item's region's, to
+    # keep on the item's match.
+    fetched: EnrichedRecord
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -168,6 +171,7 @@ class SourceReader:
                 )
                 continue
             chosen = (places or {}).get(provider, {})
+            fetched = record
             record = localise(record, item)
             record = replace(record, fields=with_places(record.fields, chosen))
             # What was applied before only speaks for the record it was applied from.
@@ -185,6 +189,7 @@ class SourceReader:
                     record=record,
                     label=ask.provider.info.label,
                     pictures_saveable=ask.provider.info.pictures_saveable,
+                    fetched=fetched,
                 )
             )
             values.append(

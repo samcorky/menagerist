@@ -15,11 +15,13 @@ import asyncio
 import hashlib
 import json
 import math
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Final
 
 import structlog
 
+from app.modules.enrichment.adapters.record_json import dump_record, load_record
 from app.modules.enrichment.domain.errors import (
     ProviderBusyError,
     ProviderUnavailableError,
@@ -27,9 +29,7 @@ from app.modules.enrichment.domain.errors import (
 from app.modules.enrichment.domain.provider import (
     Candidate,
     EnrichedRecord,
-    Localisation,
     ProviderImage,
-    RegionalRelease,
     RelatedRecords,
     SourceRecord,
 )
@@ -133,26 +133,15 @@ class CachedProvider:
         """Return the cached record, or ask the source (within its rate) and keep it."""
         policy = await self._settings.policy(self.info.key)
         address = self._address(policy, "fetch", kind, external_id, None)
-        record = _record(await self._remembered(address))
+        record = load_record(await self._remembered(address))
         if record is not None:
             return record
         await self._admit(policy)
-        record = await self._recorded(self._provider.fetch(kind, external_id))
-        await self._remember(
-            address,
-            {
-                "external_id": record.external_id,
-                "kind": record.kind,
-                "fields": dict(record.fields),
-                "identifiers": list(record.identifiers),
-                "image": record.image,
-                "releases": [[r.region, r.date, r.platform] for r in record.releases],
-                "localisations": [
-                    [one.region, one.title, one.image] for one in record.localisations
-                ],
-            },
-            policy,
+        record = replace(
+            await self._recorded(self._provider.fetch(kind, external_id)),
+            read_at=datetime.now(UTC),
         )
+        await self._remember(address, dump_record(record), policy)
         return record
 
     async def record(self, kind: str, external_id: str) -> SourceRecord:
@@ -404,54 +393,3 @@ def _strings(value: JsonValue) -> tuple[str, ...]:
     if not isinstance(value, list):
         return ()
     return tuple(item for item in value if isinstance(item, str))
-
-
-def _record(value: JsonValue) -> EnrichedRecord | None:
-    """Read a stored record, or `None` if it is missing or not what was stored."""
-    if not isinstance(value, dict):
-        return None
-    external_id, kind, fields = (
-        value.get("external_id"),
-        value.get("kind"),
-        value.get("fields"),
-    )
-    if not (
-        isinstance(external_id, str)
-        and isinstance(kind, str)
-        and isinstance(fields, dict)
-    ):
-        return None
-    # A record kept before pictures were remembered says nothing about its picture, so
-    # it is read again rather than taken to have none.
-    if "image" not in value:
-        return None
-    # A record kept before identifiers were stored has none until it is fetched again.
-    shared = value.get("identifiers")
-    image = value["image"]
-    return EnrichedRecord(
-        external_id=external_id,
-        kind=kind,
-        fields=fields,
-        identifiers=_strings(shared),
-        image=image if isinstance(image, str) else None,
-        releases=tuple(
-            RegionalRelease(region=region, date=date, platform=platform)
-            for region, date, platform in _triples(value.get("releases"))
-            if region and date
-        ),
-        localisations=tuple(
-            Localisation(region=region, title=title, image=picture)
-            for region, title, picture in _triples(value.get("localisations"))
-            if region
-        ),
-    )
-
-
-def _triples(value: JsonValue) -> list[tuple[str | None, ...]]:
-    """Each stored row of three, anything that is not a text read as None."""
-    rows = value if isinstance(value, list) else []
-    return [
-        tuple(part if isinstance(part, str) else None for part in row)
-        for row in rows
-        if isinstance(row, list) and len(row) == 3
-    ]

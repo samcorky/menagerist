@@ -210,6 +210,8 @@ class AutoLinkItem(
                     {},
                 )
                 link.know(entry.record.identifiers)
+                if entry.target.provider.info.storage_allowed:
+                    link.keep(entry.record)
                 await repos.links.add(link)
                 await record_link(
                     repos, actor, link_history.added(link, Origin(cause="system"))
