@@ -555,6 +555,20 @@ async def test_a_name_that_two_results_share_is_left_to_a_review() -> None:
 async def test_the_only_result_with_the_name_is_not_matched_without_a_year() -> None:
     """A name alone may be a namesake, so nothing is linked without a year."""
     world = _World()
+    films = _named("films", "The Matrix")
+    films.identifiers["films-1"] = ("imdb:tt9999999",)
+    world.registry = ProviderRegistry([_named("wiki", "The Matrix"), films])
+    await world.set_up(linked=())
+
+    result = await world.enrich()
+
+    assert result.linked == []
+    assert result.filled_by == {}
+
+
+async def test_sources_that_agree_on_the_name_and_an_id_are_both_linked() -> None:
+    """One result each, sharing an IMDb id: they agree who this is (#1782)."""
+    world = _World()
     world.registry = ProviderRegistry(
         [_named("wiki", "The Matrix"), _named("films", "The Matrix")]
     )
@@ -562,8 +576,7 @@ async def test_the_only_result_with_the_name_is_not_matched_without_a_year() -> 
 
     result = await world.enrich()
 
-    assert result.linked == []
-    assert result.filled_by == {}
+    assert sorted(result.linked) == ["films", "wiki"]
 
 
 class _SilentSearch(_NameOnly):

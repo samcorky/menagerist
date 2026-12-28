@@ -186,6 +186,7 @@ async def test_a_run_reads_back_with_what_became_of_each_item(
                 "external_id": "Q1",
                 "title": "Dune",
                 "made_at": "2026-12-05T12:00:03Z",
+                "because": "",
             }
         ],
         "choose": ["tmdb"],

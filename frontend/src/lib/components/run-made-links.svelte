@@ -61,6 +61,9 @@
 				<Table.Cell>
 					<div class="break-words">{link.title}</div>
 					<div class="text-xs text-muted-foreground">{link.externalId}</div>
+					{#if link.because}
+						<div class="text-xs text-muted-foreground">Linked because {link.because}</div>
+					{/if}
 				</Table.Cell>
 				<Table.Cell class="whitespace-nowrap">{@render when(link)}</Table.Cell>
 			</Table.Row>
@@ -76,6 +79,9 @@
 					{label(link.provider)}: {link.title}
 					<span class="text-xs text-muted-foreground">({link.externalId})</span>
 				</p>
+				{#if link.because}
+					<p class="text-xs text-muted-foreground">Linked because {link.because}</p>
+				{/if}
 				<p class="text-xs text-muted-foreground">{@render when(link)}</p>
 			</div>
 		{/snippet}

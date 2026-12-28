@@ -105,6 +105,8 @@ export type MadeLink = {
 	title: string;
 	/** When it was made; null for a run from before links were timed. */
 	madeAt: string | null;
+	/** Why, when sources agreeing on the item made it; empty otherwise. */
+	because: string;
 };
 
 /** Every link the run made, in the order the items were worked. */
@@ -116,7 +118,8 @@ export function madeLinks(run: Pick<RunResponse, 'results'>): MadeLink[] {
 			provider: made.provider,
 			externalId: made.external_id,
 			title: made.title,
-			madeAt: made.made_at ?? null
+			madeAt: made.made_at ?? null,
+			because: made.because ?? ''
 		}))
 	);
 }

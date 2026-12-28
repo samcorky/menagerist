@@ -1,6 +1,7 @@
 """Matching an item at the sources it is not matched to yet, by its name."""
 
 import asyncio
+import uuid
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -17,11 +18,17 @@ from app.modules.enrichment.domain.errors import (
     ProviderUnavailableError,
 )
 from app.modules.enrichment.domain.link_history import Origin
-from app.modules.enrichment.domain.name_match import certain_by_name, year_of
+from app.modules.enrichment.domain.name_match import (
+    agreeing,
+    certain_by_name,
+    contradicts,
+    id_words,
+    year_of,
+)
 from app.modules.enrichment.ports.enrichment_provider import EnrichmentProvider
 
 if TYPE_CHECKING:
-    import uuid
+    from collections.abc import Collection
 
     from app.modules.enrichment.application.registry import ProviderRegistry
     from app.modules.enrichment.domain.provider import Candidate
@@ -42,6 +49,17 @@ _MAX_NAME = 200
 class _Ask:
     provider: EnrichmentProvider
     kind: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class AgreedLink:
+    """A link made because sources agreed, and in what words."""
+
+    link_id: uuid.UUID
+    provider: str
+    external_id: str
+    title: str
+    because: str
 
 
 async def link_by_name(
@@ -138,3 +156,95 @@ async def _search(
     key = ask.provider.info.key
     kept = [c for c in found if (key, c.external_id) not in ruled_out]
     return await with_identifiers(ask.provider, ask.kind, kept, known)
+
+
+async def link_by_agreement(
+    uow: EnrichmentUnitOfWork,
+    registry: ProviderRegistry,
+    settings: ProviderSettings,
+    item_types: ItemTypes,
+    item_id: uuid.UUID,
+    item: ItemSnapshot,
+    actor: Actor,
+    scope: ContentFilter,
+    *,
+    skip: Collection[str] = (),
+) -> tuple[AgreedLink, ...]:
+    """Link the item where two or more sources agree on who it is (#1782).
+
+    Each source the item is not matched to, bar those in `skip`, is searched for the
+    item's name. When two or more find exactly one result, named as the item, and
+    those share an id, the item is linked at each of them; see `agreeing`. A record
+    the person ruled out is never chosen, and one stating an id that contradicts the
+    item's matches is not counted. Anything less is left for a person to choose.
+    """
+    name = item.name.strip()[:_MAX_NAME]
+    if not name:
+        return ()
+    async with uow as repos:
+        typed = await item_types.of_item(item_id, scope=scope)
+        if typed is None or typed.type is None:
+            return ()
+        links = await repos.links.list_for_item(item_id, scope=scope)
+        sources = await own_or_inherited(repos, typed.type, scope)
+        ruled_out = {
+            (r.provider, r.external_id)
+            for r in await repos.rejections.list_for_item(item_id, scope=scope)
+        }
+    enabled = {p.info.key: p for p in await registry.enabled(settings)}
+    linked = {link.provider for link in links}
+    asks = [
+        _Ask(provider=enabled[source.provider], kind=source.kind)
+        for source in sources
+        if source.provider in enabled
+        and source.provider not in linked
+        and source.provider not in skip
+        and enabled[source.provider].info.kind(source.kind)
+    ]
+    if len(asks) < 2:
+        return ()
+    known = {identifier for link in links for identifier in link.identifiers}
+    found = await asyncio.gather(
+        *(_search(ask, name, ruled_out, known) for ask in asks)
+    )
+    by_source = {
+        ask.provider.info.key: [c for c in candidates if not contradicts(c, known)]
+        for ask, candidates in zip(asks, found, strict=True)
+    }
+    agreement = agreeing(name, by_source)
+    if agreement is None:
+        return ()
+    labels = {ask.provider.info.key: ask.provider.info.label for ask in asks}
+    agreed = [labels[source] for source in agreement.candidates]
+    who = f"{', '.join(agreed[:-1])} and {agreed[-1]}"
+    because = f"{who} agree: {id_words(agreement.identifier)}"
+    kinds = {ask.provider.info.key: ask.kind for ask in asks}
+    made: list[AgreedLink] = []
+    async with uow as repos:
+        taken = {
+            link.provider
+            for link in await repos.links.list_for_item(item_id, scope=scope)
+        }
+        for source, hit in agreement.candidates.items():
+            if source in taken:
+                continue
+            link = EnrichmentLink.create(
+                actor.id, item_id, source, kinds[source], hit.external_id, {}
+            )
+            link.know(hit.identifiers)
+            await repos.links.add(link)
+            await record_link(
+                repos, actor, link_history.added(link, Origin(cause="system"))
+            )
+            made.append(
+                AgreedLink(
+                    link_id=link.id,
+                    provider=source,
+                    external_id=hit.external_id,
+                    title=hit.title,
+                    because=because,
+                )
+            )
+        await uow.commit()
+    logger.debug("item linked by agreement", item_id=item_id, links=len(made))
+    return tuple(made)

@@ -3603,3 +3603,11 @@ A timeline can be split into lanes (#143): one per person who signed, artist see
 **Why.** A fill run asks first because it links first, and a link it made by itself is worth a look before its values are written. An enrich run makes no links: it fills what a person's own links already vouch for, as Enrich does item by item, and one Undo for the run keeps that safe at scale. Linking stays the link run's work, so the two are not one button doing two things.
 
 **Not done.** Covers (`cover=False`): a cover stays a per-item choice, as for a fill run.
+
+## Sources that agree on an item link it (2026-12-28)
+
+**Decision.** Linking on its own (`AutoLinkItem`, which a link run and Enrich use) goes by shared ids first, as before. Then, for each source it is still not matched to, bar those the ids left to choose or that failed, the item's name is searched (`link_by_agreement`, #1782). When two or more sources each find exactly one result, named as the item (ignoring case, accents and punctuation), and those results share an id, they agree on who this is (`agreeing` in `name_match.py`). The item is linked at each of them, with history recorded as for any link made on its own. A result stating an id that contradicts the item's matches, or one of the others in the same scheme, stops the agreement. A record the person ruled out is never counted, so it cannot agree. The run keeps why, as `because` on the link ("TMDB and Wikidata agree: IMDb nm0001687"), and the run page shows it, so these links are reviewed and undone like any other a run made.
+
+**Why.** A lone result with the item's name may be a namesake, so a name alone never links (the year rule in `certain_by_name` is Enrich's only exception). Two independent sources each finding one record of that name, and those records naming the same IMDb or VIAF entry, is the evidence a person would look for before pressing Link.
+
+**Not done.** The overnight pass over unlinked items, and marking an agreeing candidate among several in Possible matches, are left for a follow-up.

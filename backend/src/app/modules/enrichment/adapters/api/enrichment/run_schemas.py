@@ -22,6 +22,7 @@ _LINK_EXAMPLE: dict[str, Any] = {
     "external_id": "Q190192",
     "title": "Dune",
     "made_at": "2026-12-05T12:00:03Z",
+    "because": "",
 }
 _FAILURE_EXAMPLE: dict[str, Any] = {
     "provider": "open_library",
@@ -106,6 +107,11 @@ class RunLinkResponse(BaseModel):
         default=None,
         description="When it was made; null for a run from before links were timed.",
     )
+    because: str = Field(
+        default="",
+        description="Why, when sources agreeing on the item made it, in words for a "
+        + 'person ("TMDB and Wikidata agree: IMDb nm0001687"); empty otherwise.',
+    )
 
 
 class RunFailureResponse(BaseModel):
@@ -178,6 +184,7 @@ class RunItemResponse(BaseModel):
                     external_id=made.external_id,
                     title=made.title,
                     made_at=made.made_at,
+                    because=made.because,
                 )
                 for made in result.linked
             ],

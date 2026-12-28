@@ -192,7 +192,9 @@ test('what a run linked is listed with the time, as a table and as cards, and ke
 				provider: 'wikidata',
 				external_id: 'Q190192',
 				title: 'Dune (novel)',
-				made_at: '2026-12-04T19:00:03Z'
+				made_at: '2026-12-04T19:00:03Z',
+				// Linked because its sources agreed on who it is (#1782).
+				because: 'Open Library and Wikidata agree: ISBN 9780441013593'
 			}
 		]),
 		// A run from before links were timed has no time to show.
@@ -239,6 +241,11 @@ test('what a run linked is listed with the time, as a table and as cards, and ke
 	await expect(row).toContainText('Q190192');
 	await expect(row.locator('time')).toHaveAttribute('datetime', '2026-12-04T19:00:03Z');
 	await expect(row.locator('time')).toContainText(/\d:\d\d:03/);
+	await expect(row).toContainText(
+		'Linked because Open Library and Wikidata agree: ISBN 9780441013593'
+	);
+	if (process.env.SHOTS_DIR)
+		await linked.screenshot({ path: `${process.env.SHOTS_DIR}/agreed-desktop.png` });
 	await expect(table.getByRole('row').filter({ hasText: emma.name }).locator('time')).toHaveCount(
 		0
 	);
@@ -248,6 +255,10 @@ test('what a run linked is listed with the time, as a table and as cards, and ke
 	const cards = linked.getByRole('list', { name: 'Links made' });
 	await expect(cards.getByRole('listitem')).toHaveCount(2);
 	await expect(cards.getByRole('listitem').first()).toContainText('Wikidata: Dune (novel)');
+	await expect(cards.getByRole('listitem').first()).toContainText('Linked because');
+	await expect(cards.getByRole('listitem').first()).toContainText(dune.name);
+	if (process.env.SHOTS_DIR)
+		await page.screenshot({ path: `${process.env.SHOTS_DIR}/agreed-phone.png` });
 	await expect(linked.getByText('Removed')).toHaveCount(0);
 
 	// An undone run still says what it linked, marked as removed.

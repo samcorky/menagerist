@@ -38587,7 +38587,8 @@
                           "provider": "wikidata",
                           "external_id": "Q190192",
                           "title": "Dune",
-                          "made_at": "2026-12-05T12:00:03Z"
+                          "made_at": "2026-12-05T12:00:03Z",
+                          "because": ""
                         }
                       ],
                       "choose": [],
@@ -39143,6 +39144,7 @@
                       "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                       "linked": [
                         {
+                          "because": "",
                           "external_id": "Q190192",
                           "made_at": "2026-12-05T12:00:03Z",
                           "provider": "wikidata",
@@ -39404,6 +39406,7 @@
                       "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                       "linked": [
                         {
+                          "because": "",
                           "external_id": "Q190192",
                           "made_at": "2026-12-05T12:00:03Z",
                           "provider": "wikidata",
@@ -39655,6 +39658,7 @@
                       "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                       "linked": [
                         {
+                          "because": "",
                           "external_id": "Q190192",
                           "made_at": "2026-12-05T12:00:03Z",
                           "provider": "wikidata",
@@ -39906,6 +39910,7 @@
                       "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                       "linked": [
                         {
+                          "because": "",
                           "external_id": "Q190192",
                           "made_at": "2026-12-05T12:00:03Z",
                           "provider": "wikidata",
@@ -40170,6 +40175,7 @@
                         "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                         "linked": [
                           {
+                            "because": "",
                             "external_id": "Q190192",
                             "made_at": "2026-12-05T12:00:03Z",
                             "provider": "wikidata",
@@ -40650,6 +40656,7 @@
                       "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                       "linked": [
                         {
+                          "because": "",
                           "external_id": "Q190192",
                           "made_at": "2026-12-05T12:00:03Z",
                           "provider": "wikidata",
@@ -41079,7 +41086,8 @@
                           "provider": "wikidata",
                           "external_id": "Q190192",
                           "title": "Dune",
-                          "made_at": "2026-12-05T12:00:03Z"
+                          "made_at": "2026-12-05T12:00:03Z",
+                          "because": ""
                         }
                       ],
                       "choose": [],
@@ -62080,6 +62088,7 @@
                   "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "linked": [
                     {
+                      "because": "",
                       "external_id": "Q190192",
                       "made_at": "2026-12-05T12:00:03Z",
                       "provider": "wikidata",
@@ -77987,6 +77996,7 @@
             "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
             "linked": [
               {
+                "because": "",
                 "external_id": "Q190192",
                 "made_at": "2026-12-05T12:00:03Z",
                 "provider": "wikidata",
@@ -78039,6 +78049,12 @@
             ],
             "title": "Made At",
             "description": "When it was made; null for a run from before links were timed."
+          },
+          "because": {
+            "type": "string",
+            "title": "Because",
+            "description": "Why, when sources agreeing on the item made it, in words for a person (\"TMDB and Wikidata agree: IMDb nm0001687\"); empty otherwise.",
+            "default": ""
           }
         },
         "type": "object",
@@ -78051,6 +78067,7 @@
         "description": "A link a run made.",
         "examples": [
           {
+            "because": "",
             "external_id": "Q190192",
             "made_at": "2026-12-05T12:00:03Z",
             "provider": "wikidata",
@@ -78237,6 +78254,7 @@
                 "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                 "linked": [
                   {
+                    "because": "",
                     "external_id": "Q190192",
                     "made_at": "2026-12-05T12:00:03Z",
                     "provider": "wikidata",
