@@ -75,3 +75,42 @@ test('an account with an item type but no items is not offered the import', asyn
 	).toHaveCount(0);
 	await session.context.close();
 });
+
+test('a backup of a whole server is turned away with what to do instead', async ({
+	browser,
+	workerBaseURL,
+	workerSession
+}) => {
+	const admin = await request.newContext(apiSessionOptions(workerBaseURL, workerSession));
+	const member = await createUserViaApi(admin, workerBaseURL, { prefix: 'bring-in-full' });
+	await admin.dispose();
+	const { page, context } = await asUser(browser, member);
+	await page.route('**/api/v1/me/import', (route) =>
+		route.request().method() !== 'POST'
+			? route.fallback()
+			: route.fulfill({
+					status: 409,
+					contentType: 'application/problem+json',
+					body: JSON.stringify({
+						type: 'about:blank',
+						title: 'IncompatibleBackupError',
+						status: 409,
+						detail: 'The uploaded backup has an incompatible scope or format.'
+					})
+				})
+	);
+
+	await page.goto('/');
+	await page.getByRole('button', { name: 'Or bring in a Menagerist export' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Bring in an export' });
+	await dialog.getByLabel('Export file').setInputFiles({
+		name: 'menagerist-backup.tar.gz',
+		mimeType: 'application/gzip',
+		buffer: Buffer.from('archive')
+	});
+	await dialog.getByRole('button', { name: 'Bring in export' }).click();
+
+	await expect(dialog).toContainText("This isn't a personal export");
+	await expect(dialog).toContainText('restored by an administrator from Backups');
+	await context.close();
+});

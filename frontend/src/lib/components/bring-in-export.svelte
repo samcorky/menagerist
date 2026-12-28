@@ -17,6 +17,20 @@
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 
+	// The import refuses with one of these; each says what to do instead.
+	const REFUSALS: Record<string, string> = {
+		IncompatibleBackupError:
+			"This isn't a personal export, or it was made by a newer version of Menagerist. A backup of a whole server is restored by an administrator from Backups instead.",
+		RestoreTargetNotEmptyError:
+			'Your account has something in it now, so an export can no longer be brought in.',
+		ImportCollisionError:
+			'Some of this export is already on this server, so nothing was brought in.'
+	};
+	function refusal(problem: unknown): string {
+		const title = (problem as { title?: string } | undefined)?.title ?? '';
+		return REFUSALS[title] ?? 'This export could not be brought in.';
+	}
+
 	async function bringIn(event: SubmitEvent) {
 		event.preventDefault();
 		if (!file || busy) return;
@@ -27,11 +41,8 @@
 				body: file,
 				headers: { 'Content-Type': 'application/gzip' }
 			});
-			if (result.response?.status === 409) {
-				// The account gained something since the offer was made, or the export is from a newer version.
-				error =
-					'This export could not be brought in. It needs an account with nothing in it yet, made on this version of Menagerist or an older one.';
-			} else if (result.error) error = uploadErrorMessage(result);
+			if (result.response?.status === 409) error = refusal(result.error);
+			else if (result.error) error = uploadErrorMessage(result);
 			else {
 				open = false;
 				file = null;
