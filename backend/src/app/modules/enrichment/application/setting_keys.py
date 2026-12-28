@@ -6,6 +6,7 @@ PROVIDER_GROUP_PREFIX = "enrichment_"
 
 # A person's own switch for the scheduled check of their linked items.
 SCHEDULED_CHECK = SettingKey[bool]("enrichment.scheduled_check")
+SCHEDULED_FILL = SettingKey[bool]("enrichment.scheduled_fill")
 
 
 def provider_enabled_key(provider_key: str) -> SettingKey[bool]:

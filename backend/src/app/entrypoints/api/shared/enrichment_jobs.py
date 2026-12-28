@@ -257,7 +257,11 @@ def check_summary(check: ScheduledCheck) -> JobResult:
     queued = [
         f"{what} for {_count(runs.people, 'person', 'people')} "
         + f"({_count(runs.items, 'item', 'items')})"
-        for what, runs in (("fill runs", check.fills), ("scans", check.scans))
+        for what, runs in (
+            ("fill runs", check.fills),
+            ("enrich runs", check.enriches),
+            ("scans", check.scans),
+        )
         if runs.people
     ]
     parts = [f"Queued {' and '.join(queued)}" if queued else "Queued no runs"]
@@ -280,6 +284,8 @@ def check_summary(check: ScheduledCheck) -> JobResult:
         counts={
             "fill_people": check.fills.people,
             "fill_items": check.fills.items,
+            "enrich_people": check.enriches.people,
+            "enrich_items": check.enriches.items,
             "scan_people": check.scans.people,
             "scan_items": check.scans.items,
             "checked_lately": check.checked_lately,

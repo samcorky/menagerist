@@ -205,6 +205,11 @@ class EnrichmentRun(Identifiable, Owned, Timestamped):
         return sum(bool(result.written) for result in self.results)
 
     @property
+    def fields_written(self) -> int:
+        """How many fields were written, across all its items."""
+        return sum(len(result.written) for result in self.results)
+
+    @property
     def unlinked(self) -> int:
         """How many items an enrich run left alone for having no link."""
         return sum(result.unlinked for result in self.results)

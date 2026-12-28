@@ -1,4 +1,4 @@
-import type { ChangeCountResponse } from '$lib/api/client';
+import type { ChangeCountResponse, RunSummaryResponse } from '$lib/api/client';
 import { itemsHref } from '$lib/dashboard';
 
 /** How long away counts as having been away: a short absence has nothing to report. */
@@ -60,7 +60,8 @@ export function summaryLines(
 	counts: readonly ChangeCountResponse[],
 	waiting: number,
 	gaps: number,
-	update: { from: string; to: string } | null
+	update: { from: string; to: string } | null,
+	overnight: readonly Pick<RunSummaryResponse, 'id' | 'filled' | 'fields_written'>[] = []
 ): SummaryLine[] {
 	const lines: SummaryLine[] = counts
 		.filter((count) => count.items > 0)
@@ -69,6 +70,15 @@ export function summaryLines(
 			text: changeText(count),
 			href: CHANGED_HREF
 		}));
+	// What the scheduled check filled in by itself (#1791), each run with its own Undo.
+	for (const run of overnight) {
+		const details = run.fields_written ?? 0;
+		lines.push({
+			id: `filled:${run.id}`,
+			text: `Filled in ${details.toLocaleString()} ${details === 1 ? 'detail' : 'details'} on ${items(run.filled)} overnight`,
+			href: `/sources/runs/${run.id}`
+		});
+	}
 	if (waiting > 0) {
 		lines.push({
 			id: 'waiting',

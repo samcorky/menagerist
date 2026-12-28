@@ -36,7 +36,10 @@ from app.modules.enrichment.application.schedule_fill_runs import (
     ScheduleFillRuns,
     ScheduleFillRunsCommand,
 )
-from app.modules.enrichment.application.setting_keys import SCHEDULED_CHECK
+from app.modules.enrichment.application.setting_keys import (
+    SCHEDULED_CHECK,
+    SCHEDULED_FILL,
+)
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.enrichment_run import (
     MAX_RUN_ITEMS,
@@ -60,14 +63,21 @@ NOW = datetime(2026, 12, 18, 9, tzinfo=UTC)
 
 
 class _Preferences:
-    """Each person's switch, on unless named in `off`."""
+    """Each person's switches.
+
+    The check is on unless they are named in `off`; filling in by itself is off unless
+    they are named in `fill`.
+    """
 
     def __init__(self) -> None:
         self.off: set[uuid.UUID] = set()
+        self.fill: set[uuid.UUID] = set()
 
     async def get(
         self, key: SettingKey[bool], *, user_id: uuid.UUID | None = None
     ) -> bool:
+        if key == SCHEDULED_FILL:
+            return user_id in self.fill
         assert key == SCHEDULED_CHECK
         return user_id not in self.off
 
@@ -96,10 +106,15 @@ class _World:
         return items
 
     async def checked(
-        self, owner: uuid.UUID, items: list[uuid.UUID], kind: RunKind = RunKind.FILL
+        self,
+        owner: uuid.UUID,
+        items: list[uuid.UUID],
+        kind: RunKind = RunKind.FILL,
+        *,
+        scheduled: bool = False,
     ) -> None:
         """A run of `kind` over the items, over now."""
-        run = EnrichmentRun.create(owner, kind, items, grants=None)
+        run = EnrichmentRun.create(owner, kind, items, grants=None, scheduled=scheduled)
         run.cancel(datetime.now(UTC))
         await self.repos.runs.add(run)
 
@@ -524,3 +539,107 @@ async def test_items_checked_least_lately_go_first_so_a_pass_by_hand_moves_on(
 
     newest = max(await world.runs(), key=lambda run: run.created_at)
     assert newest.item_ids == (items[2], items[0], items[1])
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_a_person_who_has_it_fill_in_gets_an_enrich_run_over_linked_items(
+    world: _World,
+) -> None:
+    """Their unlinked items stay in a fill run, to be linked; others are as before."""
+    world.preferences.fill.add(ALICE)
+    mine = await world.link(ALICE, 2)
+    unlinked = await world.typed(ALICE)
+    yours = await world.link(BOB)
+
+    await world.schedule()
+
+    [enrich] = await world.runs(RunKind.ENRICH)
+    assert (enrich.owner_id, set(enrich.item_ids)) == (ALICE, set(mine))
+    assert enrich.scheduled is True
+    fills = {run.owner_id: run.item_ids for run in await world.runs()}
+    assert fills == {ALICE: tuple(unlinked), BOB: tuple(yours)}
+    assert (world.check.enriches.people, world.check.enriches.items) == (1, 2)
+    assert world.check.queued == 5  # two fill runs, one enrich run and two scans
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_one_with_only_linked_items_gets_no_fill_run(world: _World) -> None:
+    """Everything they have is enriched."""
+    world.preferences.fill.add(ALICE)
+    await world.link(ALICE)
+
+    await world.schedule()
+
+    assert len(await world.runs(RunKind.ENRICH)) == 1
+    assert await world.runs() == []
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_one_with_only_unlinked_items_gets_no_enrich_run(world: _World) -> None:
+    """There is nothing linked to fill from yet."""
+    world.preferences.fill.add(ALICE)
+    await world.typed(ALICE)
+
+    await world.schedule()
+
+    assert await world.runs(RunKind.ENRICH) == []
+    assert len(await world.runs()) == 1
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_items_an_enrich_run_covered_lately_are_left_for_later(
+    world: _World,
+) -> None:
+    """A scheduled enrich run checked them as much as a fill run would have."""
+    world.preferences.fill.add(ALICE)
+    items = await world.link(ALICE)
+    await world.checked(ALICE, items, RunKind.ENRICH, scheduled=True)
+
+    await world.schedule()
+
+    assert len(await world.runs(RunKind.ENRICH)) == 1
+    assert world.check.checked_lately == 1
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_an_enrich_run_started_by_hand_is_no_check(world: _World) -> None:
+    """It leaves unlinked items alone, so the night's fill run still links them."""
+    unlinked = await world.typed(BOB)
+    await world.checked(BOB, unlinked, RunKind.ENRICH)
+
+    await world.schedule()
+
+    (run,) = await world.runs()
+    assert run.item_ids == tuple(unlinked)
+    assert world.check.checked_lately == 0
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_filling_by_itself_shares_the_one_limit_a_person_has_a_pass(
+    world: _World,
+) -> None:
+    """The enrich run takes its share first; the fill run gets only what is left."""
+    world.preferences.fill.add(ALICE)
+    linked = await world.link(ALICE, MAX_RUN_ITEMS - 2)
+    await world.typed(ALICE, 5)
+
+    await world.schedule()
+
+    (enrich,) = await world.runs(RunKind.ENRICH)
+    (fill,) = await world.runs()
+    assert enrich.item_ids == tuple(sorted(linked))
+    assert len(fill.item_ids) == 2
+    assert world.check.held_over == 3
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_a_full_enrich_run_leaves_no_room_for_a_fill_run(world: _World) -> None:
+    """Every unlinked item waits for the next pass."""
+    world.preferences.fill.add(ALICE)
+    await world.link(ALICE, MAX_RUN_ITEMS + 1)
+    await world.typed(ALICE, 2)
+
+    await world.schedule()
+
+    assert await world.runs() == []
+    assert world.check.held_over == 3

@@ -3613,3 +3613,11 @@ A timeline can be split into lanes (#143): one per person who signed, artist see
 **Overnight.** The scheduled check already queues a fill run over each person's items, unlinked ones of types with sources included, and every item a fill run works is linked first through `AutoLinkItem`. So each pass applies this rule too, within `MAX_RUN_ITEMS` a person, leaving items checked in the last six days, and pausing on a busy source.
 
 **Not done.** Marking an agreeing candidate among several in Possible matches is left for a follow-up.
+
+## The scheduled check can fill in empty fields by itself (2026-12-28)
+
+**Decision.** A person can turn on **Fill in empty fields on the scheduled check** in Preferences (`enrichment.scheduled_fill`, a user setting, off by default; #1791). Each pass then queues them an `enrich` run over their linked items that are due, instead of a fill run: their empty fields are written at once, as Enrich does, and a value that differs from one the item has is listed for them, never written. Each item is linked first, as in a fill run, so a source that has come to agree on it is filled from too, and a busy source is waited for and asked again before the item is left for them. Their unlinked items stay in a fill run, so they are still linked where that is certain. The two runs share the one `MAX_RUN_ITEMS` a person has a pass, the enrich run first, so the sources are asked no more for them than before. An item a scheduled enrich run covered counts as checked as much as one a fill run did, so the six-day window holds for both; an enrich run started by hand does not, since it leaves unlinked items alone. The run is marked scheduled, and its writes carry its id, so it is undone whole from the Sources page or item by item from history. "Since you were last here" names each such run that wrote something and stands ("Filled in 12 details on 8 items overnight"), linking it; the run counts the fields it wrote (`fields_written`).
+
+**Why.** A fact a source gains later, such as a death date, otherwise waits for the person to open the run and press Fill in, while Enrich on the item writes it at once. Empty fields only, and one run a night with Undo, keep it as safe as pressing Enrich.
+
+**Not done.** Choosing item types: it applies to every type with sources, or none.

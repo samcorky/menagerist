@@ -23,7 +23,8 @@ class EnrichmentScheduleSettings(
                 "Cron expression, in the instance timezone, for checking each person's "
                 + "items against their sources. A check links an item wherever a "
                 + "shared id leaves no doubt, then reads what the sources would put "
-                + "in it and lists that on the Sources page; it fills in nothing. "
+                + "in it and lists that on the Sources page. It fills in nothing, "
+                + "except for a person who has asked it to fill in empty fields. "
                 + "It also looks for gaps in what you have of a collection, director "
                 + "or author, and for people you have that an item is not connected "
                 + "to, and lists those apart. "
@@ -45,6 +46,19 @@ class EnrichmentScheduleSettings(
         ),
         Tunable(scope=Scope.USER),
     ] = True
+    scheduled_fill: Annotated[
+        bool,
+        Field(
+            title="Fill in empty fields on the scheduled check",
+            description=(
+                "Let the scheduled check fill in the empty fields of your linked items "
+                + "by itself, as Enrich does, instead of listing them for you. A value "
+                + "that differs from one an item already has still waits for you, and "
+                + "each night's writes are one run you can undo."
+            ),
+        ),
+        Tunable(scope=Scope.USER),
+    ] = False
 
 
 @lru_cache(maxsize=1)
