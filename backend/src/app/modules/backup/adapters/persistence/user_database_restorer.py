@@ -50,6 +50,13 @@ class SqlAlchemyUserDatabaseRestorer(SqlAlchemyDatabaseRestorer):
         super().__init__(session_factory, rebuild_derived=rebuild_derived)
         self._validator = validator
 
+    async def has_content(self, owner_id: UUID) -> bool:
+        """Return whether any owned table holds a row of the owner's."""
+        async with self._session_factory() as session:
+            connection = await session.connection()
+            tables = {table.name: table for table in await self._tables(connection)}
+            return await self._owns_any(connection, tables, owner_id)
+
     async def import_user(
         self, members: AsyncIterator[ArchiveMember], *, new_owner_id: UUID
     ) -> None:
@@ -85,16 +92,24 @@ class SqlAlchemyUserDatabaseRestorer(SqlAlchemyDatabaseRestorer):
                 "An imported identifier already exists or a reference is invalid."
             ) from exc
 
-    @staticmethod
+    @classmethod
     async def _assert_empty(
-        connection: AsyncConnection, tables: dict[str, Table], owner_id: UUID
+        cls, connection: AsyncConnection, tables: dict[str, Table], owner_id: UUID
     ) -> None:
+        if await cls._owns_any(connection, tables, owner_id):
+            raise RestoreTargetNotEmptyError(
+                "Import requires an account without existing content."
+            )
+
+    @staticmethod
+    async def _owns_any(
+        connection: AsyncConnection, tables: dict[str, Table], owner_id: UUID
+    ) -> bool:
         for name in OWNED_TABLES:
             query = select(tables[name]).where(tables[name].c.owner_id == owner_id)
             if await connection.scalar(select(query.exists())):
-                raise RestoreTargetNotEmptyError(
-                    "Import requires an account without existing content."
-                )
+                return True
+        return False
 
     @staticmethod
     async def _insert_row(

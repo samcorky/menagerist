@@ -12,6 +12,7 @@
 		Trash2,
 		Check,
 		CircleAlert,
+		Eraser,
 		X
 	} from '@lucide/svelte';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -23,7 +24,9 @@
 		uploadBackup,
 		verifyBackup,
 		deleteBackup,
+		pruneBackups,
 		type BackupResponse,
+		type PruneResponse,
 		type BackupSort,
 		type VerificationResponse
 	} from '$lib/api/client';
@@ -61,6 +64,13 @@
 	let uploadError = $state<string | null>(null);
 	let deleteTarget = $state<BackupResponse | null>(null);
 	let deleteError = $state<string | null>(null);
+	let clearOpen = $state(false);
+	// What clearing out would delete, read before anything is: null while it is being read.
+	let clearPreview = $state<PruneResponse | null>(null);
+	let clearError = $state<string | null>(null);
+	const clearing = $derived(
+		clearPreview ? backups.filter((b) => clearPreview?.deleted.includes(b.id)) : []
+	);
 	let reports = $state<Record<string, VerificationResponse>>({});
 	let rowErrors = $state<Record<string, string>>({});
 	let createButton = $state<HTMLButtonElement | null>(null);
@@ -172,6 +182,38 @@
 			}
 		} catch {
 			deleteError = 'Could not delete backup. Try again.';
+		} finally {
+			busy = null;
+		}
+	}
+	async function previewClear() {
+		clearOpen = true;
+		clearPreview = null;
+		clearError = null;
+		const result = await pruneBackups({ body: { dry_run: true } });
+		if (result.error || !result.data) clearError = networkAwareError(result).title;
+		else clearPreview = result.data;
+	}
+	async function clearOut() {
+		if (busy || !canDelete) return;
+		busy = 'clear';
+		clearError = null;
+		try {
+			const result = await pruneBackups({ body: {} });
+			if (result.error || !result.data) clearError = networkAwareError(result).title;
+			else {
+				const gone = result.data.deleted.length;
+				clearOpen = false;
+				toast.success(
+					gone === 0
+						? 'Nothing to clear out'
+						: `Deleted ${gone} old ${gone === 1 ? 'backup' : 'backups'}, freeing ${size(result.data.freed_bytes)}`
+				);
+				busy = null;
+				await load();
+			}
+		} catch {
+			clearError = 'Could not clear out old backups. Try again.';
 		} finally {
 			busy = null;
 		}
@@ -301,6 +343,14 @@
 					}}
 				>
 					<Upload class="size-4" aria-hidden="true" />Upload backup
+				</Button>{/if}
+			{#if canDelete}<Button
+					variant="outline"
+					class="pointer-coarse:h-11"
+					disabled={loading || busy !== null}
+					onclick={previewClear}
+				>
+					<Eraser class="size-4" aria-hidden="true" />Clear out old backups
 				</Button>{/if}
 			<Button
 				variant="outline"
@@ -482,6 +532,77 @@
 					? 'Deleting...'
 					: 'Delete backup'}
 			</Button>
+		</ResponsiveDialog.Footer>
+	</ResponsiveDialog.Content>
+</ResponsiveDialog.Root>
+
+<ResponsiveDialog.Root
+	open={clearOpen}
+	onOpenChange={(open) => {
+		if (!busy) clearOpen = open;
+	}}
+>
+	<ResponsiveDialog.Content title="Clear out old backups" size="sm">
+		<ResponsiveDialog.Description>
+			Keeps the newest backups, as many as the Backups to keep setting says, and the newest few made
+			before an update. Older ones are deleted for good.
+		</ResponsiveDialog.Description>
+		<div class="mt-4 space-y-3 text-sm" aria-live="polite">
+			{#if clearError}
+				<Alert.Root variant="destructive">
+					<Alert.Description>{clearError}</Alert.Description>
+				</Alert.Root>
+			{:else if !clearPreview}
+				<p class="flex items-center gap-2 text-muted-foreground">
+					<Spinner class="size-4 motion-reduce:animate-none" aria-hidden="true" />Checking what
+					would go…
+				</p>
+			{:else if clearPreview.deleted.length === 0}
+				<p>Nothing to clear out: every backup is one to keep.</p>
+			{:else}
+				<p>
+					{clearPreview.kept.length}
+					{clearPreview.kept.length === 1 ? 'stays' : 'stay'}. {clearPreview.deleted.length === 1
+						? 'This one goes'
+						: `These ${clearPreview.deleted.length} go`}, freeing {size(clearPreview.freed_bytes)}:
+				</p>
+				<ul class="max-h-48 divide-y overflow-y-auto rounded-lg border" data-testid="clear-list">
+					{#each clearing as backup (backup.id)}
+						<li class="flex justify-between gap-3 px-3 py-2">
+							<span class="truncate">{backup.label}</span>
+							<time
+								class="shrink-0 text-muted-foreground"
+								datetime={backup.created_at}
+								title={formatDateTime(backup.created_at).utc}
+							>
+								{formatDateTime(backup.created_at).local}
+							</time>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</div>
+		<ResponsiveDialog.Footer>
+			<Button
+				variant="outline"
+				class="pointer-coarse:h-11"
+				disabled={busy !== null}
+				onclick={() => (clearOpen = false)}
+			>
+				<X class="size-4" aria-hidden="true" />Cancel
+			</Button>{#if clearPreview && clearPreview.deleted.length > 0}<Button
+					variant="destructive"
+					class="pointer-coarse:h-11"
+					disabled={busy !== null}
+					onclick={clearOut}
+				>
+					{#if busy === 'clear'}<Spinner
+							class="motion-reduce:animate-none"
+							aria-hidden="true"
+						/>{:else}<Trash2 class="size-4" aria-hidden="true" />{/if}{busy === 'clear'
+						? 'Deleting...'
+						: `Delete ${clearPreview.deleted.length} ${clearPreview.deleted.length === 1 ? 'backup' : 'backups'}`}
+				</Button>{/if}
 		</ResponsiveDialog.Footer>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>

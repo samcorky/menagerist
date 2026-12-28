@@ -158,6 +158,7 @@ EXPECTED_CONTENT: frozenset[str] = frozenset(
         "presets.MatchPresets",
         "presets.UpdatePreset",
         "presets.UndoPresetChange",
+        "backup.CheckUserImport",
         "backup.DeleteUserExport",
         "backup.ExportUserData",
         "backup.ImportUserArchive",

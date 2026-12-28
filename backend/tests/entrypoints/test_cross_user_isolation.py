@@ -465,6 +465,10 @@ ALLOWED: dict[Route, str] = {
         "POST",
         "/api/v1/me/exports",
     ): "personal snapshots and dedicated two-user export API tests",
+    ("GET", "/api/v1/me/import"): (
+        "own account only: says whether the caller's account is empty; the "
+        + "application test checks another person's content does not count"
+    ),
     (
         "GET",
         "/api/v1/me/exports/{export_id}/download",

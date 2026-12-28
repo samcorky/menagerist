@@ -100,6 +100,8 @@ async def test_reflected_user_transfer_keeps_other_accounts(
         restorer = SqlAlchemyUserDatabaseRestorer(
             factory, BackupUserImportValidator(), rebuild_derived=rebuild_points
         )
+        assert await restorer.has_content(owner) is True
+        assert await restorer.has_content(destination) is False
         with pytest.raises(ImportCollisionError):
             await restorer.import_user(
                 InMemoryBackupReader(members).members(), new_owner_id=destination

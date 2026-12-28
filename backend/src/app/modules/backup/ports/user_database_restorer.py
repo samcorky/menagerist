@@ -10,6 +10,10 @@ if TYPE_CHECKING:
 class UserDatabaseRestorer(Protocol):
     """Atomic import into an account without existing content."""
 
+    async def has_content(self, owner_id: UUID) -> bool:
+        """Return whether the owner has anything an import would refuse to join."""
+        ...
+
     async def schema_revision(self) -> str:
         """Return the destination migration revision."""
         ...

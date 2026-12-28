@@ -89,6 +89,16 @@ class UserExportResponse(BaseModel):
         )
 
 
+class UserImportCheckResponse(BaseModel):
+    """Whether a personal export can be imported into your account now."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{"possible": True}]})
+
+    possible: bool = Field(
+        description="False once the account holds anything of its own."
+    )
+
+
 class FindingResponse(BaseModel):
     """One archive integrity finding."""
 

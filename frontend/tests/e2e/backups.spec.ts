@@ -127,6 +127,80 @@ test('backup list failures can be retried and damaged uploads report an error', 
 	await expect(page.getByRole('alert')).toBeVisible();
 });
 
+test('old backups are cleared out after a look at what would go', async ({ page }) => {
+	const backup = (id: string, label: string, day: number) => ({
+		id,
+		label,
+		size: 3 * 1048576,
+		created_at: `2026-12-${String(day).padStart(2, '0')}T04:00:00Z`,
+		alembic_revision: 'head',
+		app_version: '1.0.0'
+	});
+	const rows = [
+		backup('b3', 'scheduled', 27),
+		backup('b2', 'manual', 20),
+		backup('b1', 'manual', 10)
+	];
+	let shown = rows;
+	await page.route(backupList, (route) => route.fulfill({ json: shown }));
+	const asked: { dry_run?: boolean }[] = [];
+	await page.route('**/api/v1/backups/prune', async (route) => {
+		const body = route.request().postDataJSON() as { dry_run?: boolean };
+		asked.push(body);
+		if (!body.dry_run) shown = rows.slice(0, 1);
+		await route.fulfill({
+			json: {
+				deleted: ['b2', 'b1'],
+				kept: ['b3'],
+				freed_bytes: 6 * 1048576,
+				orphans_removed: [],
+				unreadable: [],
+				user_exports_removed: []
+			}
+		});
+	});
+
+	await page.goto('/admin/backups');
+	await page.getByRole('button', { name: 'Clear out old backups' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Clear out old backups' });
+	await expect(dialog).toContainText('1 stays. These 2 go, freeing 6.0 MB');
+	await expect(dialog.getByTestId('clear-list').getByRole('listitem')).toHaveCount(2);
+	expect(asked).toEqual([{ dry_run: true }]);
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		const where = test.info().project.name === 'mobile' ? 'phone' : 'desktop';
+		await page.waitForTimeout(600);
+		await page.screenshot({ path: `${shots}/clear-out-${where}.png` });
+	}
+
+	await dialog.getByRole('button', { name: 'Delete 2 backups' }).click();
+
+	await expect(page.getByText('Deleted 2 old backups, freeing 6.0 MB')).toBeVisible();
+	await expect(dialog).toBeHidden();
+	expect(asked).toEqual([{ dry_run: true }, {}]);
+	await expect(page.getByText('manual')).toHaveCount(0);
+});
+
+test('with nothing old enough, clearing out offers no delete', async ({ page }) => {
+	await page.route('**/api/v1/backups/prune', (route) =>
+		route.fulfill({
+			json: {
+				deleted: [],
+				kept: [],
+				freed_bytes: 0,
+				orphans_removed: [],
+				unreadable: [],
+				user_exports_removed: []
+			}
+		})
+	);
+	await page.goto('/admin/backups');
+	await page.getByRole('button', { name: 'Clear out old backups' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Clear out old backups' });
+	await expect(dialog).toContainText('Nothing to clear out');
+	await expect(dialog.getByRole('button', { name: /^Delete/ })).toHaveCount(0);
+});
+
 test('members cannot see backup controls or request the archive list', async ({
 	page,
 	browser,

@@ -267,6 +267,7 @@ def test_personal_export_download_isolation_and_import(client: TestClient) -> No
     assert downloaded.status_code == 200
     current = bob
     assert client.get(path).status_code == 404
+    assert client.get("/api/v1/me/import").json() == {"possible": True}
     imported = client.post(
         "/api/v1/me/import",
         content=downloaded.content,
@@ -275,6 +276,7 @@ def test_personal_export_download_isolation_and_import(client: TestClient) -> No
     assert imported.status_code == 204, imported.text
     assert str(target.tables["nodes"][0]["owner_id"]) == str(bob.id)
     assert str(target.tables["nodes"][0]["id"]) == str(node_id)
+    assert client.get("/api/v1/me/import").json() == {"possible": False}
     assert (
         client.post(
             "/api/v1/me/import",

@@ -22,6 +22,7 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "backup.DeleteBackup": "backup:archive:delete",
     "backup.DeleteUserExport": "backup:own_data:export",
     "backup.ExportUserData": "backup:own_data:export",
+    "backup.CheckUserImport": "backup:own_data:import",
     "backup.ImportUserArchive": "backup:own_data:import",
     "backup.ImportUserData": "backup:own_data:import",
     "backup.ListBackups": "backup:archive:read",

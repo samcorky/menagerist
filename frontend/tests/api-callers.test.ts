@@ -32,11 +32,7 @@ const NOT_CALLED_BY_THE_APP: Record<string, string> = {
 };
 
 // Routes whose caller in the app is still to be built, with where. Empty once #1795 is done.
-const PENDING: Record<string, string> = {
-	restoreEdgeType: 'Undo after deleting a connection type (#1795)',
-	importUserData: 'personal import, or the route goes (#1795)',
-	pruneBackups: 'applying backup retention, or the route goes (#1795)'
-};
+const PENDING: Record<string, string> = {};
 
 type Schema = { paths: Record<string, Partial<Record<(typeof METHODS)[number], object>>> };
 
