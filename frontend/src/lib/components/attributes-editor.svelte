@@ -22,7 +22,7 @@
 	import { describeConstraints, parseConstraints } from '$lib/field-types/text/constraints';
 	import { createSafeValidator } from '$lib/safe-validator';
 	import { clientErrorsToFields } from '$lib/validation-messages';
-	import { listAttributeValues, promoteExtraSchemaField } from '$lib/api/client';
+	import { listAttributeValues, promoteItemField } from '$lib/api/client';
 	import { errorMessage } from '$lib/api/errors';
 	import FieldKindRow from '$lib/components/field-kind-row.svelte';
 	import SuggestInput from '$lib/components/suggest-input.svelte';
@@ -304,9 +304,9 @@
 	async function promoteField(key: string) {
 		if (!nodeId || !nodeType) return;
 		promotingKey = key;
-		const result = await promoteExtraSchemaField({
-			path: { node_id: nodeId, key },
-			body: { node_type_id: nodeType.id }
+		const result = await promoteItemField({
+			path: { key },
+			body: { node_type_id: nodeType.id, from_item: nodeId }
 		});
 		promotingKey = null;
 		promoteAsk = null;

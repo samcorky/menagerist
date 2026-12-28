@@ -201,7 +201,7 @@ def test_adding_or_removing_items_on_a_smart_collection_is_409(api: Api) -> None
     url = f"{BASE}/{created['id']}/items"
 
     added = api.client.put(url, json={"item_ids": [str(item)]})
-    removed = api.client.delete(f"{url}/{item}")
+    removed = api.client.post(f"{url}/remove", json={"item_ids": [str(item)]})
 
     assert added.status_code == 409
     assert added.headers["content-type"] == "application/problem+json"

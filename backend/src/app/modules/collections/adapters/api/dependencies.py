@@ -43,9 +43,6 @@ from app.modules.collections.application.list_deleted_collections import (
 from app.modules.collections.application.purge_deleted_collection import (
     PurgeDeletedCollection,
 )
-from app.modules.collections.application.remove_item_from_collection import (
-    RemoveItemFromCollection,
-)
 from app.modules.collections.application.remove_items_from_collection import (
     RemoveItemsFromCollection,
 )
@@ -194,13 +191,6 @@ def get_add_items_to_collection_use_case(
     items: Annotated[GraphItemLookup, Depends(get_item_lookup)],
 ) -> AddItemsToCollection:
     return AddItemsToCollection(uow, guard, items)
-
-
-def get_remove_item_from_collection_use_case(
-    uow: Annotated[CollectionsUnitOfWork, Depends(get_collections_uow)],
-    guard: Annotated[AccessGuard, Depends(get_access_guard)],
-) -> RemoveItemFromCollection:
-    return RemoveItemFromCollection(uow, guard)
 
 
 def get_remove_items_from_collection_use_case(

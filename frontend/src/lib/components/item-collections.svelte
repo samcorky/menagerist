@@ -7,7 +7,7 @@
 		addItemsToCollection,
 		createCollection,
 		listCollections,
-		removeItemFromCollection,
+		removeItemsFromCollection,
 		type CollectionListEntry
 	} from '$lib/api/client';
 	import { networkAwareError } from '$lib/api/errors';
@@ -166,8 +166,9 @@
 
 	async function removeFrom(collection: CollectionListEntry) {
 		busyId = collection.id;
-		const result = await removeItemFromCollection({
-			path: { collection_id: collection.id, item_id: itemId }
+		const result = await removeItemsFromCollection({
+			path: { collection_id: collection.id },
+			body: { item_ids: [itemId] }
 		});
 		busyId = null;
 		if (result.error) {

@@ -379,9 +379,13 @@ test('the item page shows the smart collections it matches, never offers them, a
 			await request.put(`/api/v1/collections/${smart.id}/items`, { data: { item_ids: [item.id] } })
 		).status()
 	).toBe(409);
-	expect((await request.delete(`/api/v1/collections/${smart.id}/items/${item.id}`)).status()).toBe(
-		409
-	);
+	expect(
+		(
+			await request.post(`/api/v1/collections/${smart.id}/items/remove`, {
+				data: { item_ids: [item.id] }
+			})
+		).status()
+	).toBe(409);
 	await request.put(`/api/v1/collections/${manual.id}/items`, { data: { item_ids: [item.id] } });
 
 	// On the item page the chips link by slug; the matched smart collection has no remove button

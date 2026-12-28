@@ -22,7 +22,6 @@ from app.entrypoints.api.shared.http.http_headers import (
 from app.entrypoints.api.shared.http.parameters import (
     NewestFirstPageParams,
     NewestFirstSearchPageParams,
-    NodeId,
     SearchPageParams,
 )
 from app.entrypoints.api.shared.http.problem_response import error_response
@@ -52,7 +51,6 @@ from app.modules.collections.adapters.api.dependencies import (
     get_list_collections_use_case,
     get_list_deleted_collections_use_case,
     get_purge_deleted_collection_use_case,
-    get_remove_item_from_collection_use_case,
     get_remove_items_from_collection_use_case,
     get_restore_collection_use_case,
     get_undo_collection_change_use_case,
@@ -94,10 +92,6 @@ from app.modules.collections.application.list_deleted_collections import (
 from app.modules.collections.application.purge_deleted_collection import (
     PurgeDeletedCollection,
     PurgeDeletedCollectionCommand,
-)
-from app.modules.collections.application.remove_item_from_collection import (
-    RemoveItemFromCollection,
-    RemoveItemFromCollectionCommand,
 )
 from app.modules.collections.application.remove_items_from_collection import (
     RemoveItemsFromCollection,
@@ -564,27 +558,6 @@ async def remove_items_from_collection(
         RemoveItemsFromCollectionCommand(
             collection_id=collection_id, item_ids=payload.item_ids
         ),
-        actor,
-    )
-
-
-@router.delete(
-    "/{collection_id}/items/{item_id}",
-    status_code=204,
-    operation_id="remove_item_from_collection",
-    responses={**_NOT_FOUND, **_SMART},
-)
-async def remove_item_from_collection(
-    collection_id: CollectionIdPath,
-    item_id: NodeId,
-    use_case: Annotated[
-        RemoveItemFromCollection, Depends(get_remove_item_from_collection_use_case)
-    ],
-    actor: Annotated[Actor, Depends(get_current_actor)],
-) -> None:
-    """Take an item off a collection. Removing an absent item is a no-op."""
-    await use_case.handle(
-        RemoveItemFromCollectionCommand(collection_id=collection_id, item_id=item_id),
         actor,
     )
 

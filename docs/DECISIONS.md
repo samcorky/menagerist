@@ -1651,7 +1651,7 @@ Applying creates the link for each item it creates or matches, and re-points a l
 
 ## Promoting a per-item field across its item type (2026-11-20)
 
-**Decision:** `PromoteExtraSchemaField` (#573) moves a field from every item of the type whose `extra_schema` overlay defines it, not from one item, in one transaction: the type gains the property, each overlay loses it (and the key leaves the overlay's `required` list), and values are untouched. `POST /nodes/fields/{key}/promote` with `node_type_id` starts from the type and uses the definition most of the items share; the older `POST /nodes/{node_id}/attributes/{key}/promote` starts from that item and uses its definition. `GET /nodes/fields?type=` lists one type's per-item fields with their counts, which the item type editor shows as "Extra details on its items", each with "Add to item type".
+**Decision:** `PromoteExtraSchemaField` (#573) moves a field from every item of the type whose `extra_schema` overlay defines it, not from one item, in one transaction: the type gains the property, each overlay loses it (and the key leaves the overlay's `required` list), and values are untouched. `POST /nodes/fields/{key}/promote` with `node_type_id` starts from the type and uses the definition most of the items share, or, with `from_item`, that item's definition (the separate item route went in #1795). `GET /nodes/fields?type=` lists one type's per-item fields with their counts, which the item type editor shows as "Extra details on its items", each with "Add to item type".
 
 **Choices that are not obvious:**
 

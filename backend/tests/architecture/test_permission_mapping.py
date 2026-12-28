@@ -44,7 +44,6 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "collections.ListDeletedCollections": "collections:collection:read",
     "collections.PurgeDeletedCollection": "collections:collection:purge",
     "collections.RestoreCollection": "collections:collection:write",
-    "collections.RemoveItemFromCollection": "collections:collection:write",
     "collections.RemoveItemsFromCollection": "collections:collection:write",
     "collections.ResolveCollection": "collections:collection:read",
     "collections.UpdateCollection": "collections:collection:write",

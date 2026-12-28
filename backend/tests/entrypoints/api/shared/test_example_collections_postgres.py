@@ -264,8 +264,10 @@ def test_reinstalling_adopts_a_kept_collection_as_the_user_left_it(
     _install(client)
     duo = _collections(client)["Duo"]
     # Emptied by the user: edited, so kept, but it holds no items (and so no type).
-    for item_id in _items(client).values():
-        client.delete(f"/api/v1/collections/{duo['id']}/items/{item_id}")
+    client.post(
+        f"/api/v1/collections/{duo['id']}/items/remove",
+        json={"item_ids": list(_items(client).values())},
+    )
     _uninstall(client)
     assert set(_collections(client)) == {"Duo"}
     assert _items(client) == {}
