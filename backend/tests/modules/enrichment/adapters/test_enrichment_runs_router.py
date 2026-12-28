@@ -188,6 +188,8 @@ async def test_a_run_reads_back_with_what_became_of_each_item(
         "fill": [],
         "written": [],
         "found": 0,
+        "differs": [],
+        "unlinked": False,
         "needs_review": True,
     }
 
