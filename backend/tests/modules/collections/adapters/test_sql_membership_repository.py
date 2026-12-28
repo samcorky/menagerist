@@ -112,3 +112,26 @@ async def test_soft_deleting_a_collection_keeps_its_memberships(
     assert await repo.collection_ids_for(item, scope=ContentFilter.everyone()) == {
         shelf.id
     }
+
+
+async def test_members_of_many_collections_are_read_together(
+    db_session: AsyncSession,
+) -> None:
+    """Each collection's items, in one read; none asked for is an empty answer."""
+    repo = SqlAlchemyMembershipRepository(db_session)
+    shelf_a, shelf_b = await _shelf(db_session, "A"), await _shelf(db_session, "B")
+    empty = await _shelf(db_session, "C")
+    item_1, item_2 = uuid.uuid7(), uuid.uuid7()
+    await repo.add(_membership(shelf_a.id, item_1))
+    await repo.add(_membership(shelf_a.id, item_2))
+    await repo.add(_membership(shelf_b.id, item_1))
+    everyone = ContentFilter.everyone()
+
+    found = await repo.item_ids_by_collection(
+        [shelf_a.id, shelf_b.id, empty.id], scope=everyone
+    )
+
+    assert found == {shelf_a.id: {item_1, item_2}, shelf_b.id: {item_1}}
+    assert await repo.item_ids_by_collection([], scope=everyone) == {}
+    stranger = ContentFilter.of(uuid.uuid7())
+    assert await repo.item_ids_by_collection([shelf_a.id], scope=stranger) == {}

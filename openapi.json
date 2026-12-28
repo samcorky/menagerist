@@ -48006,6 +48006,18 @@
             "description": "Keep only your favourites, or only the rest."
           },
           {
+            "name": "counts",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Count each collection's items. `false` leaves `item_count` null and skips running every smart collection's search, for a caller that needs only names.",
+              "default": true,
+              "title": "Counts"
+            },
+            "description": "Count each collection's items. `false` leaves `item_count` null and skips running every smart collection's search, for a caller that needs only names."
+          },
+          {
             "name": "Time-Zone",
             "in": "header",
             "required": false,
@@ -48032,10 +48044,10 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/CollectionResponse"
+                    "$ref": "#/components/schemas/CollectionListEntry"
                   },
                   "title": "Response List Collections",
-                  "description": "Each entry is a `CollectionResponse`."
+                  "description": "Each entry is a `CollectionListEntry`."
                 },
                 "example": [
                   {
@@ -64713,6 +64725,149 @@
         ],
         "title": "CollectionKind",
         "description": "How a collection decides what it holds."
+      },
+      "CollectionListEntry": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "The collection's id."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Its name."
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug",
+            "description": "Its short name for links, unique among yours."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Free text about it."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CollectionKind"
+          },
+          "visibility": {
+            "type": "string",
+            "title": "Visibility",
+            "description": "Who can see it; only `private` for now."
+          },
+          "definition": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Definition",
+            "description": "A smart collection's search query; null if manual."
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary",
+            "description": "The totals the person chose to show, as measures for `POST /nodes/aggregate`; null means the automatic ones."
+          },
+          "favourite": {
+            "type": "boolean",
+            "title": "Favourite",
+            "description": "Whether you have marked it as a favourite.",
+            "default": false
+          },
+          "item_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Count",
+            "description": "Live items on it; for a smart collection, capped at 1000. Null when the list was asked not to count (`counts=false`)."
+          },
+          "item_count_capped": {
+            "type": "boolean",
+            "title": "Item Count Capped",
+            "description": "True when the real count is above `item_count`.",
+            "default": false
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/DefinitionWarningResponse"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Conditions that no longer apply; filled for a single smart collection, empty in lists."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When it was created."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "When it last changed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "kind",
+          "visibility",
+          "item_count",
+          "warnings",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "CollectionListEntry",
+        "description": "A collection in a list: as `CollectionResponse`, but maybe not counted.",
+        "examples": [
+          {
+            "created_at": "2026-08-23T10:14:44.465954Z",
+            "description": "Things to watch soon.",
+            "favourite": false,
+            "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+            "item_count": 3,
+            "item_count_capped": false,
+            "kind": "manual",
+            "name": "Weekend watchlist",
+            "slug": "weekend-watchlist",
+            "updated_at": "2026-08-23T10:14:44.465954Z",
+            "visibility": "private",
+            "warnings": []
+          }
+        ]
       },
       "CollectionPermission": {
         "type": "string",

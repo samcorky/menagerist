@@ -46,6 +46,7 @@
 		removeItemsFromCollection,
 		updateCollection,
 		type CollectionExportOptionsResponse,
+		type CollectionListEntry,
 		type CollectionResponse,
 		type NodeResponse,
 		type NodeTypeCountResponse,
@@ -308,7 +309,7 @@
 	let conditionsError = $state<BuilderError | null>(null);
 	const catalogue = $derived(buildCatalogue(itemTypes, typesLoaded, itemFields, savedFields));
 	let collectionsFailed = $state(false);
-	let allCollections = $state<CollectionResponse[] | null>(null);
+	let allCollections = $state<CollectionListEntry[] | null>(null);
 	const connections = new ConnectionLookups();
 	const lookup = $derived(
 		summaryLookup(catalogue, collectionNameLookup(allCollections), connections.summary)
@@ -775,7 +776,7 @@
 	// Quiet on failure: only the collection picker says so.
 	async function loadCollections() {
 		collectionsFailed = false;
-		const all = await fetchAllCollections();
+		const all = await fetchAllCollections({ counts: false });
 		allCollections = all;
 		collectionsFailed = all === null;
 	}

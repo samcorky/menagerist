@@ -464,7 +464,7 @@
 	// Quiet on failure: only the collection picker says so.
 	async function loadCollections() {
 		collectionsFailed = false;
-		const all = await fetchAllCollections();
+		const all = await fetchAllCollections({ counts: false });
 		allCollections = all;
 		collectionsFailed = all === null;
 	}

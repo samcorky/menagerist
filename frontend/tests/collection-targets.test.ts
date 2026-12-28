@@ -31,9 +31,19 @@ describe('fetchAllCollections', () => {
 		const all = await fetchAllCollections();
 		expect(all).toHaveLength(size + 2);
 		expect(listCollections.mock.calls.map(([o]) => o.query)).toEqual([
-			{ after: undefined, limit: size },
-			{ after: 'c1', limit: size }
+			{ after: undefined, limit: size, counts: true },
+			{ after: 'c1', limit: size, counts: true }
 		]);
+	});
+
+	it('asks for no counts when told the caller needs only names', async () => {
+		listCollections.mockResolvedValueOnce(page(2, 1, false));
+		await fetchAllCollections({ counts: false });
+		expect(listCollections.mock.calls[0][0].query).toEqual({
+			after: undefined,
+			limit: COLLECTIONS_PAGE_SIZE,
+			counts: false
+		});
 	});
 
 	it('returns null when any page fails, never a partial list', async () => {

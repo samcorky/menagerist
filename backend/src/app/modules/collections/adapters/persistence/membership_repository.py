@@ -12,6 +12,7 @@ from app.platform.orm_mixins import owned_by
 
 if TYPE_CHECKING:
     import uuid
+    from collections.abc import Collection
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -86,6 +87,28 @@ class SqlAlchemyMembershipRepository:
             )
         )
         return set((await self._session.execute(stmt)).scalars())
+
+    async def item_ids_by_collection(
+        self, collection_ids: Collection[uuid.UUID], *, scope: ContentFilter
+    ) -> dict[uuid.UUID, set[uuid.UUID]]:
+        """Return the item ids on each of `collection_ids` in `scope`, in one read."""
+        found: dict[uuid.UUID, set[uuid.UUID]] = {}
+        if not collection_ids:
+            return found
+        stmt = (
+            select(CollectionMemberModel.collection_id, CollectionMemberModel.item_id)
+            .join(
+                CollectionModel,
+                CollectionModel.id == CollectionMemberModel.collection_id,
+            )
+            .where(
+                CollectionMemberModel.collection_id.in_(list(collection_ids)),
+                owned_by(CollectionModel, scope.user_id),
+            )
+        )
+        for collection_id, item_id in await self._session.execute(stmt):
+            found.setdefault(collection_id, set()).add(item_id)
+        return found
 
     async def collection_ids_for(
         self, item_id: uuid.UUID, *, scope: ContentFilter

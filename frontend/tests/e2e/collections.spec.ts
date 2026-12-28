@@ -737,3 +737,31 @@ test('the grid or list choice is kept across reloads, and shared with the Items 
 		'true'
 	);
 });
+
+test('the Collections page counts each collection on it, read together', async ({
+	page,
+	request
+}) => {
+	const tag = uniqueName('Counted');
+	const two = await makeCollection(request, `${tag} two`);
+	const one = await makeCollection(request, `${tag} one`);
+	await makeCollection(request, `${tag} none`);
+	const [a, b] = [
+		await makeItem(request, uniqueName('A')),
+		await makeItem(request, uniqueName('B'))
+	];
+	await addToCollection(request, two.id, [a.id, b.id]);
+	await addToCollection(request, one.id, [a.id]);
+
+	await page.goto(`/collections?q=${encodeURIComponent(tag)}`);
+
+	const row = (name: string) => page.getByRole('main').locator('li, tr').filter({ hasText: name });
+	await expect(row(`${tag} two`)).toContainText('2 items');
+	await expect(row(`${tag} one`)).toContainText('1 item');
+	await expect(row(`${tag} none`)).toContainText('No items');
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		const where = test.info().project.name === 'mobile' ? 'phone' : 'desktop';
+		await page.screenshot({ path: `${shots}/collection-counts-${where}.png` });
+	}
+});

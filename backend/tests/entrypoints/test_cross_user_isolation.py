@@ -678,6 +678,7 @@ QUERY_PARAMS: dict[str, Callable[[Seed], str]] = {
     "favourite": lambda _: "true",
     "connections": lambda _: "true",
     "kind": lambda _: "manual",
+    "counts": lambda _: "false",
     "dismissed": lambda _: "true",
     "collection": lambda s: s.collection,
     "node_id": lambda s: s.item,

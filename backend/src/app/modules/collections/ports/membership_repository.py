@@ -2,6 +2,7 @@ from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
     import uuid
+    from collections.abc import Collection
 
     from app.modules.collections.domain.collection import Membership
     from app.shared_kernel.content_filter import ContentFilter
@@ -36,6 +37,15 @@ class MembershipRepository(Protocol):
         """Return the item ids on `collection_id`; empty unless it is in `scope`.
 
         Memberships outlive a soft-deleted collection, so those are still returned.
+        """
+        ...
+
+    async def item_ids_by_collection(
+        self, collection_ids: Collection[uuid.UUID], *, scope: ContentFilter
+    ) -> dict[uuid.UUID, set[uuid.UUID]]:
+        """Return the item ids on each of `collection_ids` in `scope`, in one read.
+
+        A collection with no members, or outside `scope`, has no entry.
         """
         ...
 

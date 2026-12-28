@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, Self, cast
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -251,8 +251,8 @@ class DefinitionWarningResponse(BaseModel):
     message: str = Field(description="Why it no longer applies.")
 
 
-class CollectionResponse(BaseModel):
-    """A collection as returned by the API."""
+class CollectionListEntry(BaseModel):
+    """A collection in a list: as `CollectionResponse`, but maybe not counted."""
 
     model_config = ConfigDict(json_schema_extra={"examples": [_COLLECTION_EXAMPLE]})
 
@@ -275,8 +275,11 @@ class CollectionResponse(BaseModel):
     favourite: bool = Field(
         default=False, description="Whether you have marked it as a favourite."
     )
-    item_count: int = Field(
-        description="Live items on it; for a smart collection, capped at 1000."
+    item_count: int | None = Field(
+        description=(
+            "Live items on it; for a smart collection, capped at 1000. Null when "
+            + "the list was asked not to count (`counts=false`)."
+        )
     )
     item_count_capped: bool = Field(
         default=False, description="True when the real count is above `item_count`."
@@ -291,7 +294,7 @@ class CollectionResponse(BaseModel):
     updated_at: datetime = Field(description="When it last changed.")
 
     @classmethod
-    def from_domain(cls, summary: CollectionSummary) -> CollectionResponse:
+    def from_domain(cls, summary: CollectionSummary) -> Self:
         """Build a response from a collection summary."""
         collection = summary.collection
         definition = collection.definition
@@ -326,6 +329,16 @@ class CollectionResponse(BaseModel):
             created_at=collection.created_at,
             updated_at=collection.updated_at,
         )
+
+
+class CollectionResponse(CollectionListEntry):
+    """A collection as returned by the API."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [_COLLECTION_EXAMPLE]})
+
+    item_count: int = Field(  # a single collection is always counted
+        description="Live items on it; for a smart collection, capped at 1000."
+    )
 
 
 class DeletedCollectionResponse(BaseModel):

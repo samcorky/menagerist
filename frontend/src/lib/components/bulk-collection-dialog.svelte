@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
-	import { addItemsToCollection, type CollectionResponse } from '$lib/api/client';
+	import { addItemsToCollection, type CollectionListEntry } from '$lib/api/client';
 	import { errorMessage, networkAwareError } from '$lib/api/errors';
 	import { itemCount, unknownItemIds } from '$lib/bulk-actions';
 	import { describeAddResult, fetchAllCollections } from '$lib/collections';
@@ -24,7 +24,7 @@
 		onmissing: (ids: string[]) => void;
 	} = $props();
 
-	let collections = $state<CollectionResponse[] | null>(null);
+	let collections = $state<CollectionListEntry[] | null>(null);
 	let loadFailed = $state(false);
 	let chosen = $state('');
 	let sending = $state(false);
@@ -38,7 +38,7 @@
 		chosen = '';
 		error = null;
 		loadFailed = false;
-		void fetchAllCollections().then((all) => {
+		void fetchAllCollections({ counts: false }).then((all) => {
 			collections = all;
 			loadFailed = all === null;
 		});

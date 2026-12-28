@@ -475,3 +475,58 @@ async def test_list_filter_has_no_next_when_the_rest_do_not_hold_the_item(
 
     assert [s.collection for s in result.items] == shelves[:2]
     assert result.next is None
+
+
+async def test_manual_collections_are_counted_in_one_read_however_many(
+    world: World, make_collection: MakeCollection
+) -> None:
+    """A page's manual collections cost one read of members and one of live items."""
+    shelves = await _add_shelves(world, make_collection, 6)
+    live, gone = uuid.uuid7(), uuid.uuid7()
+    world.items.live = {live}
+    for shelf in shelves[:3]:
+        await _hold(world, shelf, live)
+    await _hold(world, shelves[0], gone)
+    reads: list[object] = []
+    original = world.items.live_ids
+
+    async def spy(*args: object, **kwargs: object) -> set[uuid.UUID]:
+        reads.append(args)
+        return await original(*args, **kwargs)  # type: ignore[arg-type]
+
+    world.items.live_ids = spy  # type: ignore[method-assign]
+
+    result = await _handler(world).handle(ListCollectionsQuery(), SYSTEM_ACTOR)
+
+    counts = [s.item_count for s in result.items]
+    assert counts == [1, 1, 1, 0, 0, 0]
+    assert len(reads) == 1
+
+
+async def test_a_list_asked_not_to_count_counts_nothing(
+    world: World, make_collection: MakeCollection
+) -> None:
+    """For a caller that needs only the collections: no search is run."""
+    from app.shared_kernel.slug import Slug
+
+    manual = make_collection(name="Shelf")
+    smart = Collection.create(
+        name="Smart", slug=Slug("smart"), owner_id=manual.owner_id, definition={"v": 1}
+    )
+    await world.collections.add(manual)
+    await world.collections.add(smart)
+    await _hold(world, manual, uuid.uuid7())
+    counted: list[object] = []
+
+    async def spy(*args: object, **kwargs: object) -> tuple[int, bool]:
+        counted.append(args)
+        return 0, False
+
+    world.items.count_matching = spy  # type: ignore[method-assign]
+
+    result = await _handler(world).handle(
+        ListCollectionsQuery(counts=False), SYSTEM_ACTOR
+    )
+
+    assert [s.item_count for s in result.items] == [None, None]
+    assert counted == []
