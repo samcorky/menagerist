@@ -5,7 +5,7 @@
 	import {
 		listItemSources,
 		lookUpSourceRecord,
-		refreshSourcePictures,
+		refreshItemLinks,
 		saveSourcePicture,
 		type EnrichmentProviderResponse,
 		type NodeMediaItemResponse,
@@ -65,7 +65,7 @@
 			const linked = (sources.data ?? []).filter((source) => source.link !== null);
 			// A match made before pictures were remembered gets its picture now, so its card can show
 			// it. The server reads it from the source itself; a failure changes nothing here.
-			if (linked.length > 0) void refreshSourcePictures({ path: { item_id: id } });
+			if (linked.length > 0) void refreshItemLinks({ path: { item_id: id }, body: {} });
 			const found = await Promise.all(
 				linked.map((source) =>
 					lookUpSourceRecord({

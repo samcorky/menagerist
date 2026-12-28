@@ -160,7 +160,8 @@ describe('words', () => {
 			message: null,
 			external_id: 'm1',
 			linked: true,
-			attribution: null
+			attribution: null,
+			read_at: null
 		};
 
 		expect(sourceNote(state)).toBeNull();

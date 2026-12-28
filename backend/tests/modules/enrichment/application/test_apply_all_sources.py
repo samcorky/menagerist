@@ -2,10 +2,11 @@
 
 import uuid
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
 import pytest
+import time_machine
 
 from app.modules.enrichment.adapters.persistence.in_memory_collection_finding_repository import (  # noqa: E501
     InMemoryCollectionFindingRepository,
@@ -51,6 +52,7 @@ from app.modules.enrichment.application.apply_all_sources import (
     ApplyAllSourcesResult,
 )
 from app.modules.enrichment.application.permissions import EnrichmentPermission
+from app.modules.enrichment.application.read_all_sources import SourceStatus
 from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.application.review_all_sources import (
     AllSourcesReview,
@@ -111,13 +113,18 @@ FILMS = {"year": "1999-03-31", "length": 150, "aka": ["matrix", "MTRX"]}
 
 
 def _provider(
-    key: str, record: dict[str, object], *, saveable: bool = False
+    key: str,
+    record: dict[str, object],
+    *,
+    saveable: bool = False,
+    keep_for: timedelta | None = None,
 ) -> InMemoryEnrichmentProvider:
     info = ProviderInfo(
         key=key,
         label=key.title(),
         kinds=(RecordKind(key="movie", label="Movies"),),
         pictures_saveable=saveable,
+        keep_values_for=keep_for,
     )
     provider = InMemoryEnrichmentProvider(info, {"movie": {f"{key}-1": ("M", record)}})
     if saveable:
@@ -199,6 +206,7 @@ class _World:
         pictures: list[AcceptedPicture] | None = None,
         run_id: uuid.UUID | None = None,
         providers: tuple[str, ...] | None = None,
+        kept: bool = False,
     ) -> ApplyAllSourcesResult:
         return await ApplyAllSources(
             self.uow,
@@ -221,6 +229,7 @@ class _World:
                 pictures=pictures or [],
                 run_id=run_id,
                 providers=providers,
+                kept=kept,
                 fields=[AcceptedValue(target=t, provider=p) for t, p in fields],
             ),
             actor,
@@ -526,8 +535,7 @@ async def _review(world: _World, **query: object) -> AllSourcesReview:
         ).handle(
             ReviewAllSourcesQuery(
                 item_id=ITEM,
-                records={"wiki": "wiki-1", "films": "films-1"},
-                **query,  # type: ignore[arg-type]
+                **{"records": {"wiki": "wiki-1", "films": "films-1"}, **query},  # type: ignore[arg-type]
             ),
             ALICE,
         )
@@ -854,3 +862,89 @@ async def test_taking_back_needs_a_match_and_an_item_the_person_can_see() -> Non
 def test_taking_back_is_content_write_access() -> None:
     """It changes the item."""
     assert TakeBackField.access == Content(EnrichmentPermission.SOURCE_WRITE)
+
+
+async def _linked_and_kept() -> _World:
+    """Both sources matched, with what each gave kept on its match."""
+    world = _World()
+    await world.set_up()
+    await world.apply(("year", "films"), ("length", "wiki"))
+    return world
+
+
+def _calls(world: _World) -> int:
+    return sum(
+        provider.calls
+        for provider in world.registry.all()
+        if isinstance(provider, InMemoryEnrichmentProvider)
+    )
+
+
+async def test_a_review_of_what_was_kept_asks_no_source() -> None:
+    """Each source says when it gave what is shown."""
+    world = await _linked_and_kept()
+    before = _calls(world)
+
+    review = await _review(world, records={}, kept=True)
+
+    assert _calls(world) == before
+    assert {s.provider: s.status for s in review.sources} == {
+        "wiki": SourceStatus.READ,
+        "films": SourceStatus.READ,
+    }
+    assert all(s.read_at is not None for s in review.sources)
+
+
+async def test_a_match_with_nothing_kept_is_not_yet_read() -> None:
+    """Rather than asking its source as the panel opens."""
+    world = await _linked_and_kept()
+    wiki = await world.link("wiki")
+    assert wiki is not None
+    wiki.drop_kept()
+    async with world.uow as repos:
+        await repos.links.save(wiki)
+
+    review = await _review(world, records={}, kept=True)
+
+    states = {s.provider: s for s in review.sources}
+    assert states["wiki"].status == SourceStatus.NOT_YET_READ
+    assert states["wiki"].read_at is None
+    assert states["films"].status == SourceStatus.READ
+
+
+async def test_what_was_kept_past_its_source_s_terms_is_not_shown() -> None:
+    """Even before the nightly job forgets it."""
+    world = await _linked_and_kept()
+    world.registry = ProviderRegistry(
+        [
+            _provider("wiki", WIKI),
+            _provider("films", FILMS, keep_for=timedelta(days=1)),
+        ]
+    )
+
+    with time_machine.travel(datetime.now(UTC) + timedelta(days=2)):
+        review = await _review(world, records={}, kept=True)
+
+    states = {s.provider: s.status for s in review.sources}
+    assert states == {"wiki": SourceStatus.READ, "films": SourceStatus.NOT_YET_READ}
+
+
+async def test_what_was_kept_cannot_be_mixed_with_a_record_chosen() -> None:
+    """Only a match's own record is kept."""
+    world = await _linked_and_kept()
+
+    with pytest.raises(ValidationError):
+        await _review(world, kept=True)
+
+
+async def test_applying_what_was_kept_writes_it_without_asking_the_source() -> None:
+    """Add in the panel writes what the panel showed."""
+    world = await _linked_and_kept()
+    before = _calls(world)
+    item = await world.item()
+
+    result = await world.apply(("aka", None), records={}, kept=True)
+
+    assert _calls(world) == before
+    assert result.applied == ["aka"]
+    assert (await world.item()).version != item.version

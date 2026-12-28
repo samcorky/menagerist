@@ -83,6 +83,15 @@ class EnrichmentProvider(Protocol):
 
 
 @runtime_checkable
+class AsksAfresh(Protocol):
+    """A provider that can ask its source again rather than hand out a kept copy."""
+
+    async def fetch_afresh(self, kind: str, external_id: str) -> EnrichedRecord:
+        """Ask the source for the record now, and keep the answer for the next ask."""
+        ...
+
+
+@runtime_checkable
 class ReportsAllowance(Protocol):
     """A provider whose source says in its replies how much more it may be asked."""
 

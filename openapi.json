@@ -35367,15 +35367,15 @@
         "x-required-permission": "enrichment:source:write"
       }
     },
-    "/api/v1/enrichment/items/{item_id}/pictures/refresh": {
+    "/api/v1/enrichment/items/{item_id}/links/refresh": {
       "post": {
         "tags": [
           "v1",
           "Enrichment"
         ],
-        "summary": "Refresh Source Pictures",
-        "description": "Remember the picture each of the item's matches offers, where none is kept yet.\n\nFor a match made before pictures were remembered, so its card can show one. The\nsource is read here; nothing from the client is trusted. A source that is off or\ncannot answer is skipped, and an item with nothing to fill in is not an error.\n\n**Requires permission:** `enrichment:source:write`",
-        "operationId": "refresh_source_pictures",
+        "summary": "Refresh Item Links",
+        "description": "Read the item's matches again, keeping the record and picture each gives.\n\nWith an empty body, only matches with no picture kept are read, and a copy in the\nsource cache will do: for a match made before pictures were remembered, as the\nitem page opens. With `fresh`, every match asked for is read from its source now,\nand what it gives is kept on the match where its terms allow. The source is read\nhere; nothing from the client is trusted. A source that is off is skipped, one\nthat cannot answer is listed in `failed`, and nothing to read is not an error.\n\n**Requires permission:** `enrichment:source:write`",
+        "operationId": "refresh_item_links",
         "security": [
           {
             "APIKeyCookie": []
@@ -35398,9 +35398,38 @@
             "description": "The item's id."
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshItemLinksRequest"
+              }
+            }
+          }
+        },
         "responses": {
-          "204": {
-            "description": "Successful Response"
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshItemLinksResponse"
+                },
+                "example": {
+                  "failed": [
+                    {
+                      "message": "Wikidata is busy.",
+                      "provider": "wikidata"
+                    }
+                  ],
+                  "pictures": 1,
+                  "read": [
+                    "tmdb"
+                  ]
+                }
+              }
+            }
           },
           "401": {
             "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
@@ -35417,7 +35446,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/pictures/refresh"
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/links/refresh"
                     }
                   },
                   "setup_required": {
@@ -35427,7 +35456,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/pictures/refresh"
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/links/refresh"
                     }
                   },
                   "invalid_token": {
@@ -35437,7 +35466,7 @@
                       "title": "InvalidApiTokenError",
                       "status": 401,
                       "detail": "The access token is not valid.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/pictures/refresh"
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/links/refresh"
                     }
                   }
                 }
@@ -35459,7 +35488,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/pictures/refresh"
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/links/refresh"
                     }
                   },
                   "csrf_failed": {
@@ -35469,7 +35498,7 @@
                       "title": "CsrfError",
                       "status": 403,
                       "detail": "This request was not sent from this site's own pages.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/pictures/refresh"
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/links/refresh"
                     }
                   },
                   "password_expired": {
@@ -35479,7 +35508,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/pictures/refresh"
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/links/refresh"
                     }
                   }
                 }
@@ -35498,7 +35527,7 @@
                   "title": "ItemNotFoundError",
                   "status": 404,
                   "detail": "Item 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
-                  "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/pictures/refresh"
+                  "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/links/refresh"
                 }
               }
             }
@@ -35524,7 +35553,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/pictures/refresh"
+                  "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/links/refresh"
                 }
               }
             }
@@ -35544,7 +35573,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/pictures/refresh"
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/links/refresh"
                     }
                   }
                 }
@@ -59544,6 +59573,12 @@
             "title": "Providers",
             "description": "The sources compared, as the review was asked for."
           },
+          "kept": {
+            "type": "boolean",
+            "title": "Kept",
+            "description": "Write from the records kept on the item's matches, as the review asked with `kept` showed them.",
+            "default": false
+          },
           "records": {
             "additionalProperties": {
               "type": "string"
@@ -62804,6 +62839,12 @@
             ],
             "title": "Providers",
             "description": "Only these of the type's sources, such as one whose record is looked at before it is linked. Without it, all of them."
+          },
+          "kept": {
+            "type": "boolean",
+            "title": "Kept",
+            "description": "Read the record kept on each of the item's matches, asking no source. A source with none kept, or one kept longer than its terms allow, is `not_yet_read`. Not with `records`.",
+            "default": false
           },
           "records": {
             "additionalProperties": {
@@ -74508,6 +74549,93 @@
           }
         ]
       },
+      "RefreshItemLinksRequest": {
+        "properties": {
+          "providers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 20,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providers",
+            "description": "Only the matches at these sources. Without it, all of them."
+          },
+          "fresh": {
+            "type": "boolean",
+            "title": "Fresh",
+            "description": "Read every match asked for from its source now, rather than only those with no picture kept, from the source cache where it holds them.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RefreshItemLinksRequest",
+        "description": "Which of an item's matches to read again, and whether to ask the source now.",
+        "examples": [
+          {},
+          {
+            "fresh": true,
+            "providers": [
+              "tmdb"
+            ]
+          }
+        ]
+      },
+      "RefreshItemLinksResponse": {
+        "properties": {
+          "pictures": {
+            "type": "integer",
+            "title": "Pictures",
+            "description": "How many matches gained a picture."
+          },
+          "read": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Read",
+            "description": "The sources read, by key."
+          },
+          "failed": {
+            "items": {
+              "$ref": "#/components/schemas/SourceNotReadResponse"
+            },
+            "type": "array",
+            "title": "Failed",
+            "description": "The sources that could not be read, and why."
+          }
+        },
+        "type": "object",
+        "required": [
+          "pictures",
+          "read",
+          "failed"
+        ],
+        "title": "RefreshItemLinksResponse",
+        "description": "What reading an item's matches again did.",
+        "examples": [
+          {
+            "failed": [
+              {
+                "message": "Wikidata is busy.",
+                "provider": "wikidata"
+              }
+            ],
+            "pictures": 1,
+            "read": [
+              "tmdb"
+            ]
+          }
+        ]
+      },
       "RefusedFileResponse": {
         "properties": {
           "filename": {
@@ -77032,6 +77160,33 @@
           }
         ]
       },
+      "SourceNotReadResponse": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "Key of the source."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Why it could not be read."
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "message"
+        ],
+        "title": "SourceNotReadResponse",
+        "description": "A source that could not be read again, and why.",
+        "examples": [
+          {
+            "message": "Wikidata is busy.",
+            "provider": "wikidata"
+          }
+        ]
+      },
       "SourcePictureResponse": {
         "properties": {
           "provider": {
@@ -77365,7 +77520,7 @@
           },
           "status": {
             "$ref": "#/components/schemas/SourceStatus",
-            "description": "`read`, `not_matched` (no record chosen), `off`, `unavailable` (it could not be read) or `not_kept` (its terms do not let values be kept)."
+            "description": "`read`, `not_matched` (no record chosen), `off`, `unavailable` (it could not be read), `not_kept` (its terms do not let values be kept) or `not_yet_read` (asked for what is kept, and nothing is kept yet, or what was is past its source's terms)."
           },
           "message": {
             "anyOf": [
@@ -77407,6 +77562,19 @@
             ],
             "title": "Attribution",
             "description": "The credit the source asks for beside its values, or null."
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At",
+            "description": "When the source gave the record read, or null when none was."
           }
         },
         "type": "object",
@@ -77442,7 +77610,8 @@
           "not_matched",
           "off",
           "unavailable",
-          "not_kept"
+          "not_kept",
+          "not_yet_read"
         ],
         "title": "SourceStatus",
         "description": "Whether a source took part in a review, and if not, why."

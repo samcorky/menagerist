@@ -53,6 +53,8 @@ class ReviewAllSourcesQuery:
 
     item_id: uuid.UUID
     providers: tuple[str, ...] | None = None
+    # Read what is kept on the item's matches rather than asking the sources.
+    kept: bool = False
     records: dict[str, str] = field(default_factory=dict)
     mappings: dict[str, dict[str, str]] = field(default_factory=dict)
     # The match chosen for a named place, by provider and then by source field.
@@ -141,6 +143,7 @@ class ReviewAllSources(
             scope=scope,
             item=item,
             providers=query.providers,
+            kept=query.kept,
         )
         review = combine(found.values, item, given=found.given, order=found.order)
         offered = [

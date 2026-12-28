@@ -2,6 +2,7 @@
 
 import asyncio
 from dataclasses import dataclass, replace
+from datetime import datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
@@ -19,7 +20,7 @@ from app.modules.enrichment.domain.provider import EnrichedRecord
 from app.modules.enrichment.domain.regions import localise
 from app.modules.enrichment.domain.type_source import TypeSource, field_order
 from app.modules.enrichment.ports.enrichment_provider import EnrichmentProvider
-from app.shared_kernel.errors import NotFoundError
+from app.shared_kernel.errors import NotFoundError, ValidationError
 
 if TYPE_CHECKING:
     import uuid
@@ -42,6 +43,8 @@ class SourceStatus(StrEnum):
     UNAVAILABLE = "unavailable"
     # Its terms do not let its values be kept, so there is nothing to choose from it.
     NOT_KEPT = "not_kept"
+    # Asked for what was kept, but nothing is kept from it yet, or what was is too old.
+    NOT_YET_READ = "not_yet_read"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -60,6 +63,8 @@ class SourceState:
     external_id: str | None = None
     linked: bool = False
     attribution: str | None = None
+    # When the source gave the record read, for a person to judge how fresh it is.
+    read_at: datetime | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -100,6 +105,8 @@ class _Ask:
     provider: EnrichmentProvider
     external_id: str
     link: EnrichmentLink | None
+    # The record kept on the match, read in place of asking the source.
+    kept: EnrichedRecord | None = None
 
 
 class SourceReader:
@@ -130,15 +137,22 @@ class SourceReader:
         scope: ContentFilter,
         item: ItemSnapshot,
         providers: tuple[str, ...] | None = None,
+        kept: bool = False,
     ) -> SourcesRead:
         """Read each source that can be, as the release of `item`'s region.
 
         `providers` reads only those of the type's sources, in the type's order.
+        `kept` reads the record kept on each of the item's matches, asking no source;
+        one with none kept, or one kept longer than its source's terms allow, is
+        left out as not yet read.
 
         Raises:
             SourceNotUsedError: If the type has no sources, or `records`,
                 `mappings` or `providers` name one it does not use.
+            ValidationError: If `kept` is asked for with `records`, which only a
+                source can give.
         """
+        _refuse_kept_with_records(kept=kept, records=records)
         sources = await self._sources(
             repos,
             item_id,
@@ -155,7 +169,9 @@ class SourceReader:
         asks: list[_Ask] = []
         for source in sources:
             link = links.get(source.provider)
-            state = await self._prepare(source, link, records.get(source.provider))
+            state = await self._prepare(
+                source, link, records.get(source.provider), kept=kept
+            )
             if isinstance(state, _Ask):
                 asks.append(state)
             else:
@@ -182,6 +198,7 @@ class SourceReader:
                 SourceStatus.READ,
                 external_id=record.external_id,
                 linked=linked,
+                read_at=fetched.read_at,
             )
             read.append(
                 ReadSource(
@@ -241,7 +258,12 @@ class SourceReader:
         return sources
 
     async def _prepare(
-        self, source: TypeSource, link: EnrichmentLink | None, chosen: str | None
+        self,
+        source: TypeSource,
+        link: EnrichmentLink | None,
+        chosen: str | None,
+        *,
+        kept: bool,
     ) -> _Ask | SourceState:
         """Return what reading `source` takes, or why it is left out."""
         try:
@@ -260,17 +282,38 @@ class SourceReader:
         external_id = chosen or (link.external_id if link else None)
         if external_id is None:
             return _state(source, provider, SourceStatus.NOT_MATCHED)
+        held = link.kept if link is not None else None
+        if kept and (held is None or _too_old(link, provider)):
+            return _state(source, provider, SourceStatus.NOT_YET_READ)
         return _Ask(
-            source=source, provider=provider, external_id=external_id, link=link
+            source=source,
+            provider=provider,
+            external_id=external_id,
+            link=link,
+            kept=held if kept else None,
         )
 
     @staticmethod
     async def _fetch(ask: _Ask) -> EnrichedRecord | str:
         """Return the record, or the sentence saying why it could not be read."""
+        if ask.kept is not None:
+            return ask.kept
         try:
             return await ask.provider.fetch(ask.source.kind, ask.external_id)
         except (ProviderUnavailableError, ProviderBusyError, NotFoundError) as error:
             return str(error)
+
+
+def _refuse_kept_with_records(*, kept: bool, records: Mapping[str, str]) -> None:
+    """Only the record an item is matched to is kept, so the two cannot be mixed."""
+    if kept and records:
+        msg = "Only the records an item is matched to are kept; choose either."
+        raise ValidationError(msg)
+
+
+def _too_old(link: EnrichmentLink | None, provider: EnrichmentProvider) -> bool:
+    """Whether the record kept on `link` is past what its source's terms allow."""
+    return link is not None and link.kept_expired(provider.info.keep_values_for)
 
 
 def _state(
@@ -281,6 +324,7 @@ def _state(
     message: str | None = None,
     external_id: str | None = None,
     linked: bool = False,
+    read_at: datetime | None = None,
 ) -> SourceState:
     """Name `source` for a person."""
     return SourceState(
@@ -292,4 +336,5 @@ def _state(
         external_id=external_id,
         linked=linked,
         attribution=provider.info.attribution,
+        read_at=read_at,
     )

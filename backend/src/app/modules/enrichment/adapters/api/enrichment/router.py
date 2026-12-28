@@ -28,7 +28,7 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_list_source_records_use_case,
     get_look_up_records_use_case,
     get_look_up_source_record_use_case,
-    get_refresh_source_pictures_use_case,
+    get_refresh_item_links_use_case,
     get_reject_match_use_case,
     get_restore_match_use_case,
     get_review_all_sources_use_case,
@@ -61,6 +61,8 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     LinkItemRequest,
     LookupGroupResponse,
     LookUpRequest,
+    RefreshItemLinksRequest,
+    RefreshItemLinksResponse,
     RejectedMatchResponse,
     RejectMatchRequest,
     SavedSourcePictureResponse,
@@ -116,10 +118,7 @@ from app.modules.enrichment.application.look_up_source_record import (
     LookUpSourceRecord,
     LookUpSourceRecordQuery,
 )
-from app.modules.enrichment.application.refresh_source_pictures import (
-    RefreshSourcePictures,
-    RefreshSourcePicturesCommand,
-)
+from app.modules.enrichment.application.refresh_item_links import RefreshItemLinks
 from app.modules.enrichment.application.reject_match import RejectMatch
 from app.modules.enrichment.application.restore_match import (
     RestoreMatch,
@@ -758,29 +757,32 @@ async def restore_match(
 
 
 @router.post(
-    "/items/{item_id}/pictures/refresh",
-    status_code=204,
-    operation_id="refresh_source_pictures",
+    "/items/{item_id}/links/refresh",
+    response_model=RefreshItemLinksResponse,
+    operation_id="refresh_item_links",
     responses={
         **error_response(
             ItemNotFoundError, detail=f"Item {_TYPE_ID_EXAMPLE} not found"
         ),
     },
 )
-async def refresh_source_pictures(
+async def refresh_item_links(
     item_id: NodeId,
-    use_case: Annotated[
-        RefreshSourcePictures, Depends(get_refresh_source_pictures_use_case)
-    ],
+    payload: RefreshItemLinksRequest,
+    use_case: Annotated[RefreshItemLinks, Depends(get_refresh_item_links_use_case)],
     actor: Annotated[Actor, Depends(get_current_actor)],
-) -> None:
-    """Remember the picture each of the item's matches offers, where none is kept yet.
+) -> RefreshItemLinksResponse:
+    """Read the item's matches again, keeping the record and picture each gives.
 
-    For a match made before pictures were remembered, so its card can show one. The
-    source is read here; nothing from the client is trusted. A source that is off or
-    cannot answer is skipped, and an item with nothing to fill in is not an error.
+    With an empty body, only matches with no picture kept are read, and a copy in the
+    source cache will do: for a match made before pictures were remembered, as the
+    item page opens. With `fresh`, every match asked for is read from its source now,
+    and what it gives is kept on the match where its terms allow. The source is read
+    here; nothing from the client is trusted. A source that is off is skipped, one
+    that cannot answer is listed in `failed`, and nothing to read is not an error.
     """
-    await use_case.handle(RefreshSourcePicturesCommand(item_id=item_id), actor)
+    result = await use_case.handle(payload.to_command(item_id), actor)
+    return RefreshItemLinksResponse.from_domain(result)
 
 
 @router.post(
