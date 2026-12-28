@@ -1,6 +1,6 @@
 """Work the enrichment queue: each waiting run in turn, a short slice at a time."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from typing import TYPE_CHECKING, ClassVar, Final
@@ -50,6 +50,8 @@ SLICE: Final = timedelta(minutes=1)
 # A source asking for longer than this is not sat out: the item goes to review.
 MAX_ITEM_WAIT: Final = 60
 _TRIES: Final = 3
+# Seconds to leave a source that did not answer an enrich, longer each time.
+_ENRICH_WAIT: Final = 5
 _OWNER_GONE: Final = "The account that started this run can no longer link items."
 _ITEM_GONE: Final = "This item is no longer there."
 _SOURCE_STOPPED: Final = (
@@ -178,7 +180,7 @@ class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
         if run.kind is RunKind.SCAN:
             return await self._scan_item(item_id, owner)
         if run.kind is RunKind.ENRICH:
-            return await self._enrich_item(item_id, owner, run.id)
+            return await self._enrich_item(item_id, owner, run)
         return await self._link_item(item_id, owner, run.kind)
 
     async def _link_item(
@@ -240,31 +242,63 @@ class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
         )
 
     async def _enrich_item(
-        self, item_id: uuid.UUID, owner: Actor, run_id: uuid.UUID
+        self, item_id: uuid.UUID, owner: Actor, run: EnrichmentRun
     ) -> ItemResult:
-        """Fill one linked item's empty fields at once; one with no link is left."""
+        """Fill one linked item's empty fields at once; one with no link is left.
+
+        A scheduled run links the item first, as the fill run it stands in for would,
+        so a source that has come to agree on the item is filled from too.
+        """
+        first = (
+            await self._link_item(item_id, owner, RunKind.LINK)
+            if run.scheduled
+            else ItemResult(item_id=item_id)
+        )
         async with self._uow() as repos:
             links = await repos.links.list_for_item(
                 item_id, scope=self._guard.scope_for(owner)
             )
         if not links:
-            return ItemResult(item_id=item_id, unlinked=True)
+            return replace(first, unlinked=True)
+        done = await self._enriched(item_id, owner, run.id)
+        return replace(
+            done,
+            linked=first.linked,
+            choose=first.choose,
+            failed=(*first.failed, *done.failed),
+        )
+
+    async def _enriched(
+        self, item_id: uuid.UUID, owner: Actor, run_id: uuid.UUID
+    ) -> ItemResult:
+        """Fill the item, trying again after a pause while a source does not answer."""
         # A run keeps no pictures: a cover is a person's to choose, item by item.
         command = EnrichNowCommand(
             item_id=item_id, link=False, run_id=run_id, cover=False
         )
-        try:
-            enriched = await self._enrich(command, owner)
-        except ItemNotFoundError:
-            return _unworked(item_id, [], _ITEM_GONE)
-        except SourceStoppedAnsweringError:
-            # The run chose only what its sources had just offered.
-            return _unworked(item_id, [], _SOURCE_STOPPED)
-        except Exception as error:
-            logger.warning(
-                "enrich run item failed", item_id=item_id, error=type(error).__name__
-            )
-            return _unworked(item_id, [], failure_reason(error))
+        written: list[str] = []
+        attempt = 0
+        while True:
+            attempt += 1
+            try:
+                enriched = await self._enrich(command, owner)
+            except ItemNotFoundError:
+                return _unworked(item_id, [], _ITEM_GONE)
+            except SourceStoppedAnsweringError:
+                # The run chose only what its sources had just offered.
+                return _unworked(item_id, [], _SOURCE_STOPPED)
+            except Exception as error:
+                logger.warning(
+                    "enrich run item failed",
+                    item_id=item_id,
+                    error=type(error).__name__,
+                )
+                return _unworked(item_id, [], failure_reason(error))
+            # What one go wrote is kept: the next fills only what is still empty.
+            written.extend(f for f in enriched.applied if f not in written)
+            if not enriched.unanswered or attempt == _TRIES:
+                break
+            await self._pause(_ENRICH_WAIT * attempt)
         # A busy or down source is worth trying again, so the item waits for its person
         # rather than counting as having nothing to fill; so does one no source served.
         failed = tuple(
@@ -274,7 +308,7 @@ class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
         )
         return ItemResult(
             item_id=item_id,
-            written=tuple(enriched.applied),
+            written=tuple(written),
             differs=tuple(enriched.skipped),
             failed=failed,
         )

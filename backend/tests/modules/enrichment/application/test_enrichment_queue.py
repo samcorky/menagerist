@@ -156,7 +156,10 @@ class _Enricher:
     """Stands in for enriching one item at once: records each command it is given."""
 
     def __init__(self) -> None:
-        self.answers: dict[uuid.UUID, EnrichNowResult | Exception] = {}
+        # One answer, or a list taken one a call.
+        self.answers: dict[
+            uuid.UUID, EnrichNowResult | Exception | list[EnrichNowResult]
+        ] = {}
         self.commands: list[EnrichNowCommand] = []
 
     async def __call__(
@@ -167,6 +170,8 @@ class _Enricher:
         answer = self.answers.get(
             command.item_id, EnrichNowResult(outcome=EnrichOutcome.NOTHING_TO_FILL)
         )
+        if isinstance(answer, list):
+            answer = answer.pop(0) if len(answer) > 1 else answer[0]
         if isinstance(answer, Exception):
             raise answer
         return answer
@@ -856,3 +861,91 @@ async def test_an_enrich_run_lists_an_item_whose_source_did_not_answer() -> None
     assert first.written == ("year",)
     assert second.failed == (("books", "No match yet."),)
     assert (done.to_review, done.found_nothing) == (2, 0)
+
+
+async def _scheduled(world: _World, *items: uuid.UUID) -> EnrichmentRun:
+    """An enrich run the scheduled check queued for Alice."""
+    run = EnrichmentRun.create(
+        ALICE.id, RunKind.ENRICH, items, grants=None, scheduled=True
+    )
+    await world.repos.runs.add(run)
+    return run
+
+
+async def test_a_scheduled_enrich_run_links_each_item_first() -> None:
+    """As the fill run it stands in for would, so a new link is filled from too."""
+    world = _World()
+    await _linked(world, ONE)
+    world.enricher.answers[TWO] = EnrichNowResult(
+        outcome=EnrichOutcome.FILLED, applied=["year"]
+    )
+    run = await _scheduled(world, ONE, TWO)
+
+    await world.work()
+
+    done = await world.read(run)
+    assert [item for _, item in world.linker.calls] == [ONE, TWO]
+    assert [c.item_id for c in world.enricher.commands] == [ONE, TWO]
+    assert [link.provider for link in done.results[1].linked] == ["books"]
+    assert done.results[1].written == ("year",)
+    assert done.unlinked == 0
+
+
+async def test_a_scheduled_enrich_run_counts_an_item_it_could_not_link() -> None:
+    """Nothing to fill from, so it is left, with what the linking found."""
+    world = _World()
+    world.linker.script[ONE] = [
+        ItemLinkOutcome(item_id=ONE, failed=(("films", "Nothing fits."),))
+    ]
+    run = await _scheduled(world, ONE)
+
+    await world.work()
+
+    done = await world.read(run)
+    assert world.enricher.commands == []
+    assert done.results[0].unlinked is True
+    assert done.results[0].failed == (("films", "Nothing fits."),)
+
+
+async def test_an_enrich_run_tries_a_busy_source_again_after_a_pause() -> None:
+    """What the first go wrote is kept; the second fills only what is still empty."""
+    world = _World()
+    await _linked(world, ONE)
+    world.enricher.answers[ONE] = [
+        EnrichNowResult(
+            outcome=EnrichOutcome.FILLED,
+            applied=["year"],
+            review={"books": "Books is busy."},
+            unanswered={"books": "Books is busy."},
+        ),
+        EnrichNowResult(outcome=EnrichOutcome.FILLED, applied=["pages", "year"]),
+    ]
+    run = await world.start(ONE, kind=RunKind.ENRICH)
+
+    await world.work()
+
+    done = await world.read(run)
+    assert world.slept == [5]
+    assert done.results[0].written == ("year", "pages")
+    assert done.results[0].failed == ()
+
+
+async def test_an_enrich_run_gives_up_on_a_source_busy_every_time() -> None:
+    """After its tries the item waits for its person, the pauses growing."""
+    world = _World()
+    await _linked(world, ONE)
+    world.enricher.answers[ONE] = [
+        EnrichNowResult(
+            outcome=EnrichOutcome.NOTHING_TO_FILL,
+            review={"books": "Books is busy."},
+            unanswered={"books": "Books is busy."},
+        )
+    ]
+    run = await world.start(ONE, kind=RunKind.ENRICH)
+
+    await world.work()
+
+    done = await world.read(run)
+    assert world.slept == [5, 10]
+    assert len(world.enricher.commands) == 3
+    assert done.results[0].failed == (("books", "Books is busy."),)

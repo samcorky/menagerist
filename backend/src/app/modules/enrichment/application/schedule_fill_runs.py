@@ -94,6 +94,8 @@ class _Due:
     # Items left out because a run not yet worked holds them.
     in_a_run: set[tuple[uuid.UUID, uuid.UUID]]
     turned_off: set[uuid.UUID]
+    # Items left for the next pass beyond those a run's limit already leaves.
+    held: int = 0
 
 
 class ScheduleFillRuns(
@@ -107,8 +109,8 @@ class ScheduleFillRuns(
     in it and lists that for them. Linking is all it writes: the fields stay as they
     are until the person ticks them. Linked items come first, then items of types that
     have sources but no link yet. Each person gets at most `MAX_RUN_ITEMS` items a
-    pass, the rest waiting for the next. A person who has turned the check off in
-    their preferences is left out.
+    pass, whatever runs they are shared between, the rest waiting for the next. A
+    person who has turned the check off in their preferences is left out.
 
     The same pass queues a scan over each person's linked items (the gaps and missing
     connections it finds are listed apart from what waits for them), skipping items a
@@ -182,7 +184,8 @@ class ScheduleFillRuns(
                 max(len(items) - MAX_RUN_ITEMS, 0)
                 for due in (fill_due, enrich_due)
                 for items in due.items.values()
-            ),
+            )
+            + enrich_due.held,
             turned_off=len(fill_due.turned_off | scan_due.turned_off),
         )
         if check.queued:
@@ -195,9 +198,12 @@ class ScheduleFillRuns(
     ) -> _Due:
         """Move the linked items of each person who has the check fill in by itself.
 
-        They leave `fill_due` for an enrich run of their own, in the same order.
+        They leave `fill_due` for an enrich run of their own, in the same order. The
+        two runs share the one limit a person has a pass, the enrich run first, so the
+        sources are asked no more for them than before; the rest wait.
         """
         moved: dict[uuid.UUID, list[uuid.UUID]] = {}
+        held = 0
         for owner_id, items in list(fill_due.items.items()):
             if not await self._settings.get(SCHEDULED_FILL, user_id=owner_id):
                 continue
@@ -206,11 +212,13 @@ class ScheduleFillRuns(
                 continue
             moved[owner_id] = mine
             rest = [item for item in items if (owner_id, item) not in linked]
-            if rest:
-                fill_due.items[owner_id] = rest
+            room = max(MAX_RUN_ITEMS - len(mine), 0)
+            held += max(len(rest) - room, 0)
+            if rest[:room]:
+                fill_due.items[owner_id] = rest[:room]
             else:
                 del fill_due.items[owner_id]
-        return _Due(items=moved, lately={}, in_a_run=set(), turned_off=set())
+        return _Due(items=moved, lately={}, in_a_run=set(), turned_off=set(), held=held)
 
     async def _due(
         self,
@@ -299,6 +307,9 @@ async def _history(
     held: set[tuple[uuid.UUID, uuid.UUID]] = set()
     for run in await repos.runs.list_for_owner(scope=ContentFilter.everyone()):
         if run.kind not in kinds or not run.owner_id:
+            continue
+        if run.kind is RunKind.ENRICH and not run.scheduled:
+            # One started by hand leaves unlinked items alone, so it is no check.
             continue
         for item_id in run.item_ids:
             key = (run.owner_id, item_id)
