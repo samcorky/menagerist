@@ -19,6 +19,8 @@ The conventions follow the [IBM API Handbook](https://cloud.ibm.com/docs/api-han
 
 **Callers.** Every route is called by the app through the generated client, or is pinned in `frontend/tests/api-callers.test.ts` with who does call it: an address the API returns (pictures, downloads), an outside caller (probes, Prometheus, the browser) or API clients (plain reads). The test fails on a route with neither, and on a pin whose route is gone or that the app now calls. A route whose caller is still being built waits in `PENDING`, with where it is built.
 
+**Before adding a route.** Look for an existing route that covers the case once it takes another parameter, and widen it rather than adding a narrow one: `item_id` on `lookup` and on the source search, `providers` on `comparison`, `from_item` on promote. A one-item form of a bulk route is the bulk route with one id (removing an item from a collection is `items/remove`). A new route is right when no route does what it does, or when folding it in would make an existing route mean two things: clearing out backups checks its preview with `If-Match`, not with a list of ids in its body, so `prune` still only applies the retention rule. Say in the pull request which routes you checked.
+
 When a rule goes over its baseline the failure also lists the new findings by rule and schema path. The baseline holds only counts, so "new" means a finding that is not in the committed `openapi.json` on `origin/main` (or `main`); if neither ref exists, as in a shallow clone, it lists every warning of the rules that went over instead, up to 40 lines. To see every finding, run the validator directly:
 
 ```sh
