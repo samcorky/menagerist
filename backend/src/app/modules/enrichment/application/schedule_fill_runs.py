@@ -6,7 +6,10 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, ClassVar, Final
 
 from app.modules.enrichment.application.enrichment_runs import ENRICHMENT_QUEUE_JOB
-from app.modules.enrichment.application.setting_keys import SCHEDULED_CHECK
+from app.modules.enrichment.application.setting_keys import (
+    SCHEDULED_CHECK,
+    SCHEDULED_FILL,
+)
 from app.modules.enrichment.domain.enrichment_run import (
     MAX_RUN_ITEMS,
     EnrichmentRun,
@@ -67,6 +70,7 @@ class ScheduledCheck:
     """
 
     fills: QueuedRuns = QueuedRuns()
+    enriches: QueuedRuns = QueuedRuns()
     scans: QueuedRuns = QueuedRuns()
     checked_lately: int = 0
     next_due: datetime | None = None
@@ -77,7 +81,7 @@ class ScheduledCheck:
     @property
     def queued(self) -> int:
         """How many runs were queued."""
-        return self.fills.people + self.scans.people
+        return self.fills.people + self.enriches.people + self.scans.people
 
 
 @dataclass(kw_only=True)
@@ -110,6 +114,11 @@ class ScheduleFillRuns(
     connections it finds are listed apart from what waits for them), skipping items a
     scan covered lately, so a collection larger than a run is covered across several
     passes. Returns what was queued and what was left (`ScheduledCheck`).
+
+    A person who has asked for the check to fill in by itself (#1791) gets an enrich
+    run over their linked items instead: their empty fields are written at once, as
+    Enrich does, and a differing value still waits for them. Their unlinked items stay
+    in a fill run, so they are still linked where that is certain.
     """
 
     access: ClassVar[Access] = System()
@@ -135,9 +144,19 @@ class ScheduleFillRuns(
             linked = await repos.links.list_linked_items(scope=ContentFilter.everyone())
             # The ones with a source to ask but no link yet, behind the linked ones.
             fills = [*linked, *await self._unlinked(repos, linked)]
-            fill_due = await self._due(repos, RunKind.FILL, fills, command.every_item)
-            scan_due = await self._due(repos, RunKind.SCAN, linked, command.every_item)
-            for kind, due in ((RunKind.FILL, fill_due), (RunKind.SCAN, scan_due)):
+            # An item an enrich run covered was checked as much as by a fill run.
+            fill_due = await self._due(
+                repos, (RunKind.FILL, RunKind.ENRICH), fills, command.every_item
+            )
+            enrich_due = await self._filled_by_itself(fill_due, set(linked))
+            scan_due = await self._due(
+                repos, (RunKind.SCAN,), linked, command.every_item
+            )
+            for kind, due in (
+                (RunKind.FILL, fill_due),
+                (RunKind.ENRICH, enrich_due),
+                (RunKind.SCAN, scan_due),
+            ):
                 for owner_id, items in due.items.items():
                     run = EnrichmentRun.create(
                         owner_id,
@@ -150,6 +169,7 @@ class ScheduleFillRuns(
             await self._uow.commit()
         check = ScheduledCheck(
             fills=_queued(fill_due),
+            enriches=_queued(enrich_due),
             scans=_queued(scan_due),
             checked_lately=len(fill_due.lately),
             next_due=(
@@ -159,7 +179,9 @@ class ScheduleFillRuns(
             ),
             in_a_run=len(fill_due.in_a_run),
             held_over=sum(
-                max(len(items) - MAX_RUN_ITEMS, 0) for items in fill_due.items.values()
+                max(len(items) - MAX_RUN_ITEMS, 0)
+                for due in (fill_due, enrich_due)
+                for items in due.items.values()
             ),
             turned_off=len(fill_due.turned_off | scan_due.turned_off),
         )
@@ -168,22 +190,44 @@ class ScheduleFillRuns(
             await self._jobs.request(ENRICHMENT_QUEUE_JOB, requested_by=actor.id)
         return check
 
+    async def _filled_by_itself(
+        self, fill_due: _Due, linked: set[tuple[uuid.UUID, uuid.UUID]]
+    ) -> _Due:
+        """Move the linked items of each person who has the check fill in by itself.
+
+        They leave `fill_due` for an enrich run of their own, in the same order.
+        """
+        moved: dict[uuid.UUID, list[uuid.UUID]] = {}
+        for owner_id, items in list(fill_due.items.items()):
+            if not await self._settings.get(SCHEDULED_FILL, user_id=owner_id):
+                continue
+            mine = [item for item in items if (owner_id, item) in linked]
+            if not mine:
+                continue
+            moved[owner_id] = mine
+            rest = [item for item in items if (owner_id, item) not in linked]
+            if rest:
+                fill_due.items[owner_id] = rest
+            else:
+                del fill_due.items[owner_id]
+        return _Due(items=moved, lately={}, in_a_run=set(), turned_off=set())
+
     async def _due(
         self,
         repos: EnrichmentRepos,
-        kind: RunKind,
+        kinds: tuple[RunKind, ...],
         candidates: list[tuple[uuid.UUID, uuid.UUID]],
         every_item: bool,
     ) -> _Due:
-        """Each person's items a run of `kind` has not covered lately, oldest first.
+        """Each person's items no run of `kinds` has covered lately, oldest first.
 
-        An item a run of `kind` not yet worked holds is always left out, so pressing Run
+        An item such a run not yet worked holds is always left out, so pressing Run
         now twice does not ask the sources twice. One covered within `CHECKED_WITHIN` is
         left out unless `every_item`. The rest go least lately checked first, so items
         past a run's limit come first in the next pass. People who have opted out are
         left out.
         """
-        last, held = await _history(repos, kind)
+        last, held = await _history(repos, kinds)
         since = datetime.now(UTC) - CHECKED_WITHIN
         due: dict[uuid.UUID, list[uuid.UUID]] = {}
         lately: dict[tuple[uuid.UUID, uuid.UUID], datetime] = {}
@@ -243,18 +287,18 @@ def _queued(due: _Due) -> QueuedRuns:
 
 
 async def _history(
-    repos: EnrichmentRepos, kind: RunKind
+    repos: EnrichmentRepos, kinds: tuple[RunKind, ...]
 ) -> tuple[
     dict[tuple[uuid.UUID, uuid.UUID], datetime], set[tuple[uuid.UUID, uuid.UUID]]
 ]:
-    """When each person's item was last in a run of `kind`, and which a run holds.
+    """When each person's item was last in a run of `kinds`, and which a run holds.
 
     A run holds its items until it is over: queuing them again would ask twice.
     """
     last: dict[tuple[uuid.UUID, uuid.UUID], datetime] = {}
     held: set[tuple[uuid.UUID, uuid.UUID]] = set()
     for run in await repos.runs.list_for_owner(scope=ContentFilter.everyone()):
-        if run.kind is not kind or not run.owner_id:
+        if run.kind not in kinds or not run.owner_id:
             continue
         for item_id in run.item_ids:
             key = (run.owner_id, item_id)

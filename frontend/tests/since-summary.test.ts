@@ -55,4 +55,20 @@ describe('the summary lines', () => {
 		expect(new Set(lines.map((l) => l.id)).size).toBe(5);
 		expect(summaryLines([], 0, 1, null)[0].text).toBe('1 new finding in your collection');
 	});
+
+	it('says what the scheduled check filled in by itself, each run linked', () => {
+		const lines = summaryLines([], 0, 0, null, [
+			{ id: 'r1', filled: 8, fields_written: 12 },
+			{ id: 'r2', filled: 1, fields_written: 1 }
+		]);
+
+		expect(lines).toEqual([
+			{
+				id: 'filled:r1',
+				text: 'Filled in 12 details on 8 items overnight',
+				href: '/sources/runs/r1'
+			},
+			{ id: 'filled:r2', text: 'Filled in 1 detail on 1 item overnight', href: '/sources/runs/r2' }
+		]);
+	});
 });

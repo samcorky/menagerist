@@ -50,6 +50,7 @@ _SUMMARY_EXAMPLE: dict[str, Any] = {
     "to_review": 14,
     "to_fill": 0,
     "filled": 0,
+    "fields_written": 0,
     "found_nothing": 9,
     "found": 0,
     "unlinked": 0,
@@ -223,6 +224,9 @@ class RunSummaryResponse(BaseModel):
     filled: int = Field(
         description="Items fields were written into: by an apply, or by an enrich run."
     )
+    fields_written: int = Field(
+        default=0, description="Fields written, across all the run's items."
+    )
     found_nothing: int = Field(description="Items nothing was found for.")
     found: int = Field(description="Gaps a scan recorded.")
     unlinked: int = Field(
@@ -327,6 +331,7 @@ def _summary(run: EnrichmentRun) -> dict[str, object]:
         "to_review": run.to_review,
         "to_fill": run.to_fill,
         "filled": run.filled,
+        "fields_written": run.fields_written,
         "found_nothing": run.found_nothing,
         "found": run.found,
         "unlinked": run.unlinked,

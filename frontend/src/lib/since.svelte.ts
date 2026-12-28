@@ -1,8 +1,10 @@
 import {
 	getVersion,
 	listCollectionFindings,
+	listEnrichmentRuns,
 	summariseItemChanges,
-	type ChangeCountResponse
+	type ChangeCountResponse,
+	type RunSummaryResponse
 } from '$lib/api/client';
 import { memory } from '$lib/memory.svelte';
 import { preferences } from '$lib/preferences.svelte';
@@ -49,6 +51,25 @@ async function findingsSince(since: number): Promise<number> {
 	}
 }
 
+/** The scheduled check's enrich runs that wrote something after `since` and stand. */
+async function filledSince(since: number): Promise<RunSummaryResponse[]> {
+	try {
+		const result = await listEnrichmentRuns({ query: { limit: 20 } });
+		return (result.data ?? []).filter(
+			(run) =>
+				run.kind === 'enrich' &&
+				run.scheduled &&
+				run.filled > 0 &&
+				!run.undone_at &&
+				run.finished_at !== null &&
+				run.finished_at !== undefined &&
+				Date.parse(run.finished_at) > since
+		);
+	} catch {
+		return [];
+	}
+}
+
 /**
  * "Since you were last here": what changed while the person was away. The time they were last
  * here is kept in the memory store, so it holds across devices, and stands still while a summary
@@ -77,16 +98,18 @@ class SinceSummary {
 		let counts: ChangeCountResponse[] = [];
 		let waiting = 0;
 		let gaps = 0;
+		let filled: RunSummaryResponse[] = [];
 		if (on && away && anchor !== null) {
-			[counts, gaps] = await Promise.all([
+			[counts, gaps, filled] = await Promise.all([
 				changesSince(anchor),
 				findingsSince(anchor),
+				filledSince(anchor),
 				sourcesWaiting.load()
 			]);
 			waiting = sourcesWaiting.count;
 		}
 		if (!this.#started) return;
-		this.lines = on ? summaryLines(counts, waiting, gaps, update) : [];
+		this.lines = on ? summaryLines(counts, waiting, gaps, update, filled) : [];
 		if (this.lines.length === 0) this.#settle();
 		document.addEventListener('visibilitychange', this.#onVisibility);
 		this.#timer = setInterval(() => this.#touch(), TOUCH_MS);

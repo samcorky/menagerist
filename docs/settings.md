@@ -359,8 +359,9 @@ The scheduled check of items against their sources.
 
 | Variable | Type | Default | Allowed values | In the app | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `MENAGERIST_ENRICHMENT_SCHEDULE` | cron schedule | empty | five fields; empty turns the job off | Admin setting | Cron expression, in the instance timezone, for checking each person's items against their sources. A check links an item wherever a shared id leaves no doubt, then reads what the sources would put in it and lists that on the Sources page; it fills in nothing. It also looks for gaps in what you have of a collection, director or author, and for people you have that an item is not connected to, and lists those apart. Items checked in the last six days are left for a later check. Empty turns it off. |
+| `MENAGERIST_ENRICHMENT_SCHEDULE` | cron schedule | empty | five fields; empty turns the job off | Admin setting | Cron expression, in the instance timezone, for checking each person's items against their sources. A check links an item wherever a shared id leaves no doubt, then reads what the sources would put in it and lists that on the Sources page. It fills in nothing, except for a person who has asked it to fill in empty fields. It also looks for gaps in what you have of a collection, director or author, and for people you have that an item is not connected to, and lists those apart. Items checked in the last six days are left for a later check. Empty turns it off. |
 | `MENAGERIST_ENRICHMENT_SCHEDULED_CHECK` | true or false | `true` | any | Personal | Let the scheduled check link your items, look at them against their sources and look for gaps and connections. Turn it off to be left out of it; checking by hand still works. |
+| `MENAGERIST_ENRICHMENT_SCHEDULED_FILL` | true or false | `false` | any | Personal | Let the scheduled check fill in the empty fields of your linked items by itself, as Enrich does, instead of listing them for you. A value that differs from one an item already has still waits for you, and each night's writes are one run you can undo. |
 
 ## Compose
 
