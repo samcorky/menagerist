@@ -126,17 +126,27 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
         """Keep the record as the source gave it, if it is the one this link is for.
 
         One with no `read_at` was just asked for, so it is dated now. A copy older than
-        the one kept (a cached answer read before the last refresh) is ignored, so what
-        is kept only moves forward.
+        the one kept of the same record (a cached answer read before the last refresh)
+        is ignored, so what is kept only moves forward; one kept of another record, as
+        after the link moved, is always replaced.
         """
-        if record.external_id != self.external_id:
+        if record.external_id != self.external_id or record.kind != self.kind:
             return
         read_at = record.read_at or datetime.now(UTC)
-        before = self.kept.read_at if self.kept is not None else None
-        if before is not None and read_at < before:
-            return
+        if self._holds_this_record() and self.kept is not None:
+            before = self.kept.read_at
+            if before is not None and read_at < before:
+                return
         with self.changing():
             self.kept = replace(record, read_at=read_at)
+
+    def _holds_this_record(self) -> bool:
+        """Whether what is kept is of the record this link is for."""
+        return (
+            self.kept is not None
+            and self.kept.external_id == self.external_id
+            and self.kept.kind == self.kind
+        )
 
     def drop_kept(self) -> None:
         """Forget the kept record: it is too old to keep, or no longer allowed."""
@@ -271,6 +281,9 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
         self.given = dict(state.given)
         self.own_mapping = dict(state.own_mapping)
         self.targets = dict(state.targets)
+        # What is kept is not history; it goes if it is of another record now.
+        if not self._holds_this_record():
+            self.kept = None
         self.touch()
 
 

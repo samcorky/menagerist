@@ -369,3 +369,26 @@ def test_the_kept_record_is_not_part_of_the_link_s_history() -> None:
 
     assert link.kept == _record(read_at=datetime(2026, 12, 1, tzinfo=UTC))
     assert "kept" not in LinkState.__dataclass_fields__
+
+
+def test_a_link_moved_to_another_record_keeps_that_one_whenever_it_was_read() -> None:
+    """The old record's copy is replaced even by an older copy of the new one."""
+    link = _link()
+    link.keep(_record(read_at=datetime(2026, 12, 9, tzinfo=UTC)))
+
+    link.relink("book", "OL2M", {})
+    link.keep(_record("OL2M", read_at=datetime(2026, 12, 1, tzinfo=UTC)))
+
+    assert link.kept == _record("OL2M", read_at=datetime(2026, 12, 1, tzinfo=UTC))
+
+
+def test_undoing_a_move_to_another_record_forgets_that_record() -> None:
+    """What is kept never speaks for a record the link no longer points at."""
+    link = _link()
+    state = link.state()
+    link.relink("book", "OL2M", {})
+    link.keep(_record("OL2M", read_at=datetime(2026, 12, 1, tzinfo=UTC)))
+
+    link.restore(state)
+
+    assert (link.external_id, link.kept) == ("OL1M", None)
