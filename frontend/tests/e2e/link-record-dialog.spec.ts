@@ -71,7 +71,9 @@ async function openDialog(
 	);
 	await page.goto(`/items/${item.id}`);
 	await page.getByRole('button', { name: /Link to a record at TMDB/ }).click();
-	await expect(page.getByRole('button', { name: 'Choose Star Trek 1', exact: true })).toBeVisible();
+	await expect(
+		page.getByRole('button', { name: 'Choose Star Trek 1 at TMDB', exact: true })
+	).toBeVisible();
 	return page.getByRole('dialog');
 }
 
@@ -99,7 +101,7 @@ for (const [name, size] of [
 		const scroller = list.locator('xpath=..');
 		await scroller.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
 		await expect(
-			dialog.getByRole('button', { name: 'Choose Star Trek 15', exact: true })
+			dialog.getByRole('button', { name: 'Choose Star Trek 15 at TMDB', exact: true })
 		).toBeInViewport();
 		const after = await cancel.boundingBox();
 		expect(after?.y).toBe(before?.y);
@@ -199,12 +201,12 @@ test('the record a shared id identifies is shown first, once, and can be linked'
 
 	const pinned = dialog.getByRole('region', { name: SAME });
 	await expect(pinned.getByText('Star Trek 3', { exact: true })).toBeVisible();
-	await expect(dialog.getByRole('button', { name: 'Choose Star Trek 3', exact: true })).toHaveCount(
-		1
-	);
+	await expect(
+		dialog.getByRole('button', { name: 'Choose Star Trek 3 at TMDB', exact: true })
+	).toHaveCount(1);
 	await expect(
 		dialog.getByRole('button', { name: /^Choose Star Trek/ }).first()
-	).toHaveAccessibleName('Choose Star Trek 3');
+	).toHaveAccessibleName('Choose Star Trek 3 at TMDB');
 	// Nothing is linked until it is picked.
 	expect(sent).toBeNull();
 
@@ -315,12 +317,12 @@ test('a picked record is looked at first, and Back returns to the same results',
 		})
 	);
 
-	await dialog.getByRole('button', { name: 'Choose Star Trek 1', exact: true }).click();
+	await dialog.getByRole('button', { name: 'Choose Star Trek 1 at TMDB', exact: true }).click();
 	await expect(dialog.getByText('The crew of the Enterprise meets a probe.')).toBeVisible();
 	await dialog.getByRole('button', { name: 'Back to the results' }).click();
 
 	await expect(
-		dialog.getByRole('button', { name: 'Choose Star Trek 2', exact: true })
+		dialog.getByRole('button', { name: 'Choose Star Trek 2 at TMDB', exact: true })
 	).toBeVisible();
 });
 
@@ -333,15 +335,15 @@ test('the arrow keys move from the search box through the results', async ({ pag
 
 	await page.keyboard.press('ArrowDown');
 	await expect(
-		dialog.getByRole('button', { name: 'Choose Star Trek 1', exact: true })
+		dialog.getByRole('button', { name: 'Choose Star Trek 1 at TMDB', exact: true })
 	).toBeFocused();
 	await page.keyboard.press('ArrowDown');
 	await expect(
-		dialog.getByRole('button', { name: 'Choose Star Trek 2', exact: true })
+		dialog.getByRole('button', { name: 'Choose Star Trek 2 at TMDB', exact: true })
 	).toBeFocused();
 	await page.keyboard.press('ArrowUp');
 	await expect(
-		dialog.getByRole('button', { name: 'Choose Star Trek 1', exact: true })
+		dialog.getByRole('button', { name: 'Choose Star Trek 1 at TMDB', exact: true })
 	).toBeFocused();
 });
 

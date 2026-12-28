@@ -2,6 +2,7 @@ import uuid
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, Final
 
+from app.modules.enrichment.application.item_candidates import ItemCandidates
 from app.modules.enrichment.application.look_up_records import matched_items
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.type_sources import kind_for_item
@@ -59,8 +60,9 @@ class SearchCandidates(
     The source must be turned on and the item type set up for it. Blank text makes no
     request; long text is cut, as the sources cap it themselves. Each result says how
     many other items of the person's are already matched to it: two copies of one book
-    are fine, but an accidental duplicate is worth a flag. A record the person ruled
-    out for the item is left out.
+    are fine, but an accidental duplicate is worth a flag. What may be offered is
+    decided as on the item page (`ItemCandidates`): a record ruled out for the item,
+    or stating an id that contradicts its links, is left out.
     """
 
     access: ClassVar[Access] = Content(EnrichmentPermission.SOURCE_READ)
@@ -94,14 +96,8 @@ class SearchCandidates(
         found = await provider.search(
             kind, text, limit=PAGE_SIZE + 1, offset=max(query.offset, 0)
         )
-        ruled_out = {
-            r.external_id
-            for r in await self._repos.rejections.list_for_item(
-                query.item_id, scope=scope
-            )
-            if r.provider == query.provider
-        }
-        page = [c for c in found if c.external_id not in ruled_out][:PAGE_SIZE]
+        context = await ItemCandidates.load(self._repos, query.item_id, scope)
+        page = (await context.offerable(provider, kind, found))[:PAGE_SIZE]
         matched = await matched_items(self._repos, query.provider, kind, page, scope)
         return CandidatePage(
             records=[

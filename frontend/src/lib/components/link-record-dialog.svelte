@@ -11,7 +11,6 @@
 		linkItemToRecord,
 		listRejectedMatches,
 		lookUpSourceRecord,
-		rejectMatch,
 		restoreMatch,
 		searchItemCandidates,
 		suggestItemMatches,
@@ -26,7 +25,9 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
+	import CandidateList from '$lib/components/candidate-list.svelte';
 	import SourceRecordCard from '$lib/components/source-record-card.svelte';
+	import { ruleOutRecord } from '$lib/rule-out';
 	import { recognised, searchLabel, searchStart } from '$lib/item-sources';
 
 	// Find the record at a source that an item is, and remember the match. The search starts from
@@ -113,26 +114,13 @@
 	/** Say the record is not the item: it goes from the results and is not offered again. */
 	async function ruleOut(candidate: CandidateResponse) {
 		ruling = true;
-		const result = await rejectMatch({
-			path: { item_id: itemId },
-			body: {
-				provider: source.provider,
-				external_id: candidate.external_id,
-				title: candidate.title,
-				detail: candidate.details[0] ?? null
-			}
-		});
+		const kept = await ruleOutRecord(itemId, source.provider, candidate);
 		ruling = false;
-		if (result.error || !result.data) {
-			const { title, description } = networkAwareError(result);
-			toast.error(title, { description });
-			return;
-		}
+		if (!kept) return;
 		backToResults();
 		results = (results ?? []).filter((found) => found.record.external_id !== candidate.external_id);
 		if (same?.external_id === candidate.external_id) same = null;
 		await loadRuledOut();
-		toast.success(`${candidate.title} won't be offered for this item again`);
 	}
 
 	/** Take back ruling a record out, and search again so it can come back. */
@@ -276,33 +264,13 @@
 </script>
 
 {#snippet choices(found: { record: CandidateResponse; other_items?: number }[])}
-	<ul class="divide-y overflow-hidden rounded-xl border">
-		{#each found as { record: candidate, other_items } (candidate.external_id)}
-			<li>
-				<SourceRecordCard
-					{candidate}
-					withPictures={found.some((one) => one.record.image_url !== null)}
-					source={source.provider_label}
-					alsoMatched={other_items ?? 0}
-				>
-					{#snippet action({ describedby })}
-						{const label = $derived(choiceWord)}
-						<button
-							type="button"
-							class="shrink-0 rounded-md border px-3 py-1.5 text-sm font-medium after:absolute after:inset-0 focus-visible:outline-2 disabled:opacity-60 pointer-coarse:min-h-11"
-							aria-label="{choiceWord} {candidate.title}"
-							aria-describedby={describedby}
-							data-choice
-							disabled={linking !== null}
-							onclick={() => void choose(candidate)}
-						>
-							{label}
-						</button>
-					{/snippet}
-				</SourceRecordCard>
-			</li>
-		{/each}
-	</ul>
+	<CandidateList
+		records={found.map(({ record, other_items }) => ({ record, otherItems: other_items ?? 0 }))}
+		source={source.provider_label}
+		linkWord={choiceWord}
+		disabled={linking !== null}
+		onlink={(record) => void choose(record)}
+	/>
 {/snippet}
 
 {#snippet preview(candidate: CandidateResponse)}
@@ -359,7 +327,10 @@
 					bind:value={text}
 					onkeydown={(event) => {
 						if (event.key !== 'ArrowDown') return;
-						const first = document.querySelector<HTMLElement>('[data-choice]');
+						// Within this dialog: the item page behind it can list records too.
+						const first = (event.currentTarget as HTMLElement)
+							.closest('[role="dialog"]')
+							?.querySelector<HTMLElement>('[data-choice]');
 						if (!first) return;
 						event.preventDefault();
 						first.focus();

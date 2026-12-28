@@ -16,14 +16,13 @@
 		compareItemSources,
 		findPossibleMatches,
 		listItemSources,
-		rejectMatch,
 		suggestItemMatches,
 		takeBackSourceField,
 		unlinkItemFromRecord,
 		type ItemSourceLinkResponse,
 		type ItemSourceResponse,
 		type LookupGroupResponse,
-		type LookupRecordResponse
+		type CandidateResponse
 	} from '$lib/api/client';
 	import { networkAwareError } from '$lib/api/errors';
 	import { announceApplied } from '$lib/undo-enrichment';
@@ -32,7 +31,8 @@
 	import LinkRecordDialog from '$lib/components/link-record-dialog.svelte';
 	import ConnectRelatedDialog from '$lib/components/connect-related-dialog.svelte';
 	import ReviewDialog from '$lib/components/review-dialog.svelte';
-	import SourceRecordCard from '$lib/components/source-record-card.svelte';
+	import CandidateList from '$lib/components/candidate-list.svelte';
+	import { ruleOutRecord } from '$lib/rule-out';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import * as Collapsible from '$lib/components/ui/collapsible/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -133,7 +133,8 @@
 	// match, so these are for the person to judge: link one, or say it is not a match.
 	let possible = $state<LookupGroupResponse[] | null>(null);
 	let lookingForPossible = $state(false);
-	let judging = $state<string | null>(null);
+	let linkingPossible = $state<string | null>(null);
+	let ruling = $state<string | null>(null);
 
 	// Only the latest read may land, so changing the type quickly cannot show an old type's sources.
 	let requestId = 0;
@@ -240,13 +241,13 @@
 			.filter((group) => group.failure || group.records.length > 0);
 	}
 
-	async function linkPossible(group: LookupGroupResponse, record: LookupRecordResponse) {
-		judging = record.external_id;
+	async function linkPossible(group: LookupGroupResponse, record: CandidateResponse) {
+		linkingPossible = record.external_id;
 		const result = await linkItemToRecord({
 			path: { item_id: nodeId, provider: group.provider },
 			body: { external_id: record.external_id }
 		});
-		judging = null;
+		linkingPossible = null;
 		if (result.error || !result.data) {
 			const { title, description } = networkAwareError(result);
 			toast.error(title, { description });
@@ -258,25 +259,11 @@
 		if (canSuggest(sources)) void suggest();
 	}
 
-	async function notAMatch(group: LookupGroupResponse, record: LookupRecordResponse) {
-		judging = record.external_id;
-		const result = await rejectMatch({
-			path: { item_id: nodeId },
-			body: {
-				provider: group.provider,
-				external_id: record.external_id,
-				title: record.title,
-				detail: record.details[0] ?? null
-			}
-		});
-		judging = null;
-		if (result.error || !result.data) {
-			const { title, description } = networkAwareError(result);
-			toast.error(title, { description });
-			return;
-		}
-		withoutPossible(group.provider, record.external_id);
-		toast.success(`${record.title} won't be offered for this item again`);
+	async function notAMatch(group: LookupGroupResponse, record: CandidateResponse) {
+		ruling = record.external_id;
+		const kept = await ruleOutRecord(nodeId, group.provider, record);
+		ruling = null;
+		if (kept) withoutPossible(group.provider, record.external_id);
 	}
 
 	/** Link each in turn; one that fails stays suggested, and the rest still go through. */
@@ -602,45 +589,17 @@
 									{#if group.failure}
 										<p class="text-xs text-muted-foreground">{group.failure}</p>
 									{:else}
-										<ul class="divide-y overflow-hidden rounded-xl border">
-											{#each group.records as record (record.external_id)}
-												<li>
-													<SourceRecordCard
-														candidate={record}
-														withPictures={group.records.some((one) => one.image_url !== null)}
-														source={group.provider_label}
-														alsoMatched={record.item_ids.length}
-													>
-														{#snippet action({ describedby })}
-															<div class="flex shrink-0 gap-2">
-																<Button
-																	variant="outline"
-																	size="sm"
-																	class="pointer-coarse:min-h-11"
-																	aria-label="Link {record.title} at {group.provider_label}"
-																	aria-describedby={describedby}
-																	disabled={judging !== null}
-																	onclick={() => void linkPossible(group, record)}
-																>
-																	Link
-																</Button>
-																<Button
-																	variant="ghost"
-																	size="sm"
-																	class="pointer-coarse:min-h-11"
-																	aria-label="{record.title} at {group.provider_label} is not a match"
-																	aria-describedby={describedby}
-																	disabled={judging !== null}
-																	onclick={() => void notAMatch(group, record)}
-																>
-																	Not a match
-																</Button>
-															</div>
-														{/snippet}
-													</SourceRecordCard>
-												</li>
-											{/each}
-										</ul>
+										<CandidateList
+											records={group.records.map((record) => ({
+												record,
+												otherItems: record.item_ids.length
+											}))}
+											source={group.provider_label}
+											linking={linkingPossible}
+											{ruling}
+											onlink={(record) => void linkPossible(group, record)}
+											onnotamatch={(record) => void notAMatch(group, record)}
+										/>
 									{/if}
 								</section>
 							{/each}

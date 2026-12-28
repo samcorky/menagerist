@@ -300,7 +300,7 @@ test('a newly created item is found at its sources, linked and filled in (#1149)
 					kind: 'person',
 					kind_label: 'People',
 					type_ids: [],
-					records: [record('tmdb-9', 'The very same person')],
+					records: [{ ...record('tmdb-9', 'The very same person'), item_ids: [] }],
 					has_more: false
 				}
 			]
@@ -384,4 +384,86 @@ test('a newly created item is found at its sources, linked and filled in (#1149)
 		target_id: string;
 	}[];
 	await request.delete(`/api/v1/nodes/${edges[0].target_id}`);
+});
+
+test('finding a new item at its sources offers Not a match and says what else is linked', async ({
+	page,
+	request
+}) => {
+	const stamp = uniqueName('Judge').replace(/\W+/g, '');
+	const person = await makeItemType(request, `${stamp} Person`);
+	const name = `Val Kilmer ${stamp.slice(-6)}`;
+	const signature = await makeItem(request, name);
+	const by = await limitedConnection(request, stamp, 'Signed by', person.slug);
+	const record = (id: string, title: string) => ({
+		external_id: id,
+		title,
+		details: ['Actor'],
+		image_url: null,
+		url: null
+	});
+	const ruledOut: unknown[] = [];
+	await page.route('**/enrichment/items/*/sources', (route) =>
+		route.fulfill({
+			json: [
+				{
+					provider: 'tmdb',
+					provider_label: 'TMDB',
+					kind: 'person',
+					kind_label: 'People',
+					link: null,
+					attribution: null,
+					website: null,
+					gave: [],
+					search_hint: null
+				}
+			]
+		})
+	);
+	await page.route('**/enrichment/items/*/search', (route) =>
+		route.fulfill({
+			json: {
+				records: [
+					{ record: record('tmdb-1', name), other_items: 2 },
+					{ record: record('tmdb-2', `${name} Jr`), other_items: 0 }
+				],
+				has_more: false
+			}
+		})
+	);
+	await page.route('**/enrichment/items/*/rejections', (route) => {
+		ruledOut.push(route.request().postDataJSON());
+		return route.fulfill({
+			status: 201,
+			json: {
+				id: '0195c0de-0000-7000-8000-000000000003',
+				provider: 'tmdb',
+				kind: 'person',
+				external_id: 'tmdb-2',
+				title: `${name} Jr`,
+				detail: 'Actor',
+				created_at: '2026-12-27T12:00:00Z'
+			}
+		});
+	});
+	await page.route('**/enrichment/items/*/suggestions', (route) => route.fulfill({ json: [] }));
+
+	// The connection spec runs on a desktop window; a phone's is taken by asking for one.
+	if (process.env.SHOTS_PHONE) await page.setViewportSize({ width: 360, height: 740 });
+	await chooseConnection(page, signature.id, by.label);
+	await page.getByPlaceholder('Search items…').focus();
+	await page.getByRole('button', { name: `Create “${name}” as ${person.label}` }).click();
+
+	const dialog = page.getByRole('dialog', { name: `Find “${name}” at your sources` });
+	// As on the item page: how many of your other items a record is on.
+	await expect(dialog.getByText('Also matched to 2 other items')).toBeVisible();
+	await dialog.getByRole('button', { name: `${name} Jr at TMDB is not a match` }).click();
+	await expect(dialog.getByText(`${name} Jr`, { exact: true })).toHaveCount(0);
+	await expect(dialog.getByText(name, { exact: true })).toBeVisible();
+	expect(ruledOut).toEqual([expect.objectContaining({ provider: 'tmdb', external_id: 'tmdb-2' })]);
+	const shots = process.env.SHOTS_DIR;
+	if (shots)
+		await page.screenshot({
+			path: `${shots}/find-judge-${process.env.SHOTS_PHONE ? 'phone' : 'desktop'}.png`
+		});
 });
