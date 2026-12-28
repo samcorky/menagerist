@@ -1,6 +1,5 @@
 """Matching an item at the sources it is not matched to yet, by its name."""
 
-import asyncio
 import uuid
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
@@ -10,6 +9,7 @@ import structlog
 from app.modules.enrichment.application.ask_by_ids import Busy
 from app.modules.enrichment.application.candidate_identifiers import with_identifiers
 from app.modules.enrichment.application.record_link_history import record_link
+from app.modules.enrichment.application.side_by_side import side_by_side
 from app.modules.enrichment.application.type_sources import own_or_inherited
 from app.modules.enrichment.domain import link_history
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
@@ -115,9 +115,7 @@ async def link_by_name(
         return 0
     known = {identifier for link in links for identifier in link.identifiers}
     year = year_of(item.attributes, item.fields)
-    found = await asyncio.gather(
-        *(_search(ask, name, ruled_out, known) for ask in asks)
-    )
+    found = await side_by_side(_search(ask, name, ruled_out, known) for ask in asks)
     sure = [
         (ask, hit)
         for ask, candidates in zip(asks, found, strict=True)
@@ -222,7 +220,7 @@ async def link_by_agreement(
         return AgreementOutcome()
     known = {identifier for link in links for identifier in link.identifiers}
     known.update(identifiers_in(item))
-    answers = await asyncio.gather(*(_named(ask, name, ruled_out) for ask in asks))
+    answers = await side_by_side(_named(ask, name, ruled_out) for ask in asks)
     failed = tuple(
         (ask.provider.info.key, str(answer))
         for ask, answer in zip(asks, answers, strict=True)

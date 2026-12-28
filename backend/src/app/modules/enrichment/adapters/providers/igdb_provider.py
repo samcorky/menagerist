@@ -54,7 +54,7 @@ from app.modules.enrichment.domain.provider import (
 )
 from app.modules.enrichment.domain.record_identifiers import identifiers
 from app.modules.enrichment.domain.source_health import SourceFailure
-from app.shared_kernel.errors import NotFoundError
+from app.shared_kernel.errors import NotFoundError, noted
 from app.shared_kernel.outbound_reply import (
     OutboundReplyError,
     ReplyProblem,
@@ -305,7 +305,7 @@ class IgdbProvider:
                 also_return=(HTTPStatus.NOT_FOUND,),
             )
         except OutboundReplyError as exc:
-            raise _unavailable(exc) from exc
+            raise noted(_unavailable(exc), f"picture {ref}") from exc
         if response.status == HTTPStatus.NOT_FOUND:
             raise NotFoundError("IGDB has no such picture.")
         content_type = picture_type(response)
@@ -357,7 +357,7 @@ class IgdbProvider:
                 also_return=(HTTPStatus.UNAUTHORIZED,),
             )
         except OutboundReplyError as exc:
-            raise _unavailable(exc) from exc
+            raise noted(_unavailable(exc), f"query {endpoint}") from exc
 
     async def _access_token(self) -> str:
         """The token held, or a new one once it is missing or about to run out."""
@@ -387,10 +387,13 @@ class IgdbProvider:
         except OutboundReplyError as exc:
             if exc.status in _REFUSED_KEY:
                 logger.warning("igdb token refused", status=exc.status)
-                raise ProviderUnavailableError(
-                    _BAD_KEY, failure=SourceFailure.KEY_REJECTED
+                raise noted(
+                    ProviderUnavailableError(
+                        _BAD_KEY, failure=SourceFailure.KEY_REJECTED
+                    ),
+                    "get an access token",
                 ) from exc
-            raise _unavailable(exc) from exc
+            raise noted(_unavailable(exc), "get an access token") from exc
         token = string_or_none(body.get("access_token"))
         lasts = whole_number(body.get("expires_in"))
         if token is None or lasts is None:

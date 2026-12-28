@@ -40,7 +40,7 @@ from app.modules.enrichment.domain.provider import (
 )
 from app.modules.enrichment.domain.record_identifiers import identifiers
 from app.modules.enrichment.domain.source_health import SourceFailure
-from app.shared_kernel.errors import NotFoundError
+from app.shared_kernel.errors import NotFoundError, noted
 from app.shared_kernel.outbound_reply import (
     OutboundReplyError,
     ReplyProblem,
@@ -335,7 +335,7 @@ class MusicBrainzProvider:
                 ):
                     await asyncio.sleep(wait)
                     continue
-                raise _unavailable(exc) from exc
+                raise noted(_unavailable(exc), f"get {path}") from exc
         raise AssertionError("unreachable")  # pragma: no cover
 
     async def image(self, ref: str) -> ProviderImage:
@@ -376,7 +376,7 @@ class MusicBrainzProvider:
                 also_return=(HTTPStatus.NOT_FOUND,),
             )
         except OutboundReplyError as exc:
-            raise _unavailable(exc) from exc
+            raise noted(_unavailable(exc), f"cover {ref}") from exc
         if response.status == HTTPStatus.NOT_FOUND:
             raise NotFoundError("MusicBrainz has no such cover.")
         content_type = picture_type(response)

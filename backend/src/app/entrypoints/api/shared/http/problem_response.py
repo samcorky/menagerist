@@ -1,3 +1,4 @@
+import inspect
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
 
@@ -429,6 +430,28 @@ async def _routing_response(request: Request, exc: Exception) -> Response:
     )
 
 
+async def _group_response(request: Request, exc: Exception) -> Response:
+    """Answer a group of one error as that error; a group of several is a 500.
+
+    Asking sources side by side runs in a `TaskGroup`, which wraps what escapes in a
+    group, so a not-found raised there would otherwise lose its status. Several
+    members are a bug, logged with every member.
+    """
+    member: BaseException = exc
+    while isinstance(member, BaseExceptionGroup) and len(member.exceptions) == 1:
+        member = member.exceptions[0]
+    if member is exc or not isinstance(member, Exception):
+        return _internal_error_response(request, exc, "unhandled exception group")
+    handler = next(
+        request.app.exception_handlers[kind]
+        for kind in type(member).__mro__
+        if kind in request.app.exception_handlers
+    )
+    answer = handler(request, member)
+    response: Response = await answer if inspect.isawaitable(answer) else answer
+    return response
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     """Map domain errors to RFC 9457 problem responses."""
     app.add_exception_handler(StarletteHTTPException, _routing_response)
@@ -441,6 +464,8 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     for menagerist_type in _STATUS_BY_MENAGERIST_ERROR:
         app.add_exception_handler(menagerist_type, _menagerist_response)
+
+    app.add_exception_handler(ExceptionGroup, _group_response)
 
     # Catch-all for any unhandled exception, returning a 500 problem response.
     app.add_exception_handler(Exception, _problem_response)

@@ -1,10 +1,10 @@
 """Asking several sources what they know by a record's shared ids."""
 
-import asyncio
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
 from app.modules.enrichment.application.look_up_records import LookupGroup, looked_up
+from app.modules.enrichment.application.side_by_side import side_by_side
 from app.modules.enrichment.domain.errors import (
     ProviderBusyError,
     ProviderUnavailableError,
@@ -62,7 +62,7 @@ async def ask_all(targets: list[Target], known: set[str]) -> dict[str, Answer]:
             break
         asked = set(known)
         waiting = [t for t in targets if not answers.get(t.provider.info.key)]
-        results = await asyncio.gather(*(_ask(t, sorted(asked)) for t in waiting))
+        results = await side_by_side(_ask(t, sorted(asked)) for t in waiting)
         for target, result in zip(waiting, results, strict=True):
             answers[target.provider.info.key] = result
             # Several records are not surely this one, so their ids teach nothing.

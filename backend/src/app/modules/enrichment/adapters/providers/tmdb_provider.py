@@ -68,7 +68,7 @@ from app.modules.enrichment.domain.tmdb_identifiers import (
     parse_tmdb_part_address,
     parse_tmdb_reference,
 )
-from app.shared_kernel.errors import NotFoundError
+from app.shared_kernel.errors import NotFoundError, noted
 from app.shared_kernel.outbound_reply import (
     OutboundReplyError,
     ReplyProblem,
@@ -454,7 +454,7 @@ class TmdbProvider:
                 also_return=(HTTPStatus.NOT_FOUND,),
             )
         except OutboundReplyError as exc:
-            raise _unavailable(exc) from exc
+            raise noted(_unavailable(exc), f"picture {ref}") from exc
         if response.status == HTTPStatus.NOT_FOUND:
             raise NotFoundError("TMDB has no such picture.")
         content_type = picture_type(response)
@@ -527,7 +527,7 @@ class TmdbProvider:
                 also_return=(HTTPStatus.NOT_FOUND,) if missing_ok else (),
             )
         except OutboundReplyError as exc:
-            raise _unavailable(exc) from exc
+            raise noted(_unavailable(exc), f"get {path}") from exc
 
 
 def _unavailable(exc: OutboundReplyError) -> ProviderUnavailableError:

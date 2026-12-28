@@ -1,6 +1,5 @@
 """Records at a person's sources that share an item's name, for the person to judge."""
 
-import asyncio
 import uuid
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, ClassVar, Final
@@ -14,6 +13,7 @@ from app.modules.enrichment.application.ask_by_ids import (
 from app.modules.enrichment.application.item_candidates import ItemCandidates
 from app.modules.enrichment.application.look_up_records import LookupGroup
 from app.modules.enrichment.application.permissions import EnrichmentPermission
+from app.modules.enrichment.application.side_by_side import side_by_side
 from app.modules.enrichment.application.type_sources import own_or_inherited
 from app.modules.enrichment.domain.errors import (
     ItemNotFoundError,
@@ -101,7 +101,7 @@ class FindPossibleMatches(
             and source.provider not in linked
             and enabled[source.provider].info.kind(source.kind)
         ]
-        found = await asyncio.gather(*(_search(target, text) for target in targets))
+        found = await side_by_side(_search(target, text) for target in targets)
         answers: dict[str, Answer] = {}
         for target, answer in zip(targets, found, strict=True):
             key = target.provider.info.key
