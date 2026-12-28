@@ -130,3 +130,26 @@ test('a possible match another source backs says so (#1782)', async ({ page, req
 		await page.screenshot({ path: `${dir}/agrees-phone.png` });
 	}
 });
+
+test('ruling out a record asks again, so a line it backed goes with it', async ({
+	page,
+	request
+}) => {
+	const records = [
+		{ ...record('12', 'Writing'), agrees: 'Wikidata agrees: IMDb nm0000005' },
+		record('11', 'Acting')
+	];
+	await withPossibleMatches(page, request, records);
+	const section = page.getByRole('region', { name: 'Possible matches at TMDB' });
+	await expect(section.getByTestId('agrees')).toHaveCount(1);
+
+	// What the server answers once the backing record is ruled out.
+	records.splice(0, records.length, record('12', 'Writing'));
+	await section
+		.getByRole('button', { name: 'Dimitri Andreas at TMDB is not a match' })
+		.last()
+		.click();
+
+	await expect(section.getByTestId('agrees')).toHaveCount(0);
+	await expect(section.getByRole('button', { name: /^Link Dimitri Andreas/ })).toHaveCount(1);
+});

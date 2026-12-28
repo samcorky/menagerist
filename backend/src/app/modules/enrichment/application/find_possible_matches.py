@@ -108,7 +108,10 @@ class FindPossibleMatches(
             if isinstance(answer, str):
                 answers[key] = answer
                 continue
-            offered = await context.offerable(target.provider, target.kind, answer)
+            # Records are read whole only where another source may back them.
+            offered = await context.offerable(
+                target.provider, target.kind, answer, whole=len(targets) > 1
+            )
             answers[key] = offered[:MAX_RECORDS]
         groups = await answer_groups(self._repos, targets, answers, scope)
         backed = concurring({k: a for k, a in answers.items() if isinstance(a, list)})

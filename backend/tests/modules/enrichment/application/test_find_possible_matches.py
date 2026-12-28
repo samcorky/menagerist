@@ -295,3 +295,58 @@ async def test_a_record_another_source_backs_says_so_and_comes_first(
         "",
     ]
     assert wiki_group.records[0].agrees == "Film database agrees: IMDb tt0234215"
+
+
+class _Bare(InMemoryEnrichmentProvider):
+    """A source whose search states only its own id, as TMDB's does."""
+
+    async def search(
+        self, kind: str, text: str, *, limit: int = 10, offset: int = 0
+    ) -> list[Candidate]:
+        found = await super().search(kind, text, limit=limit, offset=offset)
+        return [
+            replace(c, identifiers=(f"{self.info.key}:{c.external_id}",)) for c in found
+        ]
+
+
+async def test_records_are_read_for_their_ids_when_the_item_has_none_yet() -> None:
+    """The searches state only each source's own id; the records state the IMDb one."""
+    films = _Bare(
+        ProviderInfo(
+            key="films", label="TMDB", kinds=(RecordKind(key="movie", label="Films"),)
+        ),
+        {"movie": {"m1": ("The Matrix", {})}},
+    )
+    wiki = _Bare(
+        ProviderInfo(
+            key="wiki",
+            label="Wikidata",
+            kinds=(RecordKind(key="movie", label="Films"),),
+        ),
+        {"movie": {"q1": ("The Matrix", {})}},
+    )
+    films.identifiers.update({"m1": ("imdb:tt0133093",)})
+    wiki.identifiers.update({"q1": ("imdb:tt0133093",)})
+    world = _World(films, wiki)
+    await world.use(("films", "movie"), ("wiki", "movie"))
+
+    film_group, wiki_group = await world.ask()
+
+    assert film_group.records[0].agrees == "Wikidata agrees: IMDb tt0133093"
+    assert wiki_group.records[0].agrees == "TMDB agrees: IMDb tt0133093"
+    assert film_group.records[0].candidate.identifiers == (
+        "films:m1",
+        "imdb:tt0133093",
+    )
+
+
+async def test_one_source_alone_is_not_read_whole(
+    films: InMemoryEnrichmentProvider,
+) -> None:
+    """With nothing to back its records, only the search is asked."""
+    world = _World(films)
+    await world.use(("films", "movie"))
+
+    await world.ask()
+
+    assert films.calls == 1
