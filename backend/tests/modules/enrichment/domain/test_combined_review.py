@@ -10,13 +10,13 @@ from app.modules.enrichment.domain.combined_review import (
     CombinedRow,
     Offer,
     Outcome,
+    SourceField,
     SourceValues,
-    UnmappedField,
     combine,
     entry_key,
 )
 from app.modules.enrichment.domain.conversion import TargetKind
-from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
+from app.modules.enrichment.domain.review import Basis, FieldInfo, ItemSnapshot
 from app.shared_kernel.field_hash import value_hash
 from app.shared_kernel.three_way import FieldStatus
 
@@ -281,7 +281,7 @@ def test_rows_follow_the_items_fields_and_the_rest_is_listed_apart() -> None:
 
     assert [r.target for r in review.rows] == ["born", "height"]
     assert review.unmapped == [
-        UnmappedField(
+        SourceField(
             provider="wikidata",
             source_field="nickname",
             value="Zed",
@@ -291,12 +291,24 @@ def test_rows_follow_the_items_fields_and_the_rest_is_listed_apart() -> None:
     ]
 
 
+def test_the_source_fields_that_give_a_row_say_where_they_go() -> None:
+    """So the person can see every field a source has, and send one elsewhere."""
+    review = combine([_source("wikidata", height=170, nickname="Zed")], _item())
+
+    assert [(f.source_field, f.target, f.basis) for f in review.placed] == [
+        ("height", "height", Basis.SAME_NAME)
+    ]
+    assert [f.source_field for f in review.unmapped] == ["nickname"]
+
+
 def test_a_source_offers_one_value_for_a_field() -> None:
     """Two of its fields proposed for one place: the first is the one offered."""
     review = combine([_source("wikidata", title="One", name="Two")], _item(name=""))
 
     row = _row(review, "name")
     assert [(o.source_field, o.value) for o in row.offers] == [("title", "One")]
+    # The other is listed as not placed, so it can still be sent elsewhere.
+    assert [(f.source_field, f.target) for f in review.unmapped] == [("name", None)]
 
 
 def test_a_place_still_to_be_looked_up_waits_with_its_field() -> None:

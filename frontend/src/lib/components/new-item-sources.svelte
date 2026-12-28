@@ -13,7 +13,6 @@
 	} from '$lib/api/client';
 	import { networkAwareError } from '$lib/api/errors';
 	import CombinedReviewDialog from '$lib/components/combined-review-dialog.svelte';
-	import ReviewDialog from '$lib/components/review-dialog.svelte';
 	import CandidateList from '$lib/components/candidate-list.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
@@ -268,19 +267,13 @@
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>
 
-{#if review === 'combined'}
+{#if review}
 	<CombinedReviewDialog
 		open={step === 'review'}
 		{itemId}
-		onOpenChange={closeReview}
-		onChanged={onchanged}
-	/>
-{:else if review}
-	<ReviewDialog
-		open={step === 'review'}
-		{itemId}
-		provider={review.source.provider}
-		providerLabel={review.source.provider_label}
+		only={review === 'combined'
+			? null
+			: { provider: review.source.provider, label: review.source.provider_label }}
 		onOpenChange={closeReview}
 		onChanged={onchanged}
 	/>

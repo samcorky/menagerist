@@ -1,12 +1,12 @@
 <script lang="ts">
-	import type { PlaceResponse, UnmappedFieldResponse } from '$lib/api/client';
+	import type { PlaceResponse, SourceFieldResponse } from '$lib/api/client';
 	import FieldTargetSelect from '$lib/components/field-target-select.svelte';
 	import NewFieldForm from '$lib/components/new-field-form.svelte';
 	import PlaceLookup from '$lib/components/place-lookup.svelte';
 	import type { NewFieldKind } from '$lib/new-field';
-	import { sourceFieldName, valueText } from '$lib/review';
+	import { basisWords, sourceFieldName, valueText } from '$lib/review';
 
-	// A source's value that gives the item nothing yet, with the places it could go.
+	// A source's value, where it goes if anywhere, and the other places it could go.
 	let {
 		found,
 		source,
@@ -18,7 +18,7 @@
 		onplace,
 		onunplace
 	}: {
-		found: UnmappedFieldResponse;
+		found: SourceFieldResponse;
 		/** The source's name. */
 		source: string;
 		/** The name of each item field, by key. */
@@ -36,6 +36,7 @@
 
 	let adding = $state(false);
 	const name = $derived(sourceFieldName(found.source_field));
+	const why = $derived(basisWords(found.target ?? null, found.basis, fields));
 </script>
 
 <li class="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -43,7 +44,10 @@
 		<p class="max-h-40 overflow-y-auto break-words whitespace-pre-line">
 			{name}: {valueText(found.value)}
 		</p>
-		<p class="text-xs text-muted-foreground">{source}</p>
+		<p class="text-xs text-muted-foreground">
+			{source}{#if why}&nbsp;·
+				<span data-testid="source-field-why">{why}</span>{/if}
+		</p>
 		{#if found.needs_lookup || lookedUp !== null}
 			<PlaceLookup
 				name={valueText(found.value)}

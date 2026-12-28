@@ -14,7 +14,6 @@ from app.entrypoints.api.shared.http.rate_limit import (
 from app.entrypoints.api.shared.permission_aware_route import PermissionAwareRoute
 from app.modules.enrichment.adapters.api.dependencies import (
     get_apply_all_sources_use_case,
-    get_apply_review_use_case,
     get_clear_source_cache_use_case,
     get_enrich_now_use_case,
     get_find_elsewhere_use_case,
@@ -33,7 +32,6 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_reject_match_use_case,
     get_restore_match_use_case,
     get_review_all_sources_use_case,
-    get_review_item_use_case,
     get_save_source_picture_use_case,
     get_set_type_sources_use_case,
     get_suggest_item_matches_use_case,
@@ -42,7 +40,6 @@ from app.modules.enrichment.adapters.api.dependencies import (
 )
 from app.modules.enrichment.adapters.api.enrichment.schemas import (
     APPLY_COMPARISON_EXAMPLE,
-    APPLY_EXAMPLE,
     COMBINED_REVIEW_EXAMPLE,
     ENRICH_NOW_EXAMPLE,
     ITEM_SOURCE_EXAMPLE,
@@ -50,13 +47,10 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     LOOKUP_GROUP_EXAMPLE,
     PROVIDER_EXAMPLE,
     REJECTED_MATCH_EXAMPLE,
-    REVIEW_EXAMPLE,
     TAKE_BACK_EXAMPLE,
     TYPE_SOURCE_EXAMPLE,
     ApplyComparisonRequest,
     ApplyComparisonResponse,
-    ApplyReviewRequest,
-    ApplyReviewResponse,
     ClearedCacheResponse,
     CombinedReviewRequest,
     CombinedReviewResponse,
@@ -69,8 +63,6 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     LookUpRequest,
     RejectedMatchResponse,
     RejectMatchRequest,
-    ReviewRequest,
-    ReviewResponse,
     SavedSourcePictureResponse,
     SaveSourcePictureRequest,
     SetTypeSourcesRequest,
@@ -83,7 +75,6 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     link_response,
 )
 from app.modules.enrichment.application.apply_all_sources import ApplyAllSources
-from app.modules.enrichment.application.apply_review import ApplyReview
 from app.modules.enrichment.application.clear_source_cache import (
     ClearSourceCache,
     ClearSourceCacheCommand,
@@ -135,7 +126,6 @@ from app.modules.enrichment.application.restore_match import (
     RestoreMatchCommand,
 )
 from app.modules.enrichment.application.review_all_sources import ReviewAllSources
-from app.modules.enrichment.application.review_item import ReviewItem
 from app.modules.enrichment.application.save_source_picture import SaveSourcePicture
 from app.modules.enrichment.application.set_type_sources import SetTypeSources
 from app.modules.enrichment.application.suggest_item_matches import (
@@ -155,7 +145,6 @@ from app.modules.enrichment.domain.errors import (
     ProviderDisabledError,
     ProviderUnavailableError,
     SourceNotUsedError,
-    StorageNotAllowedError,
     TypeNotFoundError,
     UnknownProviderError,
     UnknownRecordKindError,
@@ -795,46 +784,6 @@ async def refresh_source_pictures(
 
 
 @router.post(
-    "/items/{item_id}/review",
-    response_model=ReviewResponse,
-    operation_id="review_item",
-    responses={
-        200: {"content": {"application/json": {"example": REVIEW_EXAMPLE}}},
-        **error_response(
-            ItemNotFoundError, detail=f"Item {_TYPE_ID_EXAMPLE} not found"
-        ),
-        **error_response(
-            SourceNotUsedError,
-            detail="This item is not set up to be enriched from 'open_library'.",
-        ),
-        **error_response(
-            ProviderDisabledError,
-            detail="The enrichment source 'open_library' is not turned on.",
-        ),
-        **error_response(
-            ProviderUnavailableError,
-            detail="The source could not be reached. Try again in a moment.",
-        ),
-    },
-)
-async def review_item(
-    item_id: NodeId,
-    payload: ReviewRequest,
-    use_case: Annotated[ReviewItem, Depends(get_review_item_use_case)],
-    actor: Annotated[Actor, Depends(get_current_actor)],
-) -> ReviewResponse:
-    """Preview what a record at a source would change on this item.
-
-    Each field of the record is shown next to what the item holds, with the value that
-    would be written, how it stands against the item and whether it is accepted by
-    default. It is a `POST` because it asks an outside service. Nothing is written:
-    the item and its link are unchanged.
-    """
-    review = await use_case.handle(payload.to_query(item_id), actor)
-    return ReviewResponse.from_domain(review)
-
-
-@router.post(
     "/items/{item_id}/comparison",
     response_model=CombinedReviewResponse,
     operation_id="compare_item_sources",
@@ -931,48 +880,6 @@ async def enrich_item(
     """
     result = await use_case.handle(EnrichNowCommand(item_id=item_id), actor)
     return EnrichNowResponse.from_domain(result)
-
-
-@router.post(
-    "/items/{item_id}/apply",
-    response_model=ApplyReviewResponse,
-    operation_id="apply_review",
-    responses={
-        200: {"content": {"application/json": {"example": APPLY_EXAMPLE}}},
-        **error_response(
-            ItemNotFoundError, detail=f"Item {_TYPE_ID_EXAMPLE} not found"
-        ),
-        **error_response(
-            StaleVersionError,
-            detail="This item has changed since you read it.",
-        ),
-        **error_response(
-            StorageNotAllowedError,
-            detail="'Film database' does not allow its values to be kept.",
-        ),
-        **error_response(
-            ProviderDisabledError,
-            detail="The enrichment source 'open_library' is not turned on.",
-        ),
-    },
-)
-async def apply_review(
-    item_id: NodeId,
-    payload: ApplyReviewRequest,
-    use_case: Annotated[ApplyReview, Depends(get_apply_review_use_case)],
-    actor: Annotated[Actor, Depends(get_current_actor)],
-) -> ApplyReviewResponse:
-    """Write the fields ticked in a review to the item.
-
-    The record is fetched again and each value converted afresh. The item is written
-    against the version from the review: if it has changed since, nothing is written
-    and the answer is 409, so the review can be shown again. The item is matched to
-    the record, a digest of each value applied is kept so a later review can tell
-    the person's edits from the source's changes, and where each field went is
-    remembered for the item's type. It needs permission to change the item.
-    """
-    result = await use_case.handle(payload.to_command(item_id), actor)
-    return ApplyReviewResponse.from_domain(result)
 
 
 @router.delete(

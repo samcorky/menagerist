@@ -24,6 +24,9 @@ from app.modules.enrichment.adapters.persistence.in_memory_type_source_repositor
 from app.modules.enrichment.adapters.persistence.unit_of_work import (
     create_in_memory_enrichment_uow,
 )
+from app.modules.enrichment.adapters.platform.in_memory_item_pictures import (
+    InMemoryItemPictures,
+)
 from app.modules.enrichment.adapters.platform.in_memory_item_types import (
     InMemoryItemTypes,
 )
@@ -33,12 +36,13 @@ from app.modules.enrichment.adapters.platform.in_memory_provider_settings import
 from app.modules.enrichment.adapters.providers.in_memory_provider import (
     InMemoryEnrichmentProvider,
 )
-from app.modules.enrichment.application.apply_review import (
-    AcceptedField,
-    ApplyReview,
-    ApplyReviewCommand,
+from app.modules.enrichment.application.apply_all_sources import (
+    AcceptedValue,
+    ApplyAllSources,
+    ApplyAllSourcesCommand,
 )
 from app.modules.enrichment.application.registry import ProviderRegistry
+from app.modules.enrichment.application.save_source_picture import SaveSourcePicture
 from app.modules.enrichment.application.undo_link_change import UndoLinkChange
 from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
 from app.modules.enrichment.domain.type_source import TypeSource
@@ -128,25 +132,30 @@ class _World:
         provider = InMemoryEnrichmentProvider(
             INFO, {"movie": {"m1": ("The Matrix", {"title": "The Matrix"})}}
         )
-        result = await ApplyReview(
+        registry = ProviderRegistry([provider])
+        settings = InMemoryProviderSettings(["films"])
+        pictures = InMemoryItemPictures()
+        result = await ApplyAllSources(
             self.uow,
             GUARD,
-            ProviderRegistry([provider]),
-            InMemoryProviderSettings(["films"]),
+            registry,
+            settings,
             self.item_types,
             self.items,
+            pictures,
+            SaveSourcePicture(GUARD, registry, settings, pictures, self.item_types),
         ).handle(
-            ApplyReviewCommand(
+            ApplyAllSourcesCommand(
                 item_id=self.node.id,
-                provider="films",
-                external_id="m1",
                 version=version,
-                fields=[AcceptedField(source_field="title", target="name")],
-                mapping={},
-                new_fields=[],
+                fields=[AcceptedValue(target="name", provider="films")],
+                providers=("films",),
+                records={"films": "m1"},
+                mappings={"films": {"title": "name"}},
             ),
             ME,
         )
+        assert result.group_id is not None
         return result.group_id
 
     async def snapshot(self) -> ItemSnapshot:

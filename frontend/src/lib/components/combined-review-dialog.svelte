@@ -40,20 +40,29 @@
 	import { withoutPlace, withPlace, type PlaceChoices } from '$lib/place-choices';
 	import { announceApplied } from '$lib/undo-enrichment';
 
-	// What all of the item's sources say, field by field. Nothing is written until Apply, and an
-	// apply can be undone from the toast that follows it.
+	// What all of the item's sources say, field by field, or one of them with `only`. Nothing is
+	// written until Apply, and an apply can be undone from the toast that follows it.
 	let {
 		open,
 		itemId,
+		only = null,
 		onOpenChange,
 		onChanged
 	}: {
 		open: boolean;
 		itemId: string;
+		/** One source to fill in from, and a record there to read instead of the linked one. */
+		only?: { provider: string; label: string; record?: string | null } | null;
 		onOpenChange: (open: boolean) => void;
 		/** The item was changed by an apply or put back by an undo. */
 		onChanged: () => void;
 	} = $props();
+
+	// What the review is asked for besides the person's choices: one source and its record.
+	const asked = $derived({
+		...(only && { providers: [only.provider] }),
+		...(only?.record && { records: { [only.provider]: only.record } })
+	});
 
 	let review = $state<CombinedReviewResponse | null>(null);
 	let choices = $state<CombinedChoices>({ ticks: {}, picks: {} });
@@ -67,6 +76,8 @@
 	let applying = $state(false);
 	let failure = $state<string | null>(null);
 	let showSettled = $state(false);
+	// Every field the sources have, placed or not, so any can be sent somewhere else.
+	let showAll = $state(false);
 	let pictureChoices = $state<PictureChoices>(NO_PICTURES);
 	// A picture a source cannot serve is not offered to be kept.
 	const unreadable = new SvelteSet<string>();
@@ -88,6 +99,7 @@
 			pictureChoices = NO_PICTURES;
 			unreadable.clear();
 			showSettled = false;
+			showAll = false;
 			void load();
 		});
 	});
@@ -103,6 +115,7 @@
 		const result = await compareItemSources({
 			path: { item_id: itemId },
 			body: {
+				...asked,
 				mappings,
 				new_fields: newFields,
 				new_choices: newChoices,
@@ -216,7 +229,7 @@
 			body: applyComparisonBody(
 				review,
 				choices,
-				{},
+				asked,
 				mappings,
 				newFields,
 				newChoices,
@@ -255,6 +268,7 @@
 		(review?.sources ?? []).flatMap((s) => (s.status === 'read' ? (s.attribution ?? []) : []))
 	);
 	const split = $derived(splitRows(review?.rows ?? []));
+	const sourceFields = $derived(review ? [...review.unmapped, ...review.placed] : []);
 	const shown = $derived(showSettled ? [...split.open, ...split.settled] : split.open);
 	const pictures = $derived((review?.pictures ?? []).filter((p) => !unreadable.has(pictureKey(p))));
 	const keptPictures = $derived(review ? tickedPictures(review, pictureChoices).length : 0);
@@ -263,7 +277,11 @@
 </script>
 
 <ResponsiveDialog.Root {open} {onOpenChange}>
-	<ResponsiveDialog.Content title="Fill in from your sources" size="xl" pinned>
+	<ResponsiveDialog.Content
+		title={only ? `Fill in from ${only.label}` : 'Fill in from your sources'}
+		size="xl"
+		pinned
+	>
 		<ResponsiveDialog.Body class="space-y-3 px-1" aria-live="polite">
 			{#if loading && !review}
 				<p class="text-sm text-muted-foreground">Looking…</p>
@@ -385,32 +403,45 @@
 					busy={loading}
 					onchange={(row, add) => void chooseNew(row, add)}
 				/>
-				{#if review.unmapped.length > 0}
-					<details class="rounded-xl border px-3 py-2">
-						<summary class="text-sm font-medium pointer-coarse:min-h-11">
-							Not placed ({review.unmapped.length})
-						</summary>
-						<ul class="divide-y">
-							{#each review.unmapped as found (`${found.provider}:${found.source_field}`)}
-								<UnplacedValue
-									{found}
-									source={labels[found.provider] ?? found.provider}
-									fields={review.fields}
-									own={review.own_fields}
-									ontarget={(target) => place(found.provider, found.source_field, target)}
-									onadd={(label, kind) => addField(found.provider, found.source_field, label, kind)}
-									lookedUp={places[found.provider]?.[found.source_field]?.from ?? null}
-									onplace={(from, match) =>
-										chooseFor(found.provider, found.source_field, from, match)}
-									onunplace={() =>
-										void choosePlaces(
-											found.provider,
-											withoutPlace(places[found.provider] ?? {}, found.source_field)
-										)}
-								/>
-							{/each}
-						</ul>
-					</details>
+				{#if sourceFields.length > 0}
+					<div>
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							class="pointer-coarse:min-h-11"
+							aria-expanded={showAll}
+							onclick={() => (showAll = !showAll)}
+						>
+							All source fields{review.unmapped.length > 0
+								? ` (${review.unmapped.length} not placed)`
+								: ''}
+						</Button>
+						{#if showAll}
+							<!-- The ones not placed come first, as they are what a person most often moves. -->
+							<ul class="divide-y">
+								{#each sourceFields as found (`${found.provider}:${found.source_field}`)}
+									<UnplacedValue
+										{found}
+										source={labels[found.provider] ?? found.provider}
+										fields={review.fields}
+										own={review.own_fields}
+										ontarget={(target) => place(found.provider, found.source_field, target)}
+										onadd={(label, kind) =>
+											addField(found.provider, found.source_field, label, kind)}
+										lookedUp={places[found.provider]?.[found.source_field]?.from ?? null}
+										onplace={(from, match) =>
+											chooseFor(found.provider, found.source_field, from, match)}
+										onunplace={() =>
+											void choosePlaces(
+												found.provider,
+												withoutPlace(places[found.provider] ?? {}, found.source_field)
+											)}
+									/>
+								{/each}
+							</ul>
+						{/if}
+					</div>
 				{/if}
 				{#each credits as credit (credit)}
 					<p class="text-xs text-muted-foreground">{credit}</p>

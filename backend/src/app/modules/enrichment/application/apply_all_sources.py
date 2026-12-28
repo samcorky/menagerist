@@ -95,6 +95,8 @@ class ApplyAllSourcesCommand:
     item_id: uuid.UUID
     version: datetime
     fields: list[AcceptedValue]
+    # Only these of the type's sources, as the review was asked for; all without it.
+    providers: tuple[str, ...] | None = None
     records: dict[str, str] = field(default_factory=dict)
     mappings: dict[str, dict[str, str]] = field(default_factory=dict)
     # The match chosen for a named place, by provider and then by source field.
@@ -184,6 +186,7 @@ class ApplyAllSources(
                 places=command.places,
                 scope=scope,
                 item=item,
+                providers=command.providers,
             )
             rows = combine(
                 found.values, item, given=found.given, order=found.order

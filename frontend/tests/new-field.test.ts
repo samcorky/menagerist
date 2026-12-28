@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fieldName, newField, pointingElsewhere } from '$lib/new-field';
 import { applyComparisonBody } from '$lib/combined-review';
-import { applyBody } from '$lib/review';
 
 const added = { key: 'written_by', label: 'Written by', kind: 'list' as const };
 
@@ -38,13 +37,6 @@ describe('pointingElsewhere', () => {
 
 describe('applying', () => {
 	const empty = { version: 'v', rows: [], pictures: [] };
-
-	it('sends the new fields with a review of one source', () => {
-		const review = { ...empty, external_id: 'm1' } as unknown as Parameters<typeof applyBody>[0];
-
-		expect(applyBody(review, {}, 'films', [added]).new_fields).toEqual([added]);
-		expect(applyBody(review, {}, 'films')).not.toHaveProperty('new_fields');
-	});
 
 	it('sends the new fields with a review of all sources', () => {
 		const review = empty as unknown as Parameters<typeof applyComparisonBody>[0];

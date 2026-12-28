@@ -1,5 +1,12 @@
 import { test, expect, type APIRequestContext, type Page } from './fixtures';
-import { ownedData, SOURCE_SEARCH, sourcePage, uniqueName } from './helpers';
+import {
+	comparison,
+	COMPARISON,
+	ownedData,
+	SOURCE_SEARCH,
+	sourcePage,
+	uniqueName
+} from './helpers';
 
 /** The connect box on an item's page (#1041, #1052). */
 const { makeItem, makeItemType, cleanUp } = ownedData();
@@ -301,23 +308,18 @@ test('a newly created item is found at its sources, linked and filled in (#1149)
 			]
 		})
 	);
-	await page.route('**/enrichment/items/*/review', (route) =>
+	await page.route(COMPARISON, (route) =>
 		route.fulfill({
-			json: {
-				version: '2026-12-05T12:00:00Z',
-				provider: 'wikidata',
-				external_id: 'wikidata-1',
-				kind: 'person',
-				linked: true,
-				can_apply: true,
-				fields: { name: 'Name' },
-				own_fields: [],
-				taken_keys: ['name'],
-				choice_offers: [],
-				rows: [],
-				unmapped: [],
-				attribution: 'Data from Wikidata'
-			}
+			json: comparison(
+				{
+					provider: 'wikidata',
+					label: 'Wikidata',
+					kind: 'person',
+					external_id: 'wikidata-1',
+					attribution: 'Data from Wikidata'
+				},
+				{ fields: { name: 'Name' }, taken_keys: ['name'] }
+			)
 		})
 	);
 

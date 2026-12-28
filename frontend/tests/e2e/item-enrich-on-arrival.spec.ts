@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { ownedData, uniqueName, waitForLayersClosed } from './helpers';
+import { comparison, COMPARISON, ownedData, uniqueName, waitForLayersClosed } from './helpers';
 
 /**
  * An item made from a record at a source arrives with `?enrich=<source>`: its review opens at once
@@ -19,8 +19,7 @@ const LINK = {
 async function itemWith(
 	page: import('./fixtures').Page,
 	link: typeof LINK | null,
-	rows: unknown[] = [],
-	fields: Record<string, string> = {}
+	review: Record<string, unknown> = {}
 ) {
 	await page.route('**/enrichment/items/*/sources', (route) =>
 		route.fulfill({
@@ -39,21 +38,12 @@ async function itemWith(
 			]
 		})
 	);
-	await page.route('**/enrichment/items/*/review', (route) =>
+	await page.route(COMPARISON, (route) =>
 		route.fulfill({
-			json: {
-				rows,
-				external_id: '603',
-				kind: 'movie',
-				linked: true,
-				attribution: null,
-				can_apply: true,
-				version: 'v1',
-				fields,
-				own_fields: [],
-				taken_keys: [],
-				choice_offers: []
-			}
+			json: comparison(
+				{ provider: 'tmdb', label: 'TMDB', kind: 'movie', external_id: '603' },
+				review
+			)
 		})
 	);
 }
@@ -132,38 +122,36 @@ test('a matched source on an item links to its record', async ({ page, request }
 	);
 });
 
-test('a row says why it goes where it does when that is not the same name', async ({
+test('a source field says why it goes where it does when that is not the same name', async ({
 	page,
 	request
 }) => {
 	const type = await makeItemType(request, uniqueName('Film'));
 	const item = await makeItem(request, 'The Matrix', type.slug);
-	const row = (source_field: string, target: string, basis: string, value: string) => ({
+	const placed = (source_field: string, target: string, basis: string, value: string) => ({
+		provider: 'tmdb',
 		source_field,
 		value,
 		target,
-		converted: value,
-		current: null,
-		status: 'new',
-		ticked: true,
 		options: [target],
 		new_kinds: [],
+		needs_lookup: false,
 		basis
 	});
-	await itemWith(
-		page,
-		LINK,
-		[
-			row('title', 'name', 'same_name', 'The Matrix'),
-			row('author', 'written_by', 'similar_name', 'The Wachowskis'),
-			row('runtime', 'minutes', 'chosen', '136')
+	await itemWith(page, LINK, {
+		placed: [
+			placed('title', 'name', 'same_name', 'The Matrix'),
+			placed('author', 'written_by', 'similar_name', 'The Wachowskis'),
+			placed('runtime', 'minutes', 'chosen', '136')
 		],
-		{ name: 'Name', written_by: 'Authors', minutes: 'Minutes' }
-	);
+		fields: { name: 'Name', written_by: 'Authors', minutes: 'Minutes' }
+	});
 
 	await page.goto(`/items/${item.id}?enrich=tmdb`);
 
-	const why = page.getByRole('dialog', { name: 'Fill in from TMDB' }).getByTestId('review-row-why');
+	const dialog = page.getByRole('dialog', { name: 'Fill in from TMDB' });
+	await dialog.getByRole('button', { name: 'All source fields' }).click();
+	const why = dialog.getByTestId('source-field-why');
 	await expect(why).toHaveText(['Similar name: Authors', 'Your saved choice']);
 
 	const shots = process.env.SHOTS_DIR;
