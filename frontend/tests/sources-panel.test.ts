@@ -4,6 +4,7 @@ import type {
 	CombinedRowResponse,
 	SourceStateResponse
 } from '../src/lib/api/client';
+import { valueText } from '../src/lib/review';
 import {
 	addBody,
 	addFieldBody,
@@ -138,6 +139,34 @@ describe('fact rows', () => {
 	});
 });
 
+describe('a list the sources merge', () => {
+	it('shows the merged list, and adds it from no one source', () => {
+		const merged = review({
+			rows: [
+				row({
+					target: 'tags',
+					current: ['a'],
+					outcome: 'merged',
+					combined: true,
+					status: 'source_changed',
+					offers: [
+						{ provider: 'tmdb', source_field: 'keywords', value: ['b'] },
+						{ provider: 'wikidata', source_field: 'genre', value: ['c'] }
+					],
+					proposed: ['a', 'b', 'c'],
+					chosen_from: ['tmdb', 'wikidata']
+				})
+			]
+		});
+		const [tags] = panelRows(merged);
+
+		expect(tags).toMatchObject({ action: 'add', merged: true, replaces: false });
+		expect(tags.values.map((value) => value.text)).toEqual([valueText(['a', 'b', 'c'])]);
+		expect(agreementWords(tags)).toBe('Merged from TMDB and Wikidata');
+		expect(addBody(merged, 'tags', null).fields).toEqual([{ target: 'tags' }]);
+	});
+});
+
 describe('adding', () => {
 	it('adds one value from what was kept', () => {
 		expect(addBody(review(), 'year', 'tmdb')).toEqual({
@@ -159,6 +188,16 @@ describe('adding', () => {
 						options: [],
 						new_kinds: ['number', 'text'],
 						needs_lookup: false,
+						basis: null
+					},
+					{
+						provider: 'wikidata',
+						source_field: 'filming location',
+						value: 'Sydney',
+						target: null,
+						options: [],
+						new_kinds: ['location'],
+						needs_lookup: true,
 						basis: null
 					},
 					{

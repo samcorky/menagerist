@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { RefreshCw } from '@lucide/svelte';
-	import { onMount } from 'svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -30,13 +29,21 @@
 	// What each of the item's linked sources said when it was last read (#1786), with a button to
 	// add a value. It reads only what is kept on the item's matches, so opening it asks no source;
 	// Refresh reads a source again now.
-	let { itemId, onChanged }: { itemId: string; onChanged: () => void } = $props();
+	// `version` is the item's, so the panel reads again whenever the item changes elsewhere.
+	let {
+		itemId,
+		version,
+		onChanged
+	}: { itemId: string; version: string | undefined; onChanged: () => void } = $props();
 
 	let review = $state<CombinedReviewResponse | null>(null);
 	let failure = $state<string | null>(null);
 	let now = $state(new Date());
 	const refreshing = new SvelteSet<string>();
-	const adding = new SvelteSet<string>();
+	// The add under way: one at a time, as each needs the review read after the last.
+	let adding = $state<string | null>(null);
+	// Only the newest read is shown, so an older one that answers late cannot replace it.
+	let reads = 0;
 	// Why a refresh just now could not read a source, by source.
 	const unread = new SvelteMap<string, string>();
 
@@ -45,10 +52,15 @@
 	const facts = $derived(review ? newFacts(review) : []);
 	const shown = $derived(review !== null && hasSources(review));
 
-	onMount(() => void load());
+	$effect(() => {
+		void version;
+		void load();
+	});
 
 	async function load() {
+		const read = ++reads;
 		const result = await compareItemSources({ path: { item_id: itemId }, body: { kept: true } });
+		if (read !== reads) return;
 		now = new Date();
 		if (result.error || !result.data) {
 			// An item whose type has no sources has nothing to show here.
@@ -76,13 +88,23 @@
 			return;
 		}
 		for (const failed of result.data.failed) unread.set(failed.provider, failed.message);
+		// A picture kept from a source changes the item's cover, so the page reads it again.
+		if (result.data.pictures > 0) onChanged();
 		await load();
 	}
 
 	async function apply(key: string, body: ApplyComparisonRequest, count = 1) {
-		adding.add(key);
+		if (adding !== null) return;
+		adding = key;
+		try {
+			await applied(body, count);
+		} finally {
+			adding = null;
+		}
+	}
+
+	async function applied(body: ApplyComparisonRequest, count: number) {
 		const result = await applyItemComparison({ path: { item_id: itemId }, body });
-		adding.delete(key);
 		if (result.error || !result.data) {
 			if (result.response?.status === 409) {
 				toast.error('This item changed while you were looking', {
@@ -103,8 +125,8 @@
 		await load();
 	}
 
-	function addValue(target: string, provider: string) {
-		if (review) void apply(`${target}:${provider}`, addBody(review, target, provider));
+	function addValue(target: string, provider: string | null) {
+		if (review) void apply(`${target}:${provider ?? ''}`, addBody(review, target, provider));
 	}
 
 	function addField(fact: NewFact) {
@@ -209,7 +231,7 @@
 															size="sm"
 															class="pointer-coarse:min-h-11"
 															aria-label="Use {value.text} from {value.label} for {row.label}"
-															aria-disabled={adding.has(`${row.target}:${value.provider}`)}
+															aria-disabled={adding !== null}
 															onclick={() => addValue(row.target, value.provider)}
 														>
 															Use
@@ -227,8 +249,9 @@
 											size="sm"
 											class="justify-self-end pointer-coarse:min-h-11"
 											aria-label="{row.replaces ? 'Replace' : 'Add'} {row.label}"
-											aria-disabled={adding.has(`${row.target}:${row.values[0]?.provider}`)}
-											onclick={() => addValue(row.target, row.values[0].provider)}
+											aria-disabled={adding !== null}
+											onclick={() =>
+												addValue(row.target, row.merged ? null : row.values[0].provider)}
 										>
 											{row.replaces ? 'Replace' : 'Add'}
 										</Button>
@@ -254,7 +277,7 @@
 										size="sm"
 										class="justify-self-end pointer-coarse:min-h-11"
 										aria-label="Add {fact.label} as a field"
-										aria-disabled={adding.has(`new:${fact.provider}:${fact.sourceField}`)}
+										aria-disabled={adding !== null}
 										onclick={() => addField(fact)}
 									>
 										Add as a field

@@ -230,3 +230,37 @@ test('an item type can turn the panel off', async ({ page, request }) => {
 	await expect(panel(page)).toHaveCount(0);
 	expect(calls.compared).toEqual([]);
 });
+
+test('one add at a time, and none while the item is being edited', async ({ page, request }) => {
+	const type = await makeItemType(request, uniqueName('Film'));
+	const item = await makeItem(request, 'The Matrix', type.slug);
+	const calls = await openItem(page, item.id);
+	let release = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	await page.route('**/enrichment/items/*/comparison/apply', async (route) => {
+		calls.applied.push(route.request().postDataJSON());
+		await held;
+		return route.fulfill({
+			json: {
+				version: '2026-12-05T12:00:05Z',
+				applied: ['year'],
+				group_id: 'g1',
+				pictures: 0,
+				problems: []
+			}
+		});
+	});
+	const shown = await opened(page);
+
+	await shown.getByRole('button', { name: 'Add Release date' }).click();
+	const use = shown.getByRole('button', { name: 'Use 150 from Wikidata for Running time' });
+	await expect(use).toHaveAttribute('aria-disabled', 'true');
+	// Clicked anyway, as a hurried tap would be: it sends nothing.
+	await use.click({ force: true });
+	release();
+	await expect(page.getByText('Filled in 1 field')).toBeVisible();
+	expect(calls.applied).toHaveLength(1);
+
+	await page.getByRole('button', { name: 'Edit', exact: true }).click();
+	await expect(panel(page)).toHaveCount(0);
+});

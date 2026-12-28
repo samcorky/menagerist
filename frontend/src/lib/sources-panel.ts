@@ -70,6 +70,8 @@ export type PanelRow = {
 	action: 'add' | 'choose' | 'have';
 	/** Whether adding replaces a value the item has. */
 	replaces: boolean;
+	/** A list the sources' entries are merged into: added whole, from no one source. */
+	merged: boolean;
 };
 
 const joined = (names: string[]) =>
@@ -95,14 +97,32 @@ function panelRow(
 		label: labels[offer.provider] ?? offer.provider,
 		text: valueText(offer.value)
 	}));
+	const merged = row.combined && row.outcome !== 'differ';
 	const differ = row.outcome === 'differ';
+	const action = row.status === 'same' ? 'have' : differ ? 'choose' : 'add';
+	const replaces = action !== 'have' && row.current !== null && row.current !== undefined;
+	const label = fields[row.target] ?? row.target;
+	if (merged) {
+		// The list the sources' entries make together, with what the item has, is what is added.
+		const from = row.chosen_from.length ? row.chosen_from : row.offers.map((o) => o.provider);
+		return {
+			target: row.target,
+			label,
+			values: [{ provider: '', label: '', text: valueText(row.proposed) }],
+			agreeing: from.map((provider) => labels[provider] ?? provider),
+			action,
+			replaces: false,
+			merged: true
+		};
+	}
 	return {
 		target: row.target,
-		label: fields[row.target] ?? row.target,
+		label,
 		values: differ ? values : values.slice(0, 1),
 		agreeing: differ ? null : values.map((value) => value.label),
-		action: row.status === 'same' ? 'have' : differ ? 'choose' : 'add',
-		replaces: row.status !== 'same' && row.current !== null && row.current !== undefined
+		action,
+		replaces,
+		merged: false
 	};
 }
 
@@ -110,6 +130,7 @@ function panelRow(
 export function agreementWords(row: PanelRow): string {
 	if (row.action === 'have') return 'Already on this item';
 	if (row.agreeing === null) return 'Sources differ';
+	if (row.merged) return `Merged from ${joined(row.agreeing)}`;
 	return row.agreeing.length > 1 ? `${joined(row.agreeing)} agree` : row.agreeing[0];
 }
 
@@ -125,25 +146,32 @@ export type NewFact = {
 
 export function newFacts(review: CombinedReviewResponse): NewFact[] {
 	const labels = sourceLabels(review);
-	return review.unmapped
-		.filter((found) => found.new_kinds.length > 0)
-		.map((found) => ({
-			provider: found.provider,
-			sourceField: found.source_field,
-			label: sourceFieldName(found.source_field),
-			source: labels[found.provider] ?? found.provider,
-			text: valueText(found.value),
-			kind: found.new_kinds[0] as NewFieldKind
-		}));
+	return (
+		review.unmapped
+			// A place a source names only by name waits for a match to be chosen in the review.
+			.filter((found) => found.new_kinds.length > 0 && !found.needs_lookup)
+			.map((found) => ({
+				provider: found.provider,
+				sourceField: found.source_field,
+				label: sourceFieldName(found.source_field),
+				source: labels[found.provider] ?? found.provider,
+				text: valueText(found.value),
+				kind: found.new_kinds[0] as NewFieldKind
+			}))
+	);
 }
 
-/** The apply that adds one source's value to one field, from what was kept. */
+/**
+ * The apply that adds one source's value to one field, from what was kept. A merged list names no
+ * source, so the server merges it as it showed.
+ */
 export function addBody(
 	review: CombinedReviewResponse,
 	target: string,
-	provider: string
+	provider: string | null
 ): ApplyComparisonRequest {
-	return { version: review.version, fields: [{ target, provider }], kept: true };
+	const field = provider ? { target, provider } : { target };
+	return { version: review.version, fields: [field], kept: true };
 }
 
 /** The apply that adds a field for a source's value and fills it, from what was kept. */

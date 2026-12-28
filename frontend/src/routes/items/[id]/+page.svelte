@@ -1900,8 +1900,13 @@
 								})}
 							onchanged={() => void Promise.all([refreshItem(), refreshEdges()])}
 						/>
-						{#if sourcesPanel}
-							<SourcesPanel itemId={node.id} onChanged={() => void refreshItem()} />
+						<!-- Not while editing: an add reads the item again, which would drop unsaved edits. -->
+						{#if sourcesPanel && mode !== 'edit'}
+							<SourcesPanel
+								itemId={node.id}
+								version={node.updated_at}
+								onChanged={() => void refreshItem()}
+							/>
 						{/if}
 					{/key}
 				{/if}
