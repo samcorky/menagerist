@@ -1,7 +1,8 @@
 """The cases every screen that finds a record to link an item to must agree on.
 
 The item page's possible matches (`FindPossibleMatches`) and the search in the find
-and link dialogs (`SearchCandidates`) both decide what to offer with `ItemCandidates`.
+and link dialogs (`ListSourceRecords` for an item) both decide what to offer with
+`ItemCandidates`.
 Each case runs against both, so they cannot drift apart again.
 """
 
@@ -36,11 +37,11 @@ from app.modules.enrichment.application.find_possible_matches import (
     FindPossibleMatches,
     FindPossibleMatchesQuery,
 )
-from app.modules.enrichment.application.registry import ProviderRegistry
-from app.modules.enrichment.application.search_candidates import (
-    SearchCandidates,
-    SearchCandidatesQuery,
+from app.modules.enrichment.application.list_source_records import (
+    ListSourceRecords,
+    ListSourceRecordsQuery,
 )
+from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.rejected_match import RejectedMatch
 from app.modules.enrichment.domain.type_source import TypeSource
@@ -85,7 +86,7 @@ class _World:
             item_types,
         )
         self.find = FindPossibleMatches(*parts)
-        self.search = SearchCandidates(*parts)
+        self.search = ListSourceRecords(*parts)
 
     async def use_films(self) -> None:
         await self.repos.type_sources.replace_for_type(
@@ -117,10 +118,16 @@ async def _item_page(world: _World) -> _Offered:
 
 async def _dialog_search(world: _World) -> _Offered:
     page = await world.search.handle(
-        SearchCandidatesQuery(item_id=ITEM, provider="films", text="matrix"), ALICE
+        ListSourceRecordsQuery(
+            item_id=ITEM, provider="films", kind="movie", text="matrix"
+        ),
+        ALICE,
     )
     return _Offered(
-        other_items={f.candidate.external_id: f.other_items for f in page.records}
+        other_items={
+            r.candidate.external_id: len([i for i in r.item_ids if i != ITEM])
+            for r in page.items
+        }
     )
 
 

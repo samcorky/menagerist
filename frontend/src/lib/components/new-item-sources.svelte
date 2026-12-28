@@ -5,7 +5,7 @@
 	import {
 		linkItemToRecord,
 		listItemSources,
-		searchItemCandidates,
+		searchSourceRecords,
 		suggestItemMatches,
 		type CandidateResponse,
 		type ItemSourceResponse,
@@ -21,7 +21,7 @@
 	import { Spinner } from '$lib/components/ui/spinner/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
 	import { reviewFor, sameRecords } from '$lib/find-at-sources';
-	import { linkedTo, searchStart, withLink } from '$lib/item-sources';
+	import { foundFor, linkedTo, SEARCH_PAGE, searchStart, withLink } from '$lib/item-sources';
 	import { ruleOutRecord } from '$lib/rule-out';
 	import { enrichAndAnnounce } from '$lib/enrich-item';
 
@@ -83,20 +83,16 @@
 		await Promise.all(
 			sources
 				.filter((source) => !linkedTo(source))
-				.map(async ({ provider }) => {
+				.map(async ({ provider, kind }) => {
 					found[provider] = { searching: true, records: [], failure: null, all: false };
-					const result = await searchItemCandidates({
-						path: { item_id: itemId },
-						body: { provider, text: query }
+					const result = await searchSourceRecords({
+						path: { provider, kind },
+						body: { text: query, item_id: itemId, limit: SEARCH_PAGE }
 					});
 					if (mine !== requestId) return;
 					found[provider] = {
 						searching: false,
-						records:
-							result.data?.records.map((found) => ({
-								record: found.record,
-								otherItems: found.other_items
-							})) ?? [],
+						records: result.data ? foundFor(itemId, result.data.items) : [],
 						failure: result.data
 							? null
 							: (networkAwareError(result).description ?? "Couldn't search just now."),

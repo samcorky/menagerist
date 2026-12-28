@@ -33,22 +33,15 @@ from app.modules.enrichment.adapters.platform.in_memory_provider_settings import
     InMemoryProviderSettings,
 )
 from app.modules.enrichment.application.link_item import LinkItem, LinkItemCommand
+from app.modules.enrichment.application.list_source_records import (
+    ListSourceRecords,
+    ListSourceRecordsQuery,
+)
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.registry import ProviderRegistry
-from app.modules.enrichment.application.search_candidates import (
-    MAX_TEXT_LENGTH,
-    PAGE_SIZE,
-    SearchCandidates,
-    SearchCandidatesQuery,
-)
 from app.modules.enrichment.application.unlink_item import UnlinkItem, UnlinkItemCommand
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
-from app.modules.enrichment.domain.errors import (
-    ItemNotFoundError,
-    ProviderDisabledError,
-    SourceNotUsedError,
-    UnknownProviderError,
-)
+from app.modules.enrichment.domain.errors import ItemNotFoundError, SourceNotUsedError
 from app.modules.enrichment.domain.link_history import LinkAction, Origin
 from app.modules.enrichment.domain.provider import ProviderImage
 from app.modules.enrichment.domain.type_source import TypeSource
@@ -97,7 +90,7 @@ class _World:
         settings = InMemoryProviderSettings(enabled)
         guard = guard or InMemoryAccessGuard()
         uow = create_in_memory_enrichment_uow(self.repos)
-        self.search = SearchCandidates(
+        self.search = ListSourceRecords(
             self.repos, guard, registry, settings, item_types
         )
         self.link = LinkItem(uow, guard, registry, settings, item_types)
@@ -111,49 +104,36 @@ class _World:
         )
 
 
+def _for(
+    provider: str = "films",
+    kind: str = "movie",
+    text: str = "matrix",
+    item: uuid.UUID = ITEM,
+) -> ListSourceRecordsQuery:
+    """A search of `provider` for records that could be `item`."""
+    return ListSourceRecordsQuery(provider=provider, kind=kind, text=text, item_id=item)
+
+
 def test_the_permissions_split_reading_from_changing() -> None:
     """Searching reads; linking and unlinking write."""
-    assert SearchCandidates.access == Content(EnrichmentPermission.SOURCE_READ)
+    assert ListSourceRecords.access == Content(EnrichmentPermission.SOURCE_READ)
     assert LinkItem.access == Content(EnrichmentPermission.SOURCE_WRITE)
     assert UnlinkItem.access == Content(EnrichmentPermission.SOURCE_WRITE)
 
 
-async def test_a_search_uses_the_kind_the_type_is_set_to(
+async def test_a_search_for_an_item_is_of_the_kind_its_type_is_set_to(
     films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
 ) -> None:
-    """A film type set to movies finds movies, not people."""
+    """A film type set to people finds people, and is refused a search of films."""
     world = _World(films, books, enabled=["films"])
     await world.set_up(kind="person")
 
-    found = await world.search.handle(
-        SearchCandidatesQuery(item_id=ITEM, provider="films", text="keanu"), ALICE
-    )
+    found = await world.search.handle(_for(kind="person", text="keanu"), ALICE)
 
-    assert [f.candidate.external_id for f in found.records] == ["p1"]
-    assert found.has_more is False
-
-
-async def test_blank_text_makes_no_request_and_long_text_is_cut(
-    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
-) -> None:
-    """The source is asked only for something worth asking, and never for a paste."""
-    world = _World(films, books, enabled=["films"])
-    await world.set_up()
-
-    with pytest.raises(ValidationError):
-        await world.search.handle(
-            SearchCandidatesQuery(item_id=ITEM, provider="films", text="   "), ALICE
-        )
-    assert films.calls == 0
-
-    await world.search.handle(
-        SearchCandidatesQuery(
-            item_id=ITEM, provider="films", text="matrix" + " " * 5 + "x" * 5000
-        ),
-        ALICE,
-    )
-    assert films.calls == 1
-    assert MAX_TEXT_LENGTH == 200
+    assert [f.candidate.external_id for f in found.items] == ["p1"]
+    assert found.next is None
+    with pytest.raises(ValidationError, match="'person'"):
+        await world.search.handle(_for(text="keanu"), ALICE)
 
 
 async def test_a_source_that_is_off_or_unknown_or_not_set_for_the_type_is_refused(
@@ -163,29 +143,24 @@ async def test_a_source_that_is_off_or_unknown_or_not_set_for_the_type_is_refuse
     world = _World(films, books, enabled=["books"])
     await world.set_up()
 
-    def query(provider: str) -> SearchCandidatesQuery:
-        return SearchCandidatesQuery(item_id=ITEM, provider=provider, text="matrix")
-
-    with pytest.raises(ProviderDisabledError):
-        await world.search.handle(query("films"), ALICE)
+    with pytest.raises(NotFoundError):
+        await world.search.handle(_for(), ALICE)
     with pytest.raises(SourceNotUsedError):
-        await world.search.handle(query("books"), ALICE)
+        await world.search.handle(_for("books", "book"), ALICE)
     with pytest.raises(SourceNotUsedError):
-        await world.search.handle(query("nope"), ALICE)
+        await world.search.handle(_for("nope"), ALICE)
     assert films.calls == books.calls == 0
 
 
 async def test_an_unknown_provider_set_on_the_type_is_not_found(
     films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
 ) -> None:
-    """A stored source whose provider has gone is refused as unknown."""
+    """A stored source whose provider has gone is not found."""
     world = _World(films, books, enabled=[])
     await world.set_up(provider="gone")
 
-    with pytest.raises(UnknownProviderError):
-        await world.search.handle(
-            SearchCandidatesQuery(item_id=ITEM, provider="gone", text="x"), ALICE
-        )
+    with pytest.raises(NotFoundError):
+        await world.search.handle(_for("gone"), ALICE)
 
 
 async def test_linking_stores_the_record_the_source_resolved(
@@ -276,55 +251,22 @@ async def test_two_items_can_be_linked_to_one_record(
     assert len(await world.repos.links.list_for_record("films", "m1", scope=scope)) == 2
 
 
-async def test_a_result_says_how_many_other_items_are_matched_to_it(
+async def test_a_result_says_which_other_items_are_matched_to_it(
     films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
 ) -> None:
-    """The item being searched for does not count: only its other copies do."""
+    """Two copies of one film are fine, but an accidental duplicate is worth a flag."""
     world = _World(films, books, enabled=["films"])
     await world.set_up()
     await world.link.handle(
         LinkItemCommand(item_id=OTHER_ITEM, provider="films", external_id="m1"), ALICE
     )
 
-    page = await world.search.handle(
-        SearchCandidatesQuery(item_id=ITEM, provider="films", text="matrix"), ALICE
-    )
-    own = await world.search.handle(
-        SearchCandidatesQuery(item_id=OTHER_ITEM, provider="films", text="matrix"),
-        ALICE,
-    )
+    page = await world.search.handle(_for(), ALICE)
 
-    assert [(f.candidate.external_id, f.other_items) for f in page.records] == [
-        ("m1", 1),
-        ("m2", 0),
+    assert [(f.candidate.external_id, f.item_ids) for f in page.items] == [
+        ("m1", (OTHER_ITEM,)),
+        ("m2", ()),
     ]
-    assert [f.other_items for f in own.records] == [0, 0]
-
-
-async def test_a_search_is_read_a_page_at_a_time(
-    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
-) -> None:
-    """A full page says there is more; the page after it holds the rest."""
-    many = type(films)(
-        films.info,
-        {"movie": {f"m{n}": (f"Matrix {n}", {}) for n in range(PAGE_SIZE + 3)}},
-    )
-    world = _World(many, books, enabled=["films"])
-    await world.set_up()
-
-    def query(offset: int) -> SearchCandidatesQuery:
-        return SearchCandidatesQuery(
-            item_id=ITEM, provider="films", text="matrix", offset=offset
-        )
-
-    first = await world.search.handle(query(0), ALICE)
-    second = await world.search.handle(query(PAGE_SIZE), ALICE)
-    before = await world.search.handle(query(-5), ALICE)
-
-    assert (len(first.records), first.has_more) == (PAGE_SIZE, True)
-    assert (len(second.records), second.has_more) == (3, False)
-    assert second.records[0].candidate.external_id == f"m{PAGE_SIZE}"
-    assert before.records[0].candidate.external_id == "m0"
 
 
 async def test_unlinking_removes_the_link_and_repeating_it_is_quiet(
@@ -375,9 +317,7 @@ async def test_another_persons_item_is_not_found_for_all_three(
     await world.set_up()
 
     with pytest.raises(ItemNotFoundError):
-        await world.search.handle(
-            SearchCandidatesQuery(item_id=ITEM, provider="films", text="x"), BOB
-        )
+        await world.search.handle(_for(text="x"), BOB)
     with pytest.raises(ItemNotFoundError):
         await world.link.handle(
             LinkItemCommand(item_id=ITEM, provider="films", external_id="m1"), BOB

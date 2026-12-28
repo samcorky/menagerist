@@ -1,13 +1,32 @@
 import type {
+	CandidateResponse,
 	CombinedReviewResponse,
 	EnrichNowResponse,
 	ItemSourceLinkResponse,
-	ItemSourceResponse
+	ItemSourceResponse,
+	LookupRecordResponse
 } from '$lib/api/client';
 import { formatDay } from '$lib/format-date';
 
 // What the item page shows for the outside sources its type is enriched from: for each, whether
 // the item is matched to a record there, and the words for the buttons.
+
+/** How many records one page of a search for an item holds; "Show more" reads the next. */
+export const SEARCH_PAGE = 10;
+
+/** A record a search for an item found, and how many of the person's other items it matches. */
+export type FoundForItem = { record: CandidateResponse; otherItems: number };
+
+/**
+ * The records a search of a source for `itemId` found. Two copies of one book are fine, but an
+ * accidental duplicate is worth a flag, so each counts the other items already matched to it.
+ */
+export function foundFor(itemId: string, records: LookupRecordResponse[]): FoundForItem[] {
+	return records.map((record) => ({
+		record,
+		otherItems: record.item_ids.filter((id) => id !== itemId).length
+	}));
+}
 
 export function linkedTo(source: ItemSourceResponse): boolean {
 	return source.link !== null;

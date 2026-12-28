@@ -103,7 +103,7 @@ test('Link and enrich links a possible match, then fills the item in with Undo',
 	page,
 	request
 }) => {
-	await page.route('**/enrichment/items/*/possibilities', (route) =>
+	await page.route('**/enrichment/lookup', (route) =>
 		route.fulfill({
 			json: [
 				{

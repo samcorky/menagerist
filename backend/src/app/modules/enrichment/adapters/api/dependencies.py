@@ -67,7 +67,6 @@ from app.modules.enrichment.application.restore_match import RestoreMatch
 from app.modules.enrichment.application.review_all_sources import ReviewAllSources
 from app.modules.enrichment.application.review_item import ReviewItem
 from app.modules.enrichment.application.save_source_picture import SaveSourcePicture
-from app.modules.enrichment.application.search_candidates import SearchCandidates
 from app.modules.enrichment.application.set_type_sources import SetTypeSources
 from app.modules.enrichment.application.suggest_item_matches import SuggestItemMatches
 from app.modules.enrichment.application.take_back_field import TakeBackField
@@ -166,16 +165,6 @@ def get_list_item_sources_use_case(
     return ListItemSources(repos, guard, registry, settings, item_types, item_fields)
 
 
-def get_search_candidates_use_case(
-    repos: Annotated[EnrichmentRepos, Depends(get_enrichment_repos)],
-    guard: Annotated[AccessGuard, Depends(get_access_guard)],
-    registry: Annotated[ProviderRegistry, Depends(get_provider_registry)],
-    settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
-    item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
-) -> SearchCandidates:
-    return SearchCandidates(repos, guard, registry, settings, item_types)
-
-
 def get_look_up_records_use_case(
     repos: Annotated[EnrichmentRepos, Depends(get_enrichment_repos)],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
@@ -190,8 +179,9 @@ def get_list_source_records_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
     registry: Annotated[ProviderRegistry, Depends(get_provider_registry)],
     settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
+    item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
 ) -> ListSourceRecords:
-    return ListSourceRecords(repos, guard, registry, settings)
+    return ListSourceRecords(repos, guard, registry, settings, item_types)
 
 
 def get_look_up_source_record_use_case(

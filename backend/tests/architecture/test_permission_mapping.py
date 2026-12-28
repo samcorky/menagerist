@@ -82,7 +82,6 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "enrichment.UndoEnrichmentRun": "enrichment:source:write",
     "enrichment.ApplyRunFills": "enrichment:source:write",
     "enrichment.LookUpRecords": "enrichment:source:read",
-    "enrichment.SearchCandidates": "enrichment:source:read",
     "enrichment.SetTypeSources": "enrichment:source:write",
     "enrichment.TakeBackField": "enrichment:source:write",
     "enrichment.SaveSourcePicture": "enrichment:source:write",

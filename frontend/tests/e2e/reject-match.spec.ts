@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from './fixtures';
-import { ownedData, uniqueName } from './helpers';
+import { ownedData, SOURCE_SEARCH, sourcePage, uniqueName } from './helpers';
 
 /**
  * Ruling a record out in the link search: "Not a match" on the look at a record keeps it out of
@@ -50,10 +50,8 @@ async function openDialog(page: Page, request: APIRequestContext) {
 			]
 		})
 	);
-	await page.route('**/enrichment/items/*/search', (route) =>
-		route.fulfill({
-			json: { records: records.map((record) => ({ record, other_items: 0 })), has_more: false }
-		})
+	await page.route(SOURCE_SEARCH, (route) =>
+		route.fulfill({ json: sourcePage(records.map((record) => ({ record }))) })
 	);
 	await page.route('**/enrichment/sources/tmdb/kinds/person/records/*/lookup', (route) =>
 		route.fulfill({ json: { record: records[0], summary: null, related: [] } })

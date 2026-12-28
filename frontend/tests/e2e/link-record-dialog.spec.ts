@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './fixtures';
-import { ownedData, uniqueName } from './helpers';
+import { ownedData, SOURCE_SEARCH, sourcePage, uniqueName } from './helpers';
 
 /**
  * The link search with a long list of results: the credit and Cancel stay at the bottom of the
@@ -61,12 +61,9 @@ async function openDialog(
 			]
 		})
 	);
-	await page.route('**/enrichment/items/*/search', (route) =>
+	await page.route(SOURCE_SEARCH, (route) =>
 		route.fulfill({
-			json: {
-				records: results.map((record, n) => ({ record, other_items: n === 1 ? 2 : 0 })),
-				has_more: false
-			}
+			json: sourcePage(results.map((record, n) => ({ record, others: n === 1 ? 2 : 0 })))
 		})
 	);
 	await page.goto(`/items/${item.id}`);
@@ -254,19 +251,18 @@ test('Show more reads the next page and adds it below, until the source has no m
 	request
 }) => {
 	const dialog = await openDialog(page, request);
-	const offsets: number[] = [];
-	await page.route('**/enrichment/items/*/search', (route) => {
-		const { offset = 0 } = route.request().postDataJSON() as { offset?: number };
-		offsets.push(offset);
-		const records = offset
-			? [
-					{
-						record: { ...results[0], external_id: '900', title: 'Star Trek Beyond' },
-						other_items: 0
-					}
-				]
-			: results.slice(0, 2).map((record) => ({ record, other_items: 0 }));
-		return route.fulfill({ json: { records, has_more: offset === 0 } });
+	const cursors: (string | null)[] = [];
+	await page.route(SOURCE_SEARCH, (route) => {
+		const { cursor = null } = route.request().postDataJSON() as { cursor?: string };
+		cursors.push(cursor);
+		return route.fulfill({
+			json: cursor
+				? sourcePage([{ record: { ...results[0], external_id: '900', title: 'Star Trek Beyond' } }])
+				: sourcePage(
+						results.slice(0, 2).map((record) => ({ record })),
+						'next-page'
+					)
+		});
 	});
 	await dialog.getByRole('button', { name: 'Search' }).click();
 	await expect(dialog.getByText('Star Trek 2', { exact: true })).toBeVisible();
@@ -276,7 +272,34 @@ test('Show more reads the next page and adds it below, until the source has no m
 	await expect(dialog.getByText('Star Trek Beyond', { exact: true })).toBeVisible();
 	await expect(dialog.getByText('Star Trek 1', { exact: true })).toBeVisible();
 	await expect(dialog.getByRole('button', { name: 'Show more' })).toBeHidden();
-	expect(offsets).toEqual([0, 2]);
+	expect(cursors).toEqual([null, 'next-page']);
+});
+
+test('a page with nothing offered for the item still lets the person read on', async ({
+	page,
+	request
+}) => {
+	const dialog = await openDialog(page, request);
+	await page.route(SOURCE_SEARCH, (route) => {
+		const { cursor } = route.request().postDataJSON() as { cursor?: string };
+		return route.fulfill({
+			json: cursor
+				? sourcePage([{ record: { ...results[0], external_id: '900', title: 'Star Trek Beyond' } }])
+				: sourcePage([], 'next-page')
+		});
+	});
+	await dialog.getByRole('button', { name: 'Search' }).click();
+
+	await expect(
+		dialog.getByText('None of the first results at TMDB could be this item.')
+	).toBeVisible();
+	await expect(dialog.getByText(/Nothing found at TMDB/)).toHaveCount(0);
+	await dialog.getByRole('button', { name: 'Show more' }).click();
+
+	await expect(dialog.getByText('Star Trek Beyond', { exact: true })).toBeVisible();
+	await expect(
+		dialog.getByText('None of the first results at TMDB could be this item.')
+	).toBeHidden();
 });
 
 test('reopening the dialog keeps what was last searched for', async ({ page, request }) => {
@@ -353,7 +376,7 @@ test('a pasted ISBN is named back, and a failed search can be tried again', asyn
 }) => {
 	const dialog = await openDialog(page, request);
 	let calls = 0;
-	await page.route('**/enrichment/items/*/search', (route) => {
+	await page.route(SOURCE_SEARCH, (route) => {
 		calls++;
 		return calls === 1
 			? route.fulfill({
@@ -361,7 +384,7 @@ test('a pasted ISBN is named back, and a failed search can be tried again', asyn
 					contentType: 'application/problem+json',
 					json: { title: 'Bad gateway', detail: 'TMDB did not answer.', status: 502 }
 				})
-			: route.fulfill({ json: { records: [], has_more: false } });
+			: route.fulfill({ json: sourcePage([]) });
 	});
 
 	await dialog
