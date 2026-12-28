@@ -1,10 +1,19 @@
-"""Record changes to an item's pictures and files in the item's history."""
+"""Record changes to an item's pictures and files in the item's history.
+
+A change the person made themselves also counts as working on the item, as an edit
+to its fields does, so it comes up where they left off.
+"""
 
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from app.modules.graph.adapters.persistence.unit_of_work import build_graph_repos
-from app.modules.graph.domain.history import ChangeCause, HistoryEntry, HistoryKind
+from app.modules.graph.domain.history import (
+    ChangeCause,
+    HistoryEntry,
+    HistoryKind,
+    counts_as_own_edit,
+)
 from app.modules.media.domain.media_attachment import AttachmentTarget
 from app.modules.media.domain.media_history import MediaAction
 from app.shared_kernel.content_filter import ContentFilter
@@ -32,12 +41,15 @@ class GraphItemHistory:
         self._repos = repos
 
     async def record(self, change: MediaChange, actor: Actor) -> None:
-        """Add the entry for the item, or both ends of a connection."""
-        if self._repos.history is None:
-            return
+        """Add the entry for the item, or both ends of a connection.
+
+        A file on an item that the person changed themselves marks the item as worked
+        on; one on a connection marks neither end, as a connection's own details do not.
+        """
         # all-users: the caller was checked on the file, and the entry belongs to the
         # owner of what it is attached to.
         scope = ContentFilter.everyone()
+        at = datetime.now(UTC)
         owner: uuid.UUID | None
         item_ids: tuple[uuid.UUID, ...]
         if change.target_type is AttachmentTarget.NODE:
@@ -45,11 +57,16 @@ class GraphItemHistory:
             if node is None:
                 return
             owner, item_ids = node.owner_id, (node.id,)
+            cause = ChangeCause(change.origin.cause)
+            if counts_as_own_edit(cause, change.origin.run_id):
+                await self._repos.nodes.mark_edited(node.id, at, scope=scope)
         else:
             edge = await self._repos.edges.get(change.target_id, scope=scope)
             if edge is None:
                 return
             owner, item_ids = edge.owner_id, (edge.source_id, edge.target_id)
+        if self._repos.history is None:
+            return
         await self._repos.history.add(
             HistoryEntry.for_media(
                 change.asset_id,
@@ -58,7 +75,7 @@ class GraphItemHistory:
                 _KINDS[change.action],
                 actor,
                 change.changes,
-                datetime.now(UTC),
+                at,
                 cause=ChangeCause(change.origin.cause),
                 run_id=change.origin.run_id,
                 undoes=change.origin.undoes,
