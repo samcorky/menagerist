@@ -374,8 +374,10 @@ async def test_an_item_with_no_name_type_or_values_is_not_searched() -> None:
     assert sources[0].calls == 0
 
 
-async def test_a_source_linked_while_the_others_were_searched_keeps_its_link() -> None:
-    """The person's own pick stands; the other source is still linked."""
+async def test_a_source_linked_while_the_others_were_searched_stops_the_agreement() -> (
+    None
+):
+    """The agreement rested on it, so nothing is linked; the person's pick stands."""
     tmdb = named("tmdb", "t1", "Frank", "imdb:nm1")
     world = _World(tmdb, named("wikidata", "Q1", "Frank", "imdb:nm1"))
     search = tmdb.search
@@ -388,5 +390,96 @@ async def test_a_source_linked_while_the_others_were_searched_keeps_its_link() -
 
     outcome = await world.run()
 
-    assert [made.provider for made in outcome.linked] == ["wikidata"]
-    assert (await world.links())["tmdb"].external_id == "mine"
+    assert outcome.linked == ()
+    assert set(await world.links()) == {"tmdb"}
+
+
+async def test_a_record_ruled_out_while_the_sources_were_asked_stops_it() -> None:
+    """Even one the other source agreed with."""
+    tmdb = named("tmdb", "t1", "Frank", "imdb:nm1")
+    world = _World(tmdb, named("wikidata", "Q1", "Frank", "imdb:nm1"))
+    fetch = tmdb.fetch
+
+    async def ruled_out_meanwhile(kind: str, external_id: str) -> object:
+        await world.repos.rejections.add(
+            RejectedMatch.create(ALICE.id, ITEM, "tmdb", "person", "t1", "Frank")
+        )
+        return await fetch(kind, external_id)
+
+    tmdb.fetch = ruled_out_meanwhile  # type: ignore[method-assign, assignment]
+
+    assert (await world.run()).linked == ()
+
+
+async def test_ids_a_record_states_count_though_its_search_result_lacks_them() -> None:
+    """A source's search gives only its own id; the record names the IMDb one."""
+    tmdb = named("tmdb", "t1", "Frank", "imdb:nm1")
+    search = tmdb.search
+
+    async def own_id_only(kind: str, text: str, **options: int) -> object:
+        return [
+            replace(found, identifiers=("tmdb:1",))
+            for found in await search(kind, text, **options)
+        ]
+
+    tmdb.search = own_id_only  # type: ignore[method-assign, assignment]
+    world = _World(tmdb, named("wikidata", "Q1", "Frank", "imdb:nm1"))
+
+    outcome = await world.run()
+
+    assert {made.provider for made in outcome.linked} == {"tmdb", "wikidata"}
+
+
+async def test_an_id_in_the_items_fields_that_contradicts_stops_it() -> None:
+    """The item's own IMDb id says it is someone else."""
+    world = _World(
+        named("tmdb", "t1", "Frank", "imdb:nm0000001"),
+        named("wikidata", "Q1", "Frank", "imdb:nm0000001"),
+    )
+    world.values.add(ALICE.id, ITEM, snapshot(imdb="nm0000005"))
+
+    assert (await world.run()).linked == ()
+
+
+async def test_a_source_that_is_busy_or_down_is_reported_and_waited_for() -> None:
+    """Not taken as having found nothing."""
+    busy = named("tmdb", "t1", "Frank", "imdb:nm1")
+    down = named("wikidata", "Q1", "Frank", "imdb:nm1")
+
+    async def refuse(kind: str, text: str, **options: int) -> NoReturn:
+        raise ProviderBusyError("Tmdb is busy.", retry_after=7)
+
+    async def gone(kind: str, external_id: str) -> NoReturn:
+        raise ProviderUnavailableError("Wikidata is down.")
+
+    busy.search = refuse  # type: ignore[method-assign]
+    down.fetch = gone  # type: ignore[method-assign]
+    world = _World(busy, down)
+
+    outcome = await world.run()
+
+    assert outcome.linked == ()
+    assert set(outcome.failed) == {
+        ("tmdb", "Tmdb is busy."),
+        ("wikidata", "Wikidata is down."),
+    }
+    assert outcome.wait == 7
+
+
+async def test_a_failure_while_agreeing_keeps_the_links_made_by_id() -> None:
+    """They are saved by then, so the run can still undo them."""
+    films = source("films", {"p1": ("imdb:nm1",)})
+    books = source("books", {"A1": ("imdb:nm1",)})
+    other = named("wiki", "Q1", "Frank", "viaf:1")
+
+    async def broken(kind: str, text: str, **options: int) -> NoReturn:
+        raise RuntimeError("parse error")
+
+    other.search = broken  # type: ignore[method-assign]
+    # Two sources left to search by name, so the agreement step is reached.
+    world = _World(films, books, other, named("music", "m1", "Frank", "isni:1"))
+    await world.match("films", "p1", "imdb:nm1")
+
+    outcome = await world.run()
+
+    assert [made.provider for made in outcome.linked] == ["books"]

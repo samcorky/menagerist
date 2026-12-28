@@ -209,3 +209,31 @@ def test_an_id_is_worded_as_a_collector_knows_its_scheme() -> None:
     """A scheme with no known name is shown in capitals."""
     assert id_words("imdb:nm0001687") == "IMDb nm0001687"
     assert id_words("discogs:42") == "DISCOGS 42"
+
+
+def test_two_pairs_agreeing_on_two_people_agree_on_nothing() -> None:
+    """Whether they name the same scheme or not."""
+    same = {
+        "a": [_person("a", "imdb:nm1")],
+        "b": [_person("b", "imdb:nm1")],
+        "c": [_person("c", "imdb:nm2")],
+        "d": [_person("d", "imdb:nm2")],
+    }
+    apart = {**same, "c": [_person("c", "viaf:9")], "d": [_person("d", "viaf:9")]}
+
+    assert agreeing(NAME, same) is None
+    assert agreeing(NAME, apart) is None
+
+
+def test_results_joined_through_different_ids_are_one_group() -> None:
+    """A and B share an IMDb id, B and C a VIAF one: all three agree."""
+    found = {
+        "a": [_person("a", "imdb:nm1")],
+        "b": [_person("b", "imdb:nm1", "viaf:9")],
+        "c": [_person("c", "viaf:9")],
+    }
+
+    agreement = agreeing(NAME, found)
+
+    assert agreement is not None
+    assert agreement.candidates.keys() == {"a", "b", "c"}

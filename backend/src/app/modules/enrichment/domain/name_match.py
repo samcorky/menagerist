@@ -23,7 +23,7 @@ from app.modules.enrichment.domain.provider import Candidate
 from app.shared_kernel.text import fold
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Sequence
+    from collections.abc import Collection, Iterable, Sequence
 
     from app.modules.enrichment.domain.review import FieldInfo
 
@@ -124,8 +124,9 @@ def agreeing(name: str, found: Mapping[str, Sequence[Candidate]]) -> Agreement |
 
     `found` holds what each source's search gave, records ruled out already left
     out. A source counts only if it found exactly one result, named as the item.
-    Those sharing an id with another such result agree, unless one of them states
-    an id in the same scheme that another contradicts, when none does.
+    Results sharing an id are joined; they agree only if all that are joined form
+    one group, so two pairs naming two different people agree on nothing, and only
+    if no two of them state different ids in the same scheme.
     """
     singles = {
         source: results[0]
@@ -136,21 +137,29 @@ def agreeing(name: str, found: Mapping[str, Sequence[Candidate]]) -> Agreement |
     for source, candidate in singles.items():
         for identifier in candidate.identifiers:
             holders.setdefault(identifier, set()).add(source)
-    shared = sorted(i for i, sources in holders.items() if len(sources) > 1)
-    if not shared:
+    groups = _groups(holders.values())
+    if len(groups) != 1:
         return None
-    chosen = {
-        source: candidate
-        for source, candidate in singles.items()
-        if any(source in holders[identifier] for identifier in shared)
-    }
-    for source, candidate in chosen.items():
-        others = {
-            identifier
-            for other, result in chosen.items()
-            if other != source
-            for identifier in result.identifiers
-        }
-        if contradicts(candidate, others):
-            return None
+    [group] = groups
+    chosen = {source: singles[source] for source in sorted(group)}
+    if any(
+        contradicts(candidate, result.identifiers)
+        for source, candidate in chosen.items()
+        for other, result in chosen.items()
+        if other != source
+    ):
+        return None
+    shared = sorted(i for i, sources in holders.items() if len(sources & group) > 1)
     return Agreement(candidates=chosen, identifier=shared[0])
+
+
+def _groups(holders: Iterable[set[str]]) -> list[set[str]]:
+    """The sources joined by ids two or more of them hold, each group once."""
+    groups: list[set[str]] = []
+    for sources in holders:
+        if len(sources) < 2:
+            continue
+        joined = [group for group in groups if group & sources]
+        merged = set(sources).union(*joined)
+        groups = [group for group in groups if group not in joined] + [merged]
+    return groups
