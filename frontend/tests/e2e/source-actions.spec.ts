@@ -161,6 +161,11 @@ test('Link and enrich links a possible match, then fills the item in with Undo',
 	await expect(
 		section.getByRole('button', { name: /^Link Dimitri Andreas/ }).first()
 	).toBeDisabled();
+	// Enrich waits too, so the item is not enriched twice at once.
+	await expect(next.getByRole('button', { name: 'Enrich', exact: true })).toHaveAttribute(
+		'aria-disabled',
+		'true'
+	);
 	await shot(page, 'link-and-enrich');
 	answerLink();
 

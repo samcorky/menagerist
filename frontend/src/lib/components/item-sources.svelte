@@ -260,15 +260,19 @@
 		record: CandidateResponse,
 		enrich = false
 	) {
+		if (enrich && enriching) return;
+		const id = nodeId;
 		if (enrich) enrichingPossible = record.external_id;
 		else linkingPossible = record.external_id;
 		const result = await linkItemToRecord({
-			path: { item_id: nodeId, provider: group.provider },
+			path: { item_id: id, provider: group.provider },
 			body: { external_id: record.external_id }
 		});
 		linkingPossible = null;
-		if (result.error || !result.data) {
+		// Gone to another item meanwhile: the link stands, but nothing more is done here.
+		if (id !== nodeId || result.error || !result.data) {
 			enrichingPossible = null;
+			if (id !== nodeId) return;
 			const { title, description } = networkAwareError(result);
 			toast.error(title, { description });
 			return;
@@ -277,7 +281,7 @@
 		toast.success(`Linked to ${record.title} at ${group.provider_label}`);
 		// The pressed button shows the work until it is done, then the source's group goes.
 		if (enrich) {
-			await enrichNow();
+			await enrichNow(id);
 			enrichingPossible = null;
 		}
 		possible = (possible ?? []).filter((one) => one.provider !== group.provider);
@@ -325,12 +329,13 @@
 	 * Fill the item's empty fields from every source that is certain, with one click. What is not
 	 * certain, or a value the item already holds, is left for the review.
 	 */
-	async function enrichNow() {
-		const id = nodeId;
+	async function enrichNow(id = nodeId) {
+		if (enriching) return;
 		enriching = true;
 		await enrichAndAnnounce(id, sources, {
 			onChanged: () => id === nodeId && handleChanged(),
-			onReview: review
+			onReview: review,
+			shown: () => id === nodeId
 		});
 		enriching = false;
 	}
@@ -534,8 +539,8 @@
 										size="sm"
 										class="pointer-coarse:min-h-11"
 										aria-describedby={line}
-										aria-disabled={enriching}
-										onclick={() => !enriching && void enrichNow()}
+										aria-disabled={enriching || enrichingPossible !== null}
+										onclick={() => !enriching && !enrichingPossible && void enrichNow()}
 									>
 										<WandSparkles class="size-4" aria-hidden="true" />
 										{enriching ? 'Enriching…' : 'Enrich'}
@@ -620,6 +625,7 @@
 											linking={linkingPossible}
 											enriching={enrichingPossible}
 											{ruling}
+											disabled={enriching}
 											onlink={(record) => void linkPossible(group, record)}
 											onlinkandenrich={(record) => void linkPossible(group, record, true)}
 											onnotamatch={(record) => void notAMatch(group, record)}

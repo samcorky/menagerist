@@ -4,6 +4,7 @@
 	import { Link as LinkIcon } from '@lucide/svelte';
 	import {
 		linkItemToRecord,
+		listItemSources,
 		searchItemCandidates,
 		suggestItemMatches,
 		type CandidateResponse,
@@ -116,10 +117,12 @@
 			body: { external_id: record.external_id }
 		});
 		// The pressed button shows the work until the item is filled in too.
-		if (enrich && result.data)
-			await enrichAndAnnounce(itemId, withLink(sources, source.provider, result.data), {
-				onChanged: onchanged
-			});
+		const enriched =
+			enrich && result.data
+				? await enrichAndAnnounce(itemId, withLink(sources, source.provider, result.data), {
+						onChanged: onchanged
+					})
+				: null;
 		linking = null;
 		enriching = null;
 		if (result.error || !result.data) {
@@ -129,6 +132,11 @@
 		}
 		sources = withLink(sources, source.provider, result.data);
 		linkedTitles[source.provider] = record.title;
+		// Enrich links where a shared id is certain, so the other sources are read again.
+		if (enriched?.linked.length) {
+			const read = await listItemSources({ path: { item_id: itemId } });
+			if (read.data) sources = read.data;
+		}
 		onchanged();
 		if (sources.every(linkedTo)) return;
 		// A shared id may now name the record at the sources still without one.
@@ -203,7 +211,11 @@
 						{#if linkedTo(source)}
 							<p class="flex items-center gap-2 text-sm">
 								<LinkIcon class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-								<span class="min-w-0 break-words">Linked to {linkedTitles[source.provider]}</span>
+								<span class="min-w-0 break-words">
+									{linkedTitles[source.provider]
+										? `Linked to ${linkedTitles[source.provider]}`
+										: 'Linked by a shared id'}
+								</span>
 							</p>
 						{:else}
 							{#if known}

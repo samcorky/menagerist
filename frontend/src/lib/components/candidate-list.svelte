@@ -51,7 +51,8 @@
 		<li>
 			<SourceRecordCard candidate={record} {withPictures} {source} alsoMatched={otherItems}>
 				{#snippet action({ describedby, stretch })}
-					<div class="flex shrink-0 flex-wrap justify-end gap-2">
+					<!-- Free to wrap within the card, so three buttons fit a phone. -->
+					<div class="flex max-w-full min-w-0 flex-wrap gap-2">
 						<button
 							type="button"
 							class={[
