@@ -77,7 +77,6 @@ from app.modules.graph.application.list_nodes import ListNodes
 from app.modules.graph.application.list_shared_subtype_fields import (
     ListSharedSubtypeFields,
 )
-from app.modules.graph.application.list_subtypes import ListSubtypes
 from app.modules.graph.application.list_type_history import ListTypeHistory
 from app.modules.graph.application.map_connections import MapConnections
 from app.modules.graph.application.map_nodes import MapNodes
@@ -581,14 +580,6 @@ def get_list_node_types_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> ListNodeTypes:
     return ListNodeTypes(repos, guard, choice_lists)
-
-
-def get_list_subtypes_use_case(
-    repos: Annotated[GraphRepos, Depends(get_graph_repos)],
-    choice_lists: Annotated[PresetChoiceListSource, Depends(get_choice_list_source)],
-    guard: Annotated[AccessGuard, Depends(get_access_guard)],
-) -> ListSubtypes:
-    return ListSubtypes(repos, guard, choice_lists)
 
 
 def get_plan_parent_change_use_case(

@@ -125,24 +125,6 @@ def test_edge_types_walk_every_sort_key_to_the_end(sort: str, order: str) -> Non
     _check_order(seen, sort, order)
 
 
-@pytest.mark.parametrize("order", ["asc", "desc"])
-@pytest.mark.parametrize("sort", [key.value for key in NodeTypeSort])
-def test_subtypes_walk_every_sort_key_to_the_end(sort: str, order: str) -> None:
-    """The subtypes of one parent page and sort like any other list."""
-    client = TestClient(_app())
-    parent = client.post(
-        "/api/v1/node-types", json={"slug": "parent", "label": "Parent"}
-    ).json()
-    _make_node_types(client, parent="parent")
-    url = f"/api/v1/node-types/{parent['id']}/subtypes"
-
-    seen = _walk(client, url, {"sort": sort, "order": order, "limit": 2})
-
-    assert len({t["id"] for t in seen}) == len(SLUGS)
-    assert all(t["parent"] == "parent" for t in seen)
-    _check_order(seen, sort, order)
-
-
 def test_the_sort_keys_are_fields_of_the_responses() -> None:
     """A client sorts by what it sees."""
     assert {key.value for key in NodeTypeSort} <= set(NodeTypeResponse.model_fields)
@@ -164,12 +146,10 @@ def test_a_cursor_from_another_sort_or_an_unreadable_one_is_a_400(url: str) -> N
     assert unreadable.status_code == 400
 
 
-def test_item_types_and_subtypes_search_label_slug_and_description() -> None:
+def test_item_types_search_label_slug_and_description() -> None:
     """`q` ignores case and accents and reads label, slug and description."""
     client = TestClient(_app())
-    parent = client.post(
-        "/api/v1/node-types", json={"slug": "memo", "label": "Memorabilia"}
-    ).json()
+    client.post("/api/v1/node-types", json={"slug": "memo", "label": "Memorabilia"})
     for slug, label, description in [
         ("poster", "Café poster", None),
         ("figure", "Figure", "A small CAFE statue"),
@@ -182,13 +162,9 @@ def test_item_types_and_subtypes_search_label_slug_and_description() -> None:
 
     by_label = client.get("/api/v1/node-types", params={"q": "CAFE"}).json()
     by_slug = client.get("/api/v1/node-types", params={"q": "ug"}).json()
-    subtypes = client.get(
-        f"/api/v1/node-types/{parent['id']}/subtypes", params={"q": "cafe"}
-    ).json()
 
     assert sorted(t["slug"] for t in by_label) == ["figure", "poster"]
     assert [t["slug"] for t in by_slug] == ["mug"]
-    assert sorted(t["slug"] for t in subtypes) == ["figure", "poster"]
 
 
 def test_connection_types_search_label_reverse_label_slug_and_description() -> None:

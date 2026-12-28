@@ -36,8 +36,6 @@ from app.modules.media.adapters.api.dependencies import (
     get_list_node_media_use_case,
     get_media_location_use_case,
     get_media_storage,
-    get_orphan_media_use_case,
-    get_promote_media_use_case,
     get_remove_media_location_use_case,
     get_removes_photo_location,
     get_set_media_cover_use_case,
@@ -76,11 +74,6 @@ from app.modules.media.application.get_media_location import (
 from app.modules.media.application.list_node_media import (
     ListNodeMedia,
     ListNodeMediaQuery,
-)
-from app.modules.media.application.orphan_media import OrphanMedia, OrphanMediaCommand
-from app.modules.media.application.promote_media import (
-    PromoteMedia,
-    PromoteMediaCommand,
 )
 from app.modules.media.application.remove_media_location import (
     RemoveMediaLocation,
@@ -621,53 +614,6 @@ async def clear_media_cover(
 ) -> None:
     """Clear the asset's cover flag; the asset stays attached to the target."""
     await use_case.handle(payload.to_clear_command(asset_id), actor)
-
-
-# ── Admin / repair tools (kept for operational use) ────────────────────────────
-
-
-@router.post(
-    "/{asset_id}/promote",
-    response_model=MediaAssetResponse,
-    operation_id="promote_media",
-    responses={
-        **error_response(
-            MediaAssetNotFoundError,
-            detail="Media asset 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
-        ),
-        **error_response(ValidationError, detail="cannot promote a 'attached' asset"),
-    },
-)
-async def promote_media(
-    asset_id: AssetId,
-    use_case: Annotated[PromoteMedia, Depends(get_promote_media_use_case)],
-    actor: Annotated[Actor, Depends(get_current_actor)],
-) -> MediaAssetResponse:
-    """(Admin) Manually promote a staged asset without creating an attachment record."""
-    asset = await use_case.handle(PromoteMediaCommand(asset_id=asset_id), actor)
-    return MediaAssetResponse.from_domain(asset)
-
-
-@router.post(
-    "/{asset_id}/orphan",
-    response_model=MediaAssetResponse,
-    operation_id="orphan_media",
-    responses={
-        **error_response(
-            MediaAssetNotFoundError,
-            detail="Media asset 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
-        ),
-        **error_response(ValidationError, detail="cannot orphan a 'staged' asset"),
-    },
-)
-async def orphan_media(
-    asset_id: AssetId,
-    use_case: Annotated[OrphanMedia, Depends(get_orphan_media_use_case)],
-    actor: Annotated[Actor, Depends(get_current_actor)],
-) -> MediaAssetResponse:
-    """(Admin) Manually orphan an attached asset."""
-    asset = await use_case.handle(OrphanMediaCommand(asset_id=asset_id), actor)
-    return MediaAssetResponse.from_domain(asset)
 
 
 @router.delete(

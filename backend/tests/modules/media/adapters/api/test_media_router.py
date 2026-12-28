@@ -100,32 +100,6 @@ def test_get_media_returns_404_for_missing_id() -> None:
     assert response.json()["title"] == "MediaAssetNotFoundError"
 
 
-def test_promote_transitions_to_attached() -> None:
-    """POST /media/{id}/promote changes status to attached."""
-    app, _, _ = _app_with_in_memory_media()
-    client = TestClient(app)
-
-    stage = client.post(
-        "/api/v1/media",
-        files={"file": ("f.jpg", b"data", "image/jpeg")},
-    ).json()
-
-    response = client.post(f"/api/v1/media/{stage['id']}/promote")
-
-    assert response.status_code == 200
-    assert response.json()["status"] == "attached"
-
-
-def test_promote_returns_404_for_missing_asset() -> None:
-    """POST /media/{id}/promote returns 404 for an unknown id."""
-    app, _, _ = _app_with_in_memory_media()
-    client = TestClient(app)
-
-    response = client.post(f"/api/v1/media/{uuid.uuid4()}/promote")
-
-    assert response.status_code == 404
-
-
 def test_update_media_renames_filename_without_changing_extension() -> None:
     """PATCH /media/{id} updates the stored filename while keeping the extension."""
     app, _, _ = _app_with_in_memory_media()
@@ -167,38 +141,6 @@ def test_update_media_rejects_extension_change() -> None:
 
     assert response.status_code == 400
     assert "filename extension cannot be changed" in response.text
-
-
-def test_orphan_transitions_to_orphaned() -> None:
-    """POST /media/{id}/orphan changes status from attached to orphaned."""
-    app, _, _ = _app_with_in_memory_media()
-    client = TestClient(app)
-
-    stage = client.post(
-        "/api/v1/media",
-        files={"file": ("f.jpg", b"data", "image/jpeg")},
-    ).json()
-    client.post(f"/api/v1/media/{stage['id']}/promote")
-
-    response = client.post(f"/api/v1/media/{stage['id']}/orphan")
-
-    assert response.status_code == 200
-    assert response.json()["status"] == "orphaned"
-
-
-def test_orphan_returns_400_if_not_attached() -> None:
-    """POST /media/{id}/orphan returns 400 when asset is staged."""
-    app, _, _ = _app_with_in_memory_media()
-    client = TestClient(app)
-
-    stage = client.post(
-        "/api/v1/media",
-        files={"file": ("f.jpg", b"data", "image/jpeg")},
-    ).json()
-
-    response = client.post(f"/api/v1/media/{stage['id']}/orphan")
-
-    assert response.status_code == 400
 
 
 def test_delete_removes_asset() -> None:

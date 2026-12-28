@@ -149,7 +149,7 @@ test('searching the item types for a parent shows its subtypes, and for a subtyp
 	await expect(row(stub.label)).toHaveCount(0);
 });
 
-test('a parent with subtypes cannot be deleted, and the list of its subtypes shows them', async ({
+test('a parent with subtypes cannot be deleted, and the types list shows them under it', async ({
 	request
 }) => {
 	const parent = await makeType(request, uniqueName('Memorabilia'), {
@@ -164,6 +164,12 @@ test('a parent with subtypes cannot be deleted, and the list of its subtypes sho
 
 	const refused = await request.delete(`/api/v1/node-types/${parent.id}`);
 	expect(refused.status()).toBe(409);
-	const subtypes = await (await request.get(`/api/v1/node-types/${parent.id}/subtypes`)).json();
-	expect((subtypes as { slug: string }[]).map((t) => t.slug)).toEqual([poster.slug]);
+	// The types list says which are its subtypes, as the Item types page reads them.
+	const types = await (
+		await request.get('/api/v1/node-types', { params: { q: poster.slug, limit: 100 } })
+	).json();
+	const under = (types as { slug: string; parent: string | null }[]).filter(
+		(t) => t.parent === parent.slug
+	);
+	expect(under.map((t) => t.slug)).toEqual([poster.slug]);
 });

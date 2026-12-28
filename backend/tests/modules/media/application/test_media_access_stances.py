@@ -8,9 +8,7 @@ from app.modules.media.application.delete_media import DeleteMedia
 from app.modules.media.application.detach_media import DetachMedia
 from app.modules.media.application.get_media import GetMedia
 from app.modules.media.application.list_node_media import ListNodeMedia
-from app.modules.media.application.orphan_media import OrphanMedia
 from app.modules.media.application.permissions import MediaPermission
-from app.modules.media.application.promote_media import PromoteMedia
 from app.modules.media.application.regenerate_thumbnails import RegenerateThumbnails
 from app.modules.media.application.set_media_cover import SetMediaCover
 from app.modules.media.application.stage_media import StageMedia
@@ -32,8 +30,6 @@ STANCES: dict[type[UseCase[Any, Any]], Access] = {
     ClearMediaCover: WRITE,
     DeleteMedia: WRITE,
     DetachMedia: WRITE,
-    OrphanMedia: WRITE,
-    PromoteMedia: WRITE,
     SetMediaCover: WRITE,
     StageMedia: WRITE,
     UpdateMedia: WRITE,
