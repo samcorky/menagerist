@@ -813,9 +813,7 @@
 
 	{#if archived.length > 0}
 		<details class="pt-1" bind:open={removedOpen}>
-			<summary
-				class="cursor-pointer text-xs text-muted-foreground select-none hover:text-foreground"
-			>
+			<summary class="text-xs text-muted-foreground select-none hover:text-foreground">
 				Removed fields ({archived.length})
 			</summary>
 			<div class="mt-2 space-y-1">

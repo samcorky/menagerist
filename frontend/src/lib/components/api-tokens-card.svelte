@@ -494,7 +494,7 @@
 					<legend class="text-sm font-medium">Access</legend>
 					{#each presetsFor(grantable) as key (key)}
 						<label
-							class="flex cursor-pointer items-center gap-3 rounded-xl border px-3 has-[:checked]:border-primary pointer-coarse:min-h-11"
+							class="flex items-center gap-3 rounded-xl border px-3 has-[:checked]:border-primary pointer-coarse:min-h-11"
 						>
 							<input
 								type="radio"

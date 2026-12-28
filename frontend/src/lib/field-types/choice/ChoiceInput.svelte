@@ -78,7 +78,7 @@
 {:else}
 	<Select.Root type="single" value={selected} onValueChange={(v) => onChange(v ?? '')}>
 		<Select.Trigger
-			class="flex h-8 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-2xl border border-transparent bg-input/50 py-1 pr-2.5 pl-2.5 text-left text-sm transition-[color,box-shadow] duration-200 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
+			class="flex h-8 min-w-0 flex-1 items-center justify-between gap-2 rounded-2xl border border-transparent bg-input/50 py-1 pr-2.5 pl-2.5 text-left text-sm transition-[color,box-shadow] duration-200 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
 			aria-label={ariaLabel}
 		>
 			<span class="min-w-0 truncate {selected && stale === null ? '' : 'text-muted-foreground'}">
@@ -94,7 +94,7 @@
 			<Select.Item
 				value=""
 				label="- select -"
-				class="flex min-h-7 cursor-pointer items-center rounded-xl px-2 py-1.5 text-sm text-muted-foreground outline-none data-[highlighted]:bg-muted"
+				class="flex min-h-7 items-center rounded-xl px-2 py-1.5 text-sm text-muted-foreground outline-none data-[highlighted]:bg-muted"
 			>
 				- select -
 			</Select.Item>
@@ -102,7 +102,7 @@
 				<Select.Item
 					value={stale}
 					label={staleLabel}
-					class="flex min-h-7 cursor-pointer items-center rounded-xl px-2 py-1.5 text-sm text-muted-foreground outline-none data-[highlighted]:bg-muted data-[selected]:font-medium"
+					class="flex min-h-7 items-center rounded-xl px-2 py-1.5 text-sm text-muted-foreground outline-none data-[highlighted]:bg-muted data-[selected]:font-medium"
 				>
 					{staleLabel}
 				</Select.Item>
@@ -111,7 +111,7 @@
 				<Select.Item
 					value={option}
 					label={optionLabel(labels, option)}
-					class="flex min-h-7 cursor-pointer items-center rounded-xl px-2 py-1.5 text-sm outline-none data-[highlighted]:bg-muted data-[selected]:font-medium"
+					class="flex min-h-7 items-center rounded-xl px-2 py-1.5 text-sm outline-none data-[highlighted]:bg-muted data-[selected]:font-medium"
 				>
 					{optionLabel(labels, option)}
 				</Select.Item>

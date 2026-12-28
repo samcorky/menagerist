@@ -86,7 +86,7 @@
 			/>
 			<details class="group text-sm" data-testid="forgot-password">
 				<summary
-					class="inline-block cursor-pointer text-muted-foreground underline-offset-4 hover:underline pointer-coarse:py-2"
+					class="inline-block text-muted-foreground underline-offset-4 hover:underline pointer-coarse:py-2"
 				>
 					Forgot your password?
 				</summary>

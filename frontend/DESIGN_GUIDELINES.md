@@ -186,6 +186,8 @@ Menagerist requires a connection; do not queue offline writes or add offline syn
 
 ## 13. Feedback
 
+**Cursor.** Everything that can be pressed shows the hand, whether it looks like a button or not (a card, a row, a menu or list item, a chip, a checkbox and its label, a `summary`), and anything disabled or `aria-disabled` shows the arrow. One rule in `routes/layout.css` sets both; components add no cursor of their own, except ones that mean something else (grab for dragging, help, text), and a test holds them to it.
+
 Give meaningful actions lightweight feedback. Use inline feedback for visible results and field errors; toasts for out-of-view/background completions and Undo. Routine confirmations do not need modals. Toasts announce themselves without taking focus (§20a).
 
 ### 13a. Loading States

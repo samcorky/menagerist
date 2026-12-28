@@ -68,7 +68,7 @@
 		role="switch"
 		aria-checked={checked}
 		aria-label={ariaLabel}
-		class="inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border border-transparent transition-colors focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none {checked
+		class="inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-transparent transition-colors focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none {checked
 			? 'bg-primary'
 			: 'bg-input'}"
 		onclick={() => onChange(checked ? 'false' : 'true')}

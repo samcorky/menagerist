@@ -104,7 +104,7 @@
 		role="button"
 		aria-disabled={disabled}
 		tabindex={disabled ? -1 : 0}
-		class="relative flex cursor-pointer items-center justify-center rounded-xl border-2 border-dashed text-sm transition-colors {tile
+		class="relative flex items-center justify-center rounded-xl border-2 border-dashed text-sm transition-colors {tile
 			? 'h-full min-h-36 w-full flex-col gap-1 rounded-2xl p-2 text-center text-xs'
 			: compact
 				? 'flex-row gap-2 py-2.5 pointer-coarse:min-h-11'
@@ -147,7 +147,7 @@
 			{accept}
 			{disabled}
 			tabindex="-1"
-			class="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+			class="absolute inset-0 h-full w-full opacity-0"
 			onchange={handleFileInput}
 		/>
 	</div>

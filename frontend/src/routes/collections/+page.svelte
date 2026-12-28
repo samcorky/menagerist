@@ -547,7 +547,7 @@
 				<div role="radiogroup" aria-label="Kind of collection" class="grid gap-2 sm:grid-cols-2">
 					{#each kinds as option (option.value)}
 						<label
-							class="flex cursor-pointer items-start gap-3 rounded-md border border-input p-3 has-checked:border-primary has-checked:bg-accent/40 has-focus-visible:ring-1 has-focus-visible:ring-ring pointer-coarse:min-h-11"
+							class="flex items-start gap-3 rounded-md border border-input p-3 has-checked:border-primary has-checked:bg-accent/40 has-focus-visible:ring-1 has-focus-visible:ring-ring pointer-coarse:min-h-11"
 						>
 							<input
 								type="radio"
