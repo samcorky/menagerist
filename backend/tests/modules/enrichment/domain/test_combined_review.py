@@ -307,6 +307,8 @@ def test_a_source_offers_one_value_for_a_field() -> None:
 
     row = _row(review, "name")
     assert [(o.source_field, o.value) for o in row.offers] == [("title", "One")]
+    # The other is listed as not placed, so it can still be sent elsewhere.
+    assert [(f.source_field, f.target) for f in review.unmapped] == [("name", None)]
 
 
 def test_a_place_still_to_be_looked_up_waits_with_its_field() -> None:

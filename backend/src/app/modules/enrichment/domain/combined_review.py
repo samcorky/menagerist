@@ -281,7 +281,8 @@ def combine(
             source.record, source.mapping, item, source.hashes, source.names
         )
         for row in placed:
-            if row.target is None or row.converted is None:
+            if row.target is None or row.converted is None or row.target in taken:
+                # A field another of the source's fields already fills is not placed.
                 unmapped.append(
                     SourceField(
                         provider=source.provider,
@@ -289,10 +290,10 @@ def combine(
                         value=row.value,
                         options=row.options,
                         new_kinds=row.new_kinds,
-                        target=row.target,
+                        target=None if row.target in taken else row.target,
                     )
                 )
-            elif row.target not in taken:
+            else:
                 taken.add(row.target)
                 placed_fields.append(
                     SourceField(
