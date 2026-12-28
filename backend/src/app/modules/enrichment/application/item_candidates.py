@@ -2,7 +2,7 @@
 
 Every screen that finds a record to link an item to goes through this, so they offer
 the same records: the item page's possible matches (`FindPossibleMatches`) and the
-search in the find and link dialogs (`SearchCandidates`).
+search in the find and link dialogs (`ListSourceRecords` for an item).
 """
 
 from dataclasses import dataclass

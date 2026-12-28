@@ -2,12 +2,17 @@ import uuid
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, Final
 
+from app.modules.enrichment.application.item_candidates import ItemCandidates
 from app.modules.enrichment.application.look_up_records import (
     MAX_TEXT_LENGTH,
     LookedUpRecord,
     looked_up,
 )
 from app.modules.enrichment.application.permissions import EnrichmentPermission
+from app.modules.enrichment.application.type_sources import kind_for_item
+
+# Needed at runtime: the CQRS signature test evaluates __init__ annotations.
+from app.modules.enrichment.ports.item_types import ItemTypes  # noqa: TC001
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.enrichment.ports.provider_settings import ProviderSettings  # noqa: TC001
@@ -37,6 +42,8 @@ class ListSourceRecordsQuery:
     text: str
     after: Cursor | None = None
     limit: int = MAX_RECORDS_PER_PAGE
+    # The item a record is being found for, which applies its rules.
+    item_id: uuid.UUID | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -57,6 +64,11 @@ class ListSourceRecords(
     order is the source's own, so the cursor holds the source's position. Each record
     says which of the person's items are already matched to it. Nothing is created or
     linked, and a source that is off, or a kind it does not have, is not found.
+
+    For an item (`item_id`), the kind must be the one its type uses at the source, and
+    what may be offered is decided as on the item page (`ItemCandidates`): a record
+    ruled out for the item, or stating an id that contradicts its links, is left out.
+    The cursor still counts the source's own positions, so a page can hold fewer.
     """
 
     access: ClassVar[Access] = Content(EnrichmentPermission.SOURCE_READ)
@@ -67,10 +79,12 @@ class ListSourceRecords(
         guard: AccessGuard,
         registry: ProviderRegistry,
         settings: ProviderSettings,
+        item_types: ItemTypes,
     ) -> None:
         super().__init__(repos, guard)
         self._registry = registry
         self._settings = settings
+        self._item_types = item_types
 
     async def _handle(
         self, query: ListSourceRecordsQuery, actor: Actor
@@ -83,6 +97,14 @@ class ListSourceRecords(
         if position > MAX_POSITION:
             msg = f"A source can be paged at most {MAX_POSITION} records in."
             raise ValidationError(msg)
+        scope = self.scope(actor)
+        if query.item_id is not None:
+            kind = await kind_for_item(
+                self._repos, self._item_types, query.item_id, query.provider, scope
+            )
+            if kind != query.kind:
+                msg = f"This item's type looks for '{kind}' at '{query.provider}'."
+                raise ValidationError(msg)
         enabled = {p.info.key: p for p in await self._registry.enabled(self._settings)}
         provider = enabled.get(query.provider)
         if provider is None or provider.info.kind(query.kind) is None:
@@ -92,7 +114,9 @@ class ListSourceRecords(
         # One more than the page, to tell the last page from a full one.
         found = await provider.search(query.kind, text, limit=size + 1, offset=position)
         shown = found[:size]
-        scope = self.scope(actor)
+        if query.item_id is not None:
+            context = await ItemCandidates.load(self._repos, query.item_id, scope)
+            shown = await context.offerable(provider, query.kind, shown)
         records = await looked_up(
             self._repos, provider.info.key, query.kind, shown, scope
         )

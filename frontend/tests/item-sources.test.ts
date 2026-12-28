@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type {
 	CombinedReviewResponse,
 	EnrichNowResponse,
-	ItemSourceResponse
+	ItemSourceResponse,
+	LookupRecordResponse
 } from '$lib/api/client';
 import {
+	foundFor,
 	actionsFor,
 	canCombine,
 	gaveFields,
@@ -420,5 +422,25 @@ describe('sourceSteps', () => {
 			'Choose each field from every linked source',
 			'Search your other sources by name'
 		]);
+	});
+});
+
+describe('foundFor', () => {
+	const record = (item_ids: string[]): LookupRecordResponse => ({
+		external_id: 'm1',
+		title: 'The Matrix',
+		details: [],
+		image_url: null,
+		url: null,
+		item_ids,
+		edition_item_ids: [],
+		agrees: ''
+	});
+
+	it('counts the other items matched to each record, not the one being searched for', () => {
+		const found = foundFor('mine', [record(['mine', 'copy']), record([])]);
+
+		expect(found.map(({ otherItems }) => otherItems)).toEqual([1, 0]);
+		expect(found[0].record.external_id).toBe('m1');
 	});
 });

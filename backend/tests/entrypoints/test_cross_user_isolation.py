@@ -342,12 +342,13 @@ ALLOWED: dict[Route, str] = {
     ),
     ("POST", "/api/v1/enrichment/lookup"): (
         "reads only the caller's own type sources and links, through the content "
-        + "scope, and asks outside sources for public records; two-person use case "
-        + "and router tests"
+        + "scope, and asks outside sources for public records; an `item_id` in the "
+        + "body is checked in the foreign-item test below"
     ),
     ("POST", "/api/v1/enrichment/sources/{provider}/kinds/{kind}/search"): (
         "reads only the caller's own links, through the content scope, and asks an "
-        + "outside source for public records; two-person use case tests"
+        + "outside source for public records; an `item_id` in the body is checked in "
+        + "the foreign-item test below"
     ),
     (
         "POST",
@@ -719,9 +720,7 @@ BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
     "PromoteExtraSchemaFieldRequest": lambda s: {"json": {"node_type_id": s.film}},
     "ParentChangeRequest": lambda s: {"json": {"parent": None}},
     "SetTypeSourcesRequest": lambda s: {"json": {"sources": []}},
-    "SearchSourceRequest": lambda s: {"json": {"provider": "films", "text": "matrix"}},
     "LinkItemRequest": lambda s: {"json": {"external_id": "m1"}},
-    "PossibleMatchesRequest": lambda s: {"json": {"text": "Alien"}},
     "RejectMatchRequest": lambda s: {
         "json": {"provider": "films", "external_id": "m2", "title": "Reloaded"}
     },
@@ -971,10 +970,8 @@ POSITIVE_PREP: dict[Route, Callable[[World], None]] = {
     **{
         route: lambda w: w.turn_on_films()
         for route in (
-            ("POST", "/api/v1/enrichment/items/{item_id}/search"),
             ("PUT", "/api/v1/enrichment/items/{item_id}/links/{provider}"),
             ("POST", "/api/v1/enrichment/items/{item_id}/rejections"),
-            ("POST", "/api/v1/enrichment/items/{item_id}/possibilities"),
             ("POST", "/api/v1/enrichment/items/{item_id}/pictures"),
             ("POST", "/api/v1/enrichment/items/{item_id}/pictures/refresh"),
             ("POST", "/api/v1/enrichment/items/{item_id}/review"),
@@ -2310,6 +2307,34 @@ def test_searching_with_a_foreign_collection_reads_like_an_unknown_one(
     assert [h["ref"] for h in owner.json()["results"] if h["in_collection"]] == [
         seed.item
     ]
+
+
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        ("/api/v1/enrichment/lookup", {"text": "Xenomorph"}),
+        (
+            "/api/v1/enrichment/sources/films/kinds/movie/search",
+            {"text": "Xenomorph"},
+        ),
+    ],
+)
+def test_finding_records_for_a_foreign_item_reads_like_an_unknown_one(
+    world: World, path: str, body: dict[str, str]
+) -> None:
+    """B gets the 404 of a missing item; A finds the source's record for it."""
+    seed = world.seed()
+    world.turn_on_films()
+
+    bob = world.act_as(BOB)
+    response = bob.post(path, json={**body, "item_id": seed.item})
+    unknown = bob.post(path, json={**body, "item_id": str(uuid.uuid7())})
+
+    assert response.status_code == 404, response.text
+    assert _shape(response) == _shape(unknown)
+    owner = world.act_as(ALICE).post(path, json={**body, "item_id": seed.item})
+    assert owner.status_code == 200, owner.text
+    assert "m1" in owner.text
 
 
 def _found(client: TestClient, text: str) -> set[tuple[str, str]]:

@@ -1,6 +1,6 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { ownedData, uniqueName } from './helpers';
+import { ownedData, SOURCE_SEARCH, sourcePage, uniqueName } from './helpers';
 
 /**
  * A name alone cannot settle a match, so the item's Sources card offers the records that share it
@@ -49,7 +49,7 @@ async function withPossibleMatches(
 			]
 		})
 	);
-	await page.route('**/enrichment/items/*/possibilities', (route) =>
+	await page.route('**/enrichment/lookup', (route) =>
 		route.fulfill({
 			json: [
 				{
@@ -94,10 +94,8 @@ test('the arrow key goes to the results in the dialog, not the possible matches 
 	request
 }) => {
 	await withPossibleMatches(page, request);
-	await page.route('**/enrichment/items/*/search', (route) =>
-		route.fulfill({
-			json: { records: [{ record: record('21', 'Acting'), other_items: 0 }], has_more: false }
-		})
+	await page.route(SOURCE_SEARCH, (route) =>
+		route.fulfill({ json: sourcePage([{ record: record('21', 'Acting') }]) })
 	);
 	const section = page.getByRole('region', { name: 'Possible matches at TMDB' });
 	await expect(section.getByRole('button', { name: /^Link Dimitri Andreas/ })).toHaveCount(2);

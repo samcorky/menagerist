@@ -1,6 +1,6 @@
 import { test, expect, type APIRequestContext, type Page } from './fixtures';
 import { coverOf, mediaOf, setOwnCover } from './examples-helpers';
-import { ownedData, uniqueName } from './helpers';
+import { ownedData, SOURCE_SEARCH, sourcePage, uniqueName } from './helpers';
 
 /** Duplicating an item makes a new item with its own history; extras are opt-in. */
 const { makeItem, makeCollection, addToCollection, cleanUp } = ownedData();
@@ -252,9 +252,7 @@ test('duplicating as a type with sources says what you have and looks for the co
 			]
 		})
 	);
-	await page.route('**/enrichment/items/*/search', (route) =>
-		route.fulfill({ json: { records: [], has_more: false } })
-	);
+	await page.route(SOURCE_SEARCH, (route) => route.fulfill({ json: sourcePage([]) }));
 
 	const dialog = await openAs(page, item.id, person.label);
 	await expect(

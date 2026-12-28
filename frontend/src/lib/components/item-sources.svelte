@@ -13,7 +13,7 @@
 	import {
 		linkItemToRecord,
 		compareItemSources,
-		findPossibleMatches,
+		lookUpRecords,
 		listItemSources,
 		suggestItemMatches,
 		takeBackSourceField,
@@ -232,7 +232,7 @@
 	async function findPossible() {
 		const id = nodeId;
 		lookingForPossible = true;
-		const result = await findPossibleMatches({ path: { item_id: id }, body: { text: nodeName } });
+		const result = await lookUpRecords({ body: { text: nodeName, item_id: id } });
 		if (id !== nodeId) return;
 		lookingForPossible = false;
 		if (result.error || !result.data) {

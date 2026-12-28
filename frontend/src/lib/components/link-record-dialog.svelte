@@ -12,10 +12,9 @@
 		listRejectedMatches,
 		lookUpSourceRecord,
 		restoreMatch,
-		searchItemCandidates,
+		searchSourceRecords,
 		suggestItemMatches,
 		type CandidateResponse,
-		type FoundCandidateResponse,
 		type ItemSourceLinkResponse,
 		type ItemSourceResponse,
 		type RejectedMatchResponse
@@ -28,7 +27,14 @@
 	import CandidateList from '$lib/components/candidate-list.svelte';
 	import SourceRecordCard from '$lib/components/source-record-card.svelte';
 	import { ruleOutRecord } from '$lib/rule-out';
-	import { recognised, searchLabel, searchStart } from '$lib/item-sources';
+	import {
+		foundFor,
+		recognised,
+		SEARCH_PAGE,
+		searchLabel,
+		searchStart,
+		type FoundForItem
+	} from '$lib/item-sources';
 
 	// Find the record at a source that an item is, and remember the match. The search starts from
 	// the item's name; picking a result links it. Nothing on the item changes.
@@ -57,9 +63,10 @@
 	} = $props();
 
 	let text = $state('');
-	let results = $state<FoundCandidateResponse[] | null>(null);
-	// Whether the source has more after the results shown, and a page of them being read.
-	let hasMore = $state(false);
+	let results = $state<FoundForItem[] | null>(null);
+	// Where the source's next page starts, while it has more, and a page of them being read.
+	let nextCursor = $state<string | null>(null);
+	const hasMore = $derived(nextCursor !== null);
 	let loadingMore = $state(false);
 	// The record a shared id says is the same as the item's other links (#1107).
 	let same = $state<CandidateResponse | null>(null);
@@ -94,7 +101,7 @@
 			text = lastSearched[rememberKey()] ?? searchStart(itemName);
 			picked = null;
 			results = null;
-			hasMore = false;
+			nextCursor = null;
 			failure = null;
 			if (text) void search();
 			ruledOut = [];
@@ -155,32 +162,33 @@
 		searching = true;
 		loadingMore = false;
 		failure = null;
-		const result = await searchItemCandidates({
-			path: { item_id: itemId },
-			body: { provider: source.provider, text: query }
+		const result = await searchSourceRecords({
+			path: { provider: source.provider, kind: source.kind },
+			body: { text: query, item_id: itemId, limit: SEARCH_PAGE }
 		});
 		if (mine !== requestId) return;
 		searching = false;
 		if (result.error || !result.data) {
 			results = null;
-			hasMore = false;
+			nextCursor = null;
 			failure = networkAwareError(result).description ?? "Couldn't search just now.";
 			return;
 		}
-		results = result.data.records;
-		hasMore = result.data.has_more;
+		results = foundFor(itemId, result.data.items);
+		nextCursor = result.data.next_cursor ?? null;
 	}
 
 	/** The page after the ones shown, added below them. */
 	async function showMore() {
 		const query = lastSearched[rememberKey()];
-		if (!query || !results || loadingMore) return;
+		const cursor = nextCursor;
+		if (!query || !results || !cursor || loadingMore) return;
 		const mine = requestId;
 		const shown = results;
 		loadingMore = true;
-		const result = await searchItemCandidates({
-			path: { item_id: itemId },
-			body: { provider: source.provider, text: query, offset: shown.length }
+		const result = await searchSourceRecords({
+			path: { provider: source.provider, kind: source.kind },
+			body: { text: query, item_id: itemId, cursor, limit: SEARCH_PAGE }
 		});
 		// A newer search has replaced these results, so this page no longer belongs to them.
 		if (mine !== requestId) return;
@@ -192,9 +200,9 @@
 		const have = new Set(shown.map((found) => found.record.external_id));
 		results = [
 			...shown,
-			...result.data.records.filter((found) => !have.has(found.record.external_id))
+			...foundFor(itemId, result.data.items).filter((found) => !have.has(found.record.external_id))
 		];
-		hasMore = result.data.has_more;
+		nextCursor = result.data.next_cursor ?? null;
 	}
 
 	/** Choosing a record to link opens a short look at it first; choosing one to enrich goes on. */
@@ -263,9 +271,9 @@
 	}
 </script>
 
-{#snippet choices(found: { record: CandidateResponse; other_items?: number }[])}
+{#snippet choices(found: FoundForItem[])}
 	<CandidateList
-		records={found.map(({ record, other_items }) => ({ record, otherItems: other_items ?? 0 }))}
+		records={found}
 		source={source.provider_label}
 		linkWord={choiceWord}
 		disabled={linking !== null}
@@ -361,7 +369,7 @@
 				{#if same}
 					<section aria-label="Same record as your other links" class="mb-4 space-y-1.5">
 						<h3 class="text-sm font-medium">Same record as your other links</h3>
-						{@render choices([{ record: same }])}
+						{@render choices([{ record: same, otherItems: 0 }])}
 					</section>
 				{/if}
 				{#if failure}

@@ -359,6 +359,19 @@ def _set_up_films(client: TestClient) -> None:
     _put(client, [{"provider": "films", "kind": "movie"}])
 
 
+def _find(
+    client: TestClient,
+    provider: str = "films",
+    text: str = "matrix",
+    kind: str = "movie",
+) -> Response:
+    """Search a source for records that could be the item."""
+    return client.post(
+        f"/api/v1/enrichment/sources/{provider}/kinds/{kind}/search",
+        json={"text": text, "item_id": str(ITEM)},
+    )
+
+
 def test_an_item_is_searched_linked_and_unlinked_through_the_routes(
     films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
 ) -> None:
@@ -366,10 +379,7 @@ def test_an_item_is_searched_linked_and_unlinked_through_the_routes(
     client = _sources_client(["films"], films, books)
     _set_up_films(client)
 
-    found = client.post(
-        f"/api/v1/enrichment/items/{ITEM}/search",
-        json={"provider": "films", "text": "matrix"},
-    )
+    found = _find(client)
     linked = client.put(
         f"/api/v1/enrichment/items/{ITEM}/links/films", json={"external_id": "m1"}
     )
@@ -377,7 +387,7 @@ def test_an_item_is_searched_linked_and_unlinked_through_the_routes(
     unlinked = client.delete(f"/api/v1/enrichment/items/{ITEM}/links/films")
     again = client.delete(f"/api/v1/enrichment/items/{ITEM}/links/films")
 
-    assert [c["record"]["external_id"] for c in found.json()["records"]] == ["m1", "m2"]
+    assert [c["external_id"] for c in found.json()["items"]] == ["m1", "m2"]
     assert linked.status_code == 200
     assert (linked.json()["external_id"], linked.json()["kind"]) == ("m1", "movie")
     assert offered[0]["link"]["external_id"] == "m1"
@@ -394,12 +404,9 @@ def test_a_result_with_a_picture_says_where_to_load_it(
     client = _sources_client(["films"], films, books)
     _set_up_films(client)
 
-    found = client.post(
-        f"/api/v1/enrichment/items/{ITEM}/search",
-        json={"provider": "films", "text": "matrix"},
-    ).json()["records"]
+    found = _find(client).json()["items"]
 
-    assert [c["record"]["image_url"] for c in found] == [
+    assert [c["image_url"] for c in found] == [
         "/api/v1/enrichment/sources/films/images/m1",
         None,
     ]
@@ -445,17 +452,18 @@ def test_the_errors_of_the_flow_are_problems_with_the_right_status(
     """Blank text, an unused or off source, a missing record and a repeat link."""
     client = _sources_client(["films"], films, books)
     _set_up_films(client)
-    search = f"/api/v1/enrichment/items/{ITEM}/search"
     link = f"/api/v1/enrichment/items/{ITEM}/links/films"
 
-    blank = client.post(search, json={"provider": "films", "text": " "})
-    unused = client.post(search, json={"provider": "books", "text": "dune"})
+    blank = _find(client, text=" ")
+    unused = _find(client, "books", "dune", "book")
+    wrong_kind = _find(client, kind="person")
     missing = client.put(link, json={"external_id": "nope"})
     client.put(link, json={"external_id": "m1"})
     repeat = client.put(link, json={"external_id": "m1"})
 
     assert blank.status_code == 400
     assert unused.status_code == 400
+    assert wrong_kind.status_code == 400
     assert missing.status_code == 404
     assert repeat.status_code == 409
     assert repeat.headers["content-type"].startswith("application/problem+json")
@@ -468,13 +476,10 @@ def test_a_source_that_is_off_cannot_be_searched_but_can_be_unlinked(
     client = _sources_client([], films, books)
     _set_up_films(client)
 
-    searched = client.post(
-        f"/api/v1/enrichment/items/{ITEM}/search",
-        json={"provider": "films", "text": "matrix"},
-    )
+    searched = _find(client)
     unlinked = client.delete(f"/api/v1/enrichment/items/{ITEM}/links/films")
 
-    assert searched.status_code == 409
+    assert searched.status_code == 404
     assert unlinked.status_code == 204
     assert films.calls == 0
 
@@ -490,12 +495,7 @@ def test_another_persons_item_is_not_found_for_search_link_and_unlink(
     app.dependency_overrides[get_current_actor] = lambda: bob
     base = f"/api/v1/enrichment/items/{ITEM}"
 
-    assert (
-        client.post(
-            f"{base}/search", json={"provider": "films", "text": "x"}
-        ).status_code
-        == 404
-    )
+    assert _find(client, text="x").status_code == 404
     assert (
         client.put(f"{base}/links/films", json={"external_id": "m1"}).status_code == 404
     )
@@ -771,12 +771,9 @@ def test_a_result_says_where_the_record_lives_at_its_source(
     client = _sources_client(["films"], films, books)
     _set_up_films(client)
 
-    found = client.post(
-        f"/api/v1/enrichment/items/{ITEM}/search",
-        json={"provider": "films", "text": "matrix"},
-    ).json()["records"]
+    found = _find(client).json()["items"]
 
-    assert [c["record"]["url"] for c in found] == [None, None]
+    assert [c["url"] for c in found] == [None, None]
 
 
 def test_a_lookup_can_name_the_kinds_to_look_in(
@@ -795,6 +792,32 @@ def test_a_lookup_can_name_the_kinds_to_look_in(
     [group] = response.json()
     assert (group["kind"], group["type_ids"]) == ("person", [])
     assert [r["title"] for r in group["records"]] == ["Keanu Reeves"]
+
+
+def test_a_lookup_for_an_item_offers_its_possible_matches(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Only its type's sources are asked; an item and named kinds do not mix."""
+    client = _sources_client(["films", "books"], films, books)
+    _set_up_films(client)
+
+    response = client.post(
+        "/api/v1/enrichment/lookup", json={"text": "matrix", "item_id": str(ITEM)}
+    )
+    both = client.post(
+        "/api/v1/enrichment/lookup",
+        json={
+            "text": "matrix",
+            "item_id": str(ITEM),
+            "kinds": [{"provider": "films", "kind": "movie"}],
+        },
+    )
+
+    assert response.status_code == 200
+    [group] = response.json()
+    assert group["provider"] == "films"
+    assert [r["external_id"] for r in group["records"]] == ["m1", "m2"]
+    assert both.status_code == 422
 
 
 def test_a_lookup_result_carries_the_address_of_its_record(

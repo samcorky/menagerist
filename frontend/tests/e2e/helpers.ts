@@ -449,3 +449,30 @@ export async function createUserViaApi(
 export function asUser(browser: Browser, user: E2EUser): Promise<SignedInUser> {
 	return openSession(browser, user.baseURL, user.session);
 }
+
+/** Where the app searches one source, for an item or not. */
+export const SOURCE_SEARCH = '**/enrichment/sources/*/kinds/*/search';
+
+/**
+ * A page of a source search as the API answers it. Each record is matched to `others` of the
+ * person's other items, and `next` is the cursor of the page after, while there is one.
+ */
+export function sourcePage(
+	found: { record: Record<string, unknown>; others?: number }[],
+	next: string | null = null
+) {
+	return {
+		items: found.map(({ record, others = 0 }) => ({
+			link_detail: null,
+			edition_item_ids: [],
+			agrees: '',
+			...record,
+			item_ids: Array.from(
+				{ length: others },
+				(_, n) => `0195c0de-0000-7000-8000-${String(n).padStart(12, '0')}`
+			)
+		})),
+		next_cursor: next,
+		type_ids: []
+	};
+}

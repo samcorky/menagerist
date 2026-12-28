@@ -1,9 +1,9 @@
 import uuid
 from datetime import datetime
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, Self
 
-from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt
+from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, model_validator
 
 from app.modules.enrichment.application.apply_all_sources import (
     AcceptedPicture,
@@ -38,11 +38,6 @@ from app.modules.enrichment.application.review_all_sources import (
 from app.modules.enrichment.application.review_item import ReviewItemQuery
 from app.modules.enrichment.application.save_source_picture import (
     SaveSourcePictureCommand,
-)
-from app.modules.enrichment.application.search_candidates import (
-    CandidatePage,
-    FoundCandidate,
-    SearchCandidatesQuery,
 )
 from app.modules.enrichment.application.set_type_sources import (
     SetTypeSourcesCommand,
@@ -354,20 +349,6 @@ class RejectedMatchResponse(BaseModel):
         )
 
 
-class PossibleMatchesRequest(RequestModel):
-    """What to look for at the sources an item is not matched at."""
-
-    model_config = ConfigDict(
-        extra="forbid", json_schema_extra={"examples": [{"text": "Dimitri Andreas"}]}
-    )
-
-    text: str = Field(description="The name to search for, usually the item's.")
-
-    def to_query(self, item_id: uuid.UUID) -> FindPossibleMatchesQuery:
-        """Convert to the application query."""
-        return FindPossibleMatchesQuery(item_id=item_id, text=self.text)
-
-
 class RejectMatchRequest(RequestModel):
     """A record at a source that is not the item."""
 
@@ -462,34 +443,6 @@ CANDIDATE_EXAMPLE: dict[str, Any] = {
 }
 
 
-class SearchSourceRequest(RequestModel):
-    """What to look for at a source."""
-
-    model_config = ConfigDict(
-        extra="forbid",
-        json_schema_extra={"examples": [{"provider": "tmdb", "text": "the matrix"}]},
-    )
-
-    provider: str = Field(description="Key of the source to search.")
-    text: str = Field(
-        description="What to look for: a title, a name, or a barcode or ISBN."
-    )
-    offset: int = Field(
-        default=0,
-        ge=0,
-        description="How many results to skip, to read the page after those shown.",
-    )
-
-    def to_query(self, item_id: uuid.UUID) -> SearchCandidatesQuery:
-        """Convert to the application query."""
-        return SearchCandidatesQuery(
-            item_id=item_id,
-            provider=self.provider,
-            text=self.text,
-            offset=self.offset,
-        )
-
-
 class CandidateResponse(BaseModel):
     """One record a source offers as a match."""
 
@@ -528,62 +481,6 @@ class CandidateResponse(BaseModel):
                 if candidate.image is None
                 else f"{IMAGE_PATH}/{provider}/images/{candidate.image}"
             ),
-        )
-
-
-class FoundCandidateResponse(BaseModel):
-    """A search result, with how many of the person's other items it is matched to."""
-
-    model_config = ConfigDict(
-        json_schema_extra={
-            "examples": [{"record": CANDIDATE_EXAMPLE, "other_items": 1}]
-        }
-    )
-
-    record: CandidateResponse = Field(description="The record the source offers.")
-    other_items: int = Field(
-        description="How many other items of yours are already matched to this record.",
-    )
-
-    @classmethod
-    def from_found(cls, found: FoundCandidate, provider: str) -> FoundCandidateResponse:
-        """Build from a search result offered by `provider`."""
-        return cls(
-            record=CandidateResponse.from_domain(found.candidate, provider),
-            other_items=found.other_items,
-        )
-
-
-class CandidatePageResponse(BaseModel):
-    """One page of search results."""
-
-    model_config = ConfigDict(
-        json_schema_extra={
-            "examples": [
-                {
-                    "records": [{"record": CANDIDATE_EXAMPLE, "other_items": 0}],
-                    "has_more": False,
-                }
-            ]
-        }
-    )
-
-    records: list[FoundCandidateResponse] = Field(
-        description="The results on this page, best match first."
-    )
-    has_more: bool = Field(
-        description="Whether the source has more results after this page."
-    )
-
-    @classmethod
-    def from_domain(cls, page: CandidatePage, provider: str) -> CandidatePageResponse:
-        """Build from a page of results offered by `provider`."""
-        return cls(
-            records=[
-                FoundCandidateResponse.from_found(found, provider)
-                for found in page.records
-            ],
-            has_more=page.has_more,
         )
 
 
@@ -647,9 +544,30 @@ class LookUpRequest(RequestModel):
         description=(
             "The source and kind pairs to look in, such as films and film collections "
             + "at TMDB, whether or not an item type uses them. Without it, the kinds "
-            + "the person's item types use."
+            + "the person's item types use. Not with `item_id`."
         ),
     )
+    item_id: uuid.UUID | None = Field(
+        default=None,
+        description="The item the records may be, usually found by its name. Then "
+        + "only the sources of its type it is not linked at are asked, records ruled "
+        + "out for it or stating an id that contradicts its links are left out, and a "
+        + "record another source backs says so in `agrees`.",
+    )
+
+    @model_validator(mode="after")
+    def _kinds_or_item(self) -> Self:
+        """An item decides the kinds to look in itself."""
+        if self.item_id is not None and self.kinds is not None:
+            msg = "Give `kinds` or `item_id`, not both."
+            raise ValueError(msg)
+        return self
+
+    def to_item_query(self) -> FindPossibleMatchesQuery | None:
+        """The query for an item's possible matches, when an item is given."""
+        if self.item_id is None:
+            return None
+        return FindPossibleMatchesQuery(item_id=self.item_id, text=self.text)
 
     def to_query(self) -> LookUpRecordsQuery:
         """Convert to the application query."""
@@ -1909,6 +1827,13 @@ class SourceSearchRequest(RequestModel):
         description="Most records to return on this page.",
     )
 
+    item_id: uuid.UUID | None = Field(
+        default=None,
+        description="The item a record is being found for. The kind must be the one "
+        + "its type uses at the source; records ruled out for it, or stating an id "
+        + "that contradicts its links, are left out, so a page can hold fewer.",
+    )
+
     def to_query(self, provider: str, kind: str) -> ListSourceRecordsQuery:
         """Convert to the application query.
 
@@ -1921,6 +1846,7 @@ class SourceSearchRequest(RequestModel):
             text=self.text,
             after=None if self.cursor is None else decode_cursor(self.cursor),
             limit=self.limit,
+            item_id=self.item_id,
         )
 
 

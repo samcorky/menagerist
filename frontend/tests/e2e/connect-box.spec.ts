@@ -1,5 +1,5 @@
 import { test, expect, type APIRequestContext, type Page } from './fixtures';
-import { ownedData, uniqueName } from './helpers';
+import { ownedData, SOURCE_SEARCH, sourcePage, uniqueName } from './helpers';
 
 /** The connect box on an item's page (#1041, #1052). */
 const { makeItem, makeItemType, cleanUp } = ownedData();
@@ -265,17 +265,12 @@ test('a newly created item is found at its sources, linked and filled in (#1149)
 	await page.route('**/enrichment/items/*/sources', (route) =>
 		route.fulfill({ json: [source('wikidata', 'Wikidata'), source('tmdb', 'TMDB')] })
 	);
-	await page.route('**/enrichment/items/*/search', async (route) => {
-		const body = route.request().postDataJSON() as { provider: string };
-		searched.push(body);
+	await page.route(SOURCE_SEARCH, async (route) => {
+		const provider = route.request().url().split('/sources/')[1].split('/')[0];
+		searched.push(route.request().postDataJSON());
 		await searchHeld;
 		return route.fulfill({
-			json: {
-				records: [
-					{ record: record(`${body.provider}-1`, `${name} at ${body.provider}`), other_items: 0 }
-				],
-				has_more: false
-			}
+			json: sourcePage([{ record: record(`${provider}-1`, `${name} at ${provider}`) }])
 		});
 	});
 	await page.route('**/enrichment/items/*/links/*', async (route) => {
@@ -428,15 +423,12 @@ test('finding a new item at its sources offers Not a match, Link and enrich, and
 			json: [source('tmdb', 'TMDB', enrichedYet), source('wikidata', 'Wikidata', enrichedYet)]
 		})
 	);
-	await page.route('**/enrichment/items/*/search', (route) =>
+	await page.route(SOURCE_SEARCH, (route) =>
 		route.fulfill({
-			json: {
-				records: [
-					{ record: record('tmdb-1', name), other_items: 2 },
-					{ record: record('tmdb-2', `${name} Jr`), other_items: 0 }
-				],
-				has_more: false
-			}
+			json: sourcePage([
+				{ record: record('tmdb-1', name), others: 2 },
+				{ record: record('tmdb-2', `${name} Jr`) }
+			])
 		})
 	);
 	await page.route('**/enrichment/items/*/rejections', (route) => {

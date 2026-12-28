@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './fixtures';
-import { ownedData, uniqueName } from './helpers';
+import { ownedData, SOURCE_SEARCH, sourcePage, uniqueName } from './helpers';
 
 /**
  * An item linked at one source is offered its records at the type's others (#1103). The sources
@@ -83,23 +83,19 @@ async function open(
 
 /** Match the item at TMDB through the search, which then looks for it at the other sources. */
 async function linkFirst(page: Page, card: ReturnType<Page['getByTestId']>) {
-	await page.route('**/enrichment/items/*/search', (route) =>
+	await page.route(SOURCE_SEARCH, (route) =>
 		route.fulfill({
-			json: {
-				records: [
-					{
-						record: {
-							external_id: '5576',
-							title: 'Val Kilmer',
-							details: [],
-							image_url: null,
-							url: null
-						},
-						other_items: 0
+			json: sourcePage([
+				{
+					record: {
+						external_id: '5576',
+						title: 'Val Kilmer',
+						details: [],
+						image_url: null,
+						url: null
 					}
-				],
-				has_more: false
-			}
+				}
+			])
 		})
 	);
 	await card.getByRole('button', { name: 'Link to a record at TMDB' }).click();

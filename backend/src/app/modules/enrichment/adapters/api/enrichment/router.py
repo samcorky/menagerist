@@ -35,7 +35,6 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_review_all_sources_use_case,
     get_review_item_use_case,
     get_save_source_picture_use_case,
-    get_search_candidates_use_case,
     get_set_type_sources_use_case,
     get_suggest_item_matches_use_case,
     get_take_back_field_use_case,
@@ -44,7 +43,6 @@ from app.modules.enrichment.adapters.api.dependencies import (
 from app.modules.enrichment.adapters.api.enrichment.schemas import (
     APPLY_COMPARISON_EXAMPLE,
     APPLY_EXAMPLE,
-    CANDIDATE_EXAMPLE,
     COMBINED_REVIEW_EXAMPLE,
     ENRICH_NOW_EXAMPLE,
     ITEM_SOURCE_EXAMPLE,
@@ -59,7 +57,6 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     ApplyComparisonResponse,
     ApplyReviewRequest,
     ApplyReviewResponse,
-    CandidatePageResponse,
     ClearedCacheResponse,
     CombinedReviewRequest,
     CombinedReviewResponse,
@@ -70,14 +67,12 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     LinkItemRequest,
     LookupGroupResponse,
     LookUpRequest,
-    PossibleMatchesRequest,
     RejectedMatchResponse,
     RejectMatchRequest,
     ReviewRequest,
     ReviewResponse,
     SavedSourcePictureResponse,
     SaveSourcePictureRequest,
-    SearchSourceRequest,
     SetTypeSourcesRequest,
     SourceCreditResponse,
     SourceRecordResponse,
@@ -142,7 +137,6 @@ from app.modules.enrichment.application.restore_match import (
 from app.modules.enrichment.application.review_all_sources import ReviewAllSources
 from app.modules.enrichment.application.review_item import ReviewItem
 from app.modules.enrichment.application.save_source_picture import SaveSourcePicture
-from app.modules.enrichment.application.search_candidates import SearchCandidates
 from app.modules.enrichment.application.set_type_sources import SetTypeSources
 from app.modules.enrichment.application.suggest_item_matches import (
     SuggestItemMatches,
@@ -419,65 +413,21 @@ async def list_item_sources(
 
 
 @router.post(
-    "/items/{item_id}/search",
-    response_model=CandidatePageResponse,
-    operation_id="search_item_candidates",
-    responses={
-        200: {
-            "content": {
-                "application/json": {
-                    "example": {
-                        "records": [{"record": CANDIDATE_EXAMPLE, "other_items": 0}],
-                        "has_more": False,
-                    }
-                }
-            }
-        },
-        **error_response(
-            ItemNotFoundError, detail=f"Item {_TYPE_ID_EXAMPLE} not found"
-        ),
-        **error_response(
-            SourceNotUsedError,
-            detail="This item is not set up to be enriched from 'tmdb'.",
-        ),
-        **error_response(
-            ProviderDisabledError,
-            detail="The enrichment source 'tmdb' is not turned on.",
-        ),
-        **error_response(
-            ProviderUnavailableError,
-            detail="The source could not be reached. Try again in a moment.",
-        ),
-    },
-)
-async def search_item_candidates(
-    item_id: NodeId,
-    payload: SearchSourceRequest,
-    use_case: Annotated[SearchCandidates, Depends(get_search_candidates_use_case)],
-    actor: Annotated[Actor, Depends(get_current_actor)],
-) -> CandidatePageResponse:
-    """Search a source for records that could be this item.
-
-    It looks for the kind of record the item's type is set to use, best match first.
-    It is a `POST` because it asks an outside service, which a `GET` must not do, and
-    it changes nothing on the item.
-    """
-    page = await use_case.handle(payload.to_query(item_id), actor)
-    return CandidatePageResponse.from_domain(page, payload.provider)
-
-
-@router.post(
     "/lookup",
     response_model=list[LookupGroupResponse],
     operation_id="look_up_records",
     responses={
         200: {"content": {"application/json": {"example": [LOOKUP_GROUP_EXAMPLE]}}},
         **error_response(ValidationError, detail="Enter something to look up."),
+        **error_response(ItemNotFoundError, detail="Item not found."),
     },
 )
 async def look_up_records(
     payload: LookUpRequest,
     use_case: Annotated[LookUpRecords, Depends(get_look_up_records_use_case)],
+    for_item: Annotated[
+        FindPossibleMatches, Depends(get_find_possible_matches_use_case)
+    ],
     actor: Annotated[Actor, Depends(get_current_actor)],
 ) -> list[LookupGroupResponse]:
     """Look for records across the sources the person's item types use.
@@ -488,8 +438,18 @@ async def look_up_records(
     and no records, and the others are still answered. The credit each source asks
     for is on the list of sources, not repeated here. It is a `POST` because it asks
     outside services, which a `GET` must not do.
+
+    With `item_id`, these are the item's possible matches: the records that may be it,
+    up to three at each source of its type it is not matched at. A name alone cannot
+    settle a match, so the person judges each: link one with the item's link route,
+    or rule it out with the rejections route.
     """
-    groups = await use_case.handle(payload.to_query(), actor)
+    item_query = payload.to_item_query()
+    groups = (
+        await use_case.handle(payload.to_query(), actor)
+        if item_query is None
+        else await for_item.handle(item_query, actor)
+    )
     return [LookupGroupResponse.from_domain(group) for group in groups]
 
 
@@ -518,6 +478,9 @@ async def search_source_records(
     The order is the source's ranking, so there is no `sort`, and no total, as the
     sources count their matches loosely. At most 200 records in. It is a `POST`
     because it asks an outside service, which a `GET` must not do.
+
+    With `item_id`, the records that could be that item: the kind must be the one
+    its type uses here, and records ruled out for it are left out.
     """
     page = await use_case.handle(payload.to_query(provider, kind), actor)
     return SourceRecordsPageResponse.from_page(page, provider)
@@ -617,35 +580,6 @@ async def suggest_item_matches(
     outside services, which a `GET` must not do.
     """
     groups = await use_case.handle(SuggestItemMatchesQuery(item_id=item_id), actor)
-    return [LookupGroupResponse.from_domain(group) for group in groups]
-
-
-@router.post(
-    "/items/{item_id}/possibilities",
-    response_model=list[LookupGroupResponse],
-    operation_id="find_possible_matches",
-    responses={
-        200: {"content": {"application/json": {"example": [LOOKUP_GROUP_EXAMPLE]}}},
-        **error_response(ItemNotFoundError, detail="Item not found."),
-    },
-)
-async def find_possible_matches(
-    item_id: NodeId,
-    payload: PossibleMatchesRequest,
-    use_case: Annotated[
-        FindPossibleMatches, Depends(get_find_possible_matches_use_case)
-    ],
-    actor: Annotated[Actor, Depends(get_current_actor)],
-) -> list[LookupGroupResponse]:
-    """The records that may be the item, found by its name, for a person to judge.
-
-    For each of the item type's turned-on sources the item is not matched at, up to
-    three records of that name, leaving out any ruled out for the item. A name alone
-    cannot settle a match, so nothing is matched: use the item's link route to accept
-    one, or the rejections route to rule one out. A source that cannot be reached
-    gives a `failure`. It is a `POST` because it asks outside services.
-    """
-    groups = await use_case.handle(payload.to_query(item_id), actor)
     return [LookupGroupResponse.from_domain(group) for group in groups]
 
 

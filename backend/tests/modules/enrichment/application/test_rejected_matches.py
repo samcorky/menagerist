@@ -34,6 +34,10 @@ from app.modules.enrichment.application.list_rejected_matches import (
     ListRejectedMatches,
     ListRejectedMatchesQuery,
 )
+from app.modules.enrichment.application.list_source_records import (
+    ListSourceRecords,
+    ListSourceRecordsQuery,
+)
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.purge_item_links import (
     PurgeItemLinks,
@@ -47,10 +51,6 @@ from app.modules.enrichment.application.reject_match import (
 from app.modules.enrichment.application.restore_match import (
     RestoreMatch,
     RestoreMatchCommand,
-)
-from app.modules.enrichment.application.search_candidates import (
-    SearchCandidates,
-    SearchCandidatesQuery,
 )
 from app.modules.enrichment.domain.errors import ItemNotFoundError, SourceNotUsedError
 from app.modules.enrichment.domain.type_source import TypeSource
@@ -92,7 +92,7 @@ class _World:
         self.reject = RejectMatch(uow, guard, item_types)
         self.restore = RestoreMatch(uow, guard, item_types)
         self.list = ListRejectedMatches(self.repos, guard, item_types)
-        self.search = SearchCandidates(
+        self.search = ListSourceRecords(
             self.repos, guard, registry, settings, item_types
         )
         self.link = LinkItem(uow, guard, registry, settings, item_types)
@@ -199,14 +199,16 @@ async def test_a_ruled_out_record_is_left_out_of_a_search(
     """The person is not shown it again."""
     world = _World(films)
     await world.set_up()
-    query = SearchCandidatesQuery(item_id=ITEM, provider="films", text="matrix")
+    query = ListSourceRecordsQuery(
+        item_id=ITEM, provider="films", kind="movie", text="matrix"
+    )
     before = await world.search.handle(query, ALICE)
 
     await world.rule_out("m2")
 
     after = await world.search.handle(query, ALICE)
-    assert {f.candidate.external_id for f in before.records} == {"m1", "m2"}
-    assert [f.candidate.external_id for f in after.records] == ["m1"]
+    assert {f.candidate.external_id for f in before.items} == {"m1", "m2"}
+    assert [f.candidate.external_id for f in after.items] == ["m1"]
 
 
 async def test_taking_a_rejection_back_offers_the_record_again(
