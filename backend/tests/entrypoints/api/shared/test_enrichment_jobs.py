@@ -48,6 +48,7 @@ from app.modules.enrichment.application.run_enrichment_queue import RunEnrichmen
 from app.modules.enrichment.application.schedule_fill_runs import ScheduleFillRuns
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+from app.modules.enrichment.domain.enrichment_run import FillField
 from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
 from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
 from app.modules.enrichment.domain.type_source import TypeSource
@@ -110,7 +111,7 @@ ITEM = uuid.uuid4()
 
 async def _planner(
     *, linked: bool, year: object | None = None
-) -> Callable[[uuid.UUID, Actor], Awaitable[tuple[str, ...]]]:
+) -> Callable[[uuid.UUID, Actor], Awaitable[tuple[FillField, ...]]]:
     """A fill planner over one film item, with `films` as its type's source."""
     repos = EnrichmentRepos(
         links=InMemoryEnrichmentLinkRepository(),
@@ -175,7 +176,9 @@ async def test_the_fill_planner_names_the_fields_the_review_ticks() -> None:
     """The run reads what a person's review would tick, and writes nothing."""
     plan = await _planner(linked=True)
 
-    assert await plan(ITEM, ALICE) == ("year",)
+    assert await plan(ITEM, ALICE) == (
+        FillField(key="year", title="Year", value="1999-03-31"),
+    )
 
 
 async def test_the_fill_planner_leaves_out_what_the_review_does_not_tick() -> None:

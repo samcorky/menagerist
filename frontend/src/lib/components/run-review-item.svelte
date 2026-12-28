@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { RunItemResponse } from '$lib/api/client';
-	import { failureLine } from '$lib/enrichment-runs';
+	import { failureLine, fillLine } from '$lib/enrichment-runs';
 	import { enrichmentSources } from '$lib/enrichment-sources.svelte';
 	import ItemNameLink from '$lib/components/item-name-link.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -30,7 +30,7 @@
 	<div class="min-w-0 flex-1 basis-56">
 		<ItemNameLink itemId={result.item_id} bind:name />
 		{#if result.fill.length > 0}
-			<p class="text-sm text-muted-foreground">Can fill in: {result.fill.join(', ')}</p>
+			<p class="text-sm break-words text-muted-foreground">{fillLine(result.fill)}</p>
 		{/if}
 		{#each result.choose as source (source)}
 			<p class="text-sm text-muted-foreground">Several records at {label(source)}: pick one</p>

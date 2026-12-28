@@ -4,12 +4,14 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
+from pydantic_core import to_jsonable_python
 from sqlalchemy import func, select
 
 from app.modules.enrichment.adapters.persistence.models import EnrichmentRunModel
 from app.modules.enrichment.domain.enrichment_run import (
     EnrichmentRun,
     EnrichmentRunStatus,
+    FillField,
     ItemResult,
     MadeLink,
     RunKind,
@@ -119,11 +121,21 @@ def _result(result: ItemResult) -> dict[str, Any]:
         ],
         "choose": list(result.choose),
         "failed": [list(pair) for pair in result.failed],
-        "fill": list(result.fill),
+        "fill": [
+            {"key": f.key, "title": f.title, "value": to_jsonable_python(f.value)}
+            for f in result.fill
+        ],
         "written": list(result.written),
         "reviewed": result.reviewed,
         "found": result.found,
     }
+
+
+def _fill_field(stored: str | dict[str, Any]) -> FillField:
+    # A run kept before fills had titles holds only the key.
+    if isinstance(stored, str):
+        return FillField(key=stored, title=stored, value=None)
+    return FillField(key=stored["key"], title=stored["title"], value=stored["value"])
 
 
 def _to_domain(model: EnrichmentRunModel) -> EnrichmentRun:
@@ -156,7 +168,7 @@ def _to_domain(model: EnrichmentRunModel) -> EnrichmentRun:
                 choose=tuple(r["choose"]),
                 failed=tuple((source, why) for source, why in r["failed"]),
                 # A run kept before fills were found has neither.
-                fill=tuple(r.get("fill", ())),
+                fill=tuple(_fill_field(f) for f in r.get("fill", ())),
                 written=tuple(r.get("written", ())),
                 reviewed=r["reviewed"],
                 # A run kept before scans has none.

@@ -80,6 +80,31 @@ async def test_a_view_starting_from_an_item_left_out_is_left_out_too(
     assert views.made == [("everyone", None)]
 
 
+async def test_the_plan_leaves_out_a_view_whose_start_is_left_out(
+    shared: Shared,
+) -> None:
+    """The plan says what applying will do, and why the view is not made."""
+    t = shared.targets(ALICE)
+    bundle = Bundle(
+        id="b", item_types=(PERSON,), items=(ADA,), views=(AROUND, EVERYONE)
+    )
+
+    plan = await plan_bundle(
+        bundle,
+        t.presets,
+        t.graph,
+        clash=ClashPolicy.SKIP,
+        extras=BundleExtras(leave_out=frozenset({"ada"})),
+    )
+
+    views = {e.ref: e for e in plan.entities if e.kind is EntityKind.VIEW}
+    assert views["around"].action is PlanAction.SKIP
+    assert views["around"].reason == (
+        "Left out: the item it starts from is not being imported."
+    )
+    assert views["everyone"].action is PlanAction.CREATE
+
+
 async def test_a_view_recorded_with_no_view_target_is_a_programming_error(
     shared: Shared,
 ) -> None:

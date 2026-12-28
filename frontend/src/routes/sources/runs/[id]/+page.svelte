@@ -222,8 +222,10 @@
 					</Button>
 				</div>
 				<p class="text-sm text-muted-foreground">
-					Only details that are new or changed at the source are written, never ones you edited.
-					Each can be undone from the item.
+					Each shows what the sources gave when the run looked; filling in checks them again, so a
+					value changed at the source since is written as it is now. Only details that are new or
+					changed at the source are written, never ones you edited. Each can be undone from the
+					item.
 				</p>
 				<ul class="divide-y overflow-hidden rounded-xl border bg-card">
 					{#each ready.slice(0, shown) as result (result.item_id)}

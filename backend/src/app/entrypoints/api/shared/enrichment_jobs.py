@@ -35,7 +35,7 @@ from app.modules.enrichment.application.auto_link_item import (
     AutoLinkItemCommand,
 )
 from app.modules.enrichment.application.enrichment_runs import ENRICHMENT_QUEUE_JOB
-from app.modules.enrichment.application.fill_plan import default_values
+from app.modules.enrichment.application.fill_plan import default_fill
 from app.modules.enrichment.application.review_all_sources import (
     ReviewAllSources,
     ReviewAllSourcesQuery,
@@ -68,6 +68,7 @@ if TYPE_CHECKING:
 
     from app.modules.enrichment.application.auto_link_item import ItemLinkOutcome
     from app.modules.enrichment.application.registry import ProviderRegistry
+    from app.modules.enrichment.domain.enrichment_run import FillField
     from app.modules.enrichment.ports.item_fields import ItemFields
     from app.modules.enrichment.ports.item_pictures import ItemPictures
     from app.modules.enrichment.ports.item_types import ItemTypes
@@ -114,20 +115,20 @@ def fill_planner(
     item_types: ItemTypes,
     item_fields: ItemFields,
     pictures: ItemPictures,
-) -> Callable[[uuid.UUID, Actor], Awaitable[tuple[str, ...]]]:
+) -> Callable[[uuid.UUID, Actor], Awaitable[tuple[FillField, ...]]]:
     """Return how a fill run reads what an item's sources would put in it.
 
-    It asks the review a person would open and keeps the names of the fields that
-    review ticks by default, so the run and the review cannot disagree. Nothing is
-    written.
+    It asks the review a person would open and keeps the fields that review ticks by
+    default, with their titles and values, so the run and the review cannot
+    disagree. Nothing is written.
     """
 
-    async def plan_fill(item_id: uuid.UUID, owner: Actor) -> tuple[str, ...]:
+    async def plan_fill(item_id: uuid.UUID, owner: Actor) -> tuple[FillField, ...]:
         async with uow() as repos:
             review = await ReviewAllSources(
                 repos, guard, registry, settings, item_types, item_fields, pictures
             ).handle(ReviewAllSourcesQuery(item_id=item_id), owner)
-        return tuple(value.target for value in default_values(review.rows))
+        return default_fill(review.rows, review.fields)
 
     return plan_fill
 

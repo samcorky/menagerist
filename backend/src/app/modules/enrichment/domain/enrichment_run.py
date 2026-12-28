@@ -58,13 +58,23 @@ class MadeLink:
 
 
 @dataclass(frozen=True, kw_only=True)
+class FillField:
+    """A field a fill run would write: its key, what the type calls it, the value."""
+
+    key: str
+    title: str
+    value: object
+
+
+@dataclass(frozen=True, kw_only=True)
 class ItemResult:
     """What became of one item.
 
     `choose` names the sources holding several candidates, and `failed` pairs a
-    source (empty when it was not one) with why. `fill` names the item fields a fill
-    run found something to write into and nothing has yet written, and `written`
-    those a person's apply then wrote, which it takes out of `fill`. `reviewed`
+    source (empty when it was not one) with why. `fill` holds the item fields a fill
+    run found something to write into, with a preview of the value, that nothing has
+    yet written, and `written` those a person's apply then wrote, which it takes out
+    of `fill`. `reviewed`
     takes it off the list of items waiting for the person. A scan run's `found` counts
     the gaps it recorded for the item.
     """
@@ -73,7 +83,7 @@ class ItemResult:
     linked: tuple[MadeLink, ...] = ()
     choose: tuple[str, ...] = ()
     failed: tuple[tuple[str, str], ...] = ()
-    fill: tuple[str, ...] = ()
+    fill: tuple[FillField, ...] = ()
     written: tuple[str, ...] = ()
     reviewed: bool = False
     found: int = 0

@@ -1,6 +1,7 @@
-import type { RunResponse, RunSummaryResponse as Run } from '$lib/api/client';
+import type { RunFillResponse, RunResponse, RunSummaryResponse as Run } from '$lib/api/client';
 import { itemCount } from '$lib/bulk-actions';
 import { formatDateTime, formatDay, formatTime } from '$lib/format-date';
+import { valueText } from '$lib/review';
 
 // The words for a run in the enrichment queue: what it is, where it has got to and what came of it.
 
@@ -49,6 +50,22 @@ export function runPercent(run: Run): number {
 /** The items a fill run found details for and has not yet written. */
 export function waitingToFill(run: Pick<RunResponse, 'results'>) {
 	return run.results.filter((result) => result.fill.length > 0);
+}
+
+// How many fields a row names before "and N more", and how long a value may run.
+const FILL_SHOWN = 3;
+const FILL_VALUE = 40;
+
+/** "Birthplace: Leeds · Height: 1.93 · and 2 more": what a fill would write, by field title. */
+export function fillLine(fill: RunFillResponse[]): string {
+	const parts = fill.slice(0, FILL_SHOWN).map(({ title, value }) => {
+		const text = valueText(value).replace(/\s+/g, ' ').trim();
+		if (!text) return title;
+		const short = text.length > FILL_VALUE ? `${text.slice(0, FILL_VALUE - 1).trimEnd()}…` : text;
+		return `${title}: ${short}`;
+	});
+	if (fill.length > FILL_SHOWN) parts.push(`and ${fill.length - FILL_SHOWN} more`);
+	return parts.join(' · ');
 }
 
 /** Whether more is coming without the person doing anything, so the page should look again. */

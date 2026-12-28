@@ -66,6 +66,7 @@ _NO_KEY = "No key."
 _LEFT_OUT = "Left out: an item it joins is not being imported."
 _NAME_FOUND = "Matches your existing item."
 LEFT_OUT_BY_YOU = "You left it out."
+_NO_START = "Left out: the item it starts from is not being imported."
 _NOT_FOUND = "Not found, and this column does not create items."
 _REPEATED = "Repeats a connection earlier in this file."
 _CONNECTED = "You already have this connection."
@@ -896,8 +897,22 @@ class _Planner:
                 self._add(EntityKind.COLLECTION, spec.ref, spec.name, PlanAction.CREATE)
 
     def views(self) -> None:
-        """Plan each view, taking back one an earlier install kept."""
+        """Plan each view, taking back one an earlier install kept.
+
+        One that starts from an item not being made is left out, as applying does.
+        """
+        unmade = {
+            e.ref
+            for e in self.entities
+            if e.kind is EntityKind.ITEM
+            and e.action in (PlanAction.SKIP, PlanAction.AMBIGUOUS)
+        }
         for spec in self._bundle.views:
+            if spec.start_ref is not None and spec.start_ref in unmade:
+                self._add(
+                    EntityKind.VIEW, spec.ref, spec.name, PlanAction.SKIP, _NO_START
+                )
+                continue
             if self._take_back(EntityKind.VIEW, spec.ref, spec.name) is None:
                 self._add(EntityKind.VIEW, spec.ref, spec.name, PlanAction.CREATE)
 

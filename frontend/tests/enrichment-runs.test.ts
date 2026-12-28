@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { RunSummaryResponse } from '$lib/api/client';
 import {
 	failureLine,
+	fillLine,
 	isMoving,
 	madeLinks,
 	runCounts,
@@ -190,7 +191,7 @@ describe('a fill run', () => {
 			linked: [],
 			choose: [],
 			failed: [],
-			fill,
+			fill: fill.map((key) => ({ key, title: key, value: null })),
 			written,
 			found: 0,
 			needs_review: false
@@ -200,5 +201,33 @@ describe('a fill run', () => {
 		});
 
 		expect(waiting.map((r) => r.item_id)).toEqual(['a']);
+	});
+});
+
+describe('fillLine', () => {
+	const field = (title: string, value: unknown) => ({ key: title.toLowerCase(), title, value });
+
+	it('names each field by its title with what it would write', () => {
+		expect(fillLine([field('Birthplace', 'Leeds'), field('Height', 1.93)])).toBe(
+			'Birthplace: Leeds · Height: 1.93'
+		);
+	});
+	it('names three, then says how many more', () => {
+		const five = ['A', 'B', 'C', 'D', 'E'].map((t) => field(t, 'x'));
+		expect(fillLine(five)).toBe('A: x · B: x · C: x · and 2 more');
+	});
+	it('cuts a long value short and keeps it on one line', () => {
+		const long = field(
+			'Biography',
+			'An actor and singer\nborn in Baltimore, known for many roles.'
+		);
+		expect(fillLine([long])).toBe('Biography: An actor and singer born in Baltimore,…');
+	});
+	it('writes lists and places as the review does, and a bare title for no value', () => {
+		expect(fillLine([field('Tags', ['drama', 'cult'])])).toBe('Tags: drama, cult');
+		expect(fillLine([field('Born in', { lat: 1, lon: 2, label: 'Leeds' })])).toBe(
+			'Born in: Leeds (1, 2)'
+		);
+		expect(fillLine([field('Year', null)])).toBe('Year');
 	});
 });
