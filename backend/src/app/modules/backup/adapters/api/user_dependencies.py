@@ -21,6 +21,7 @@ from app.modules.backup.adapters.storage.local_backup_store import (
     LocalDirectoryBackupStore,
 )
 from app.modules.backup.adapters.user_export_ttl import user_export_ttl
+from app.modules.backup.application.check_user_import import CheckUserImport
 from app.modules.backup.application.delete_user_export import DeleteUserExport
 from app.modules.backup.application.export_user_data import ExportUserData
 from app.modules.backup.application.import_user_archive import ImportUserArchive
@@ -96,6 +97,14 @@ def get_import_user_data(
 ) -> ImportUserData:
     """Compose owner-stamped imports and reversible media writes."""
     return ImportUserData(store, restorer, media, workspace, guard)
+
+
+def get_check_user_import(
+    restorer: Annotated[UserDatabaseRestorer, Depends(get_user_database_restorer)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+) -> CheckUserImport:
+    """Compose the import's emptiness check on its own."""
+    return CheckUserImport(restorer, guard)
 
 
 def get_import_user_archive(

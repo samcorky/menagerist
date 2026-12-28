@@ -89,6 +89,16 @@ class UserExportResponse(BaseModel):
         )
 
 
+class UserImportCheckResponse(BaseModel):
+    """Whether a personal export can be imported into your account now."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{"possible": True}]})
+
+    possible: bool = Field(
+        description="False once the account holds anything of its own."
+    )
+
+
 class FindingResponse(BaseModel):
     """One archive integrity finding."""
 
@@ -157,8 +167,8 @@ class PruneBackupsRequest(RequestModel):
         default=False, description="Only report what would be deleted."
     )
 
-    def to_command(self) -> PruneBackupsCommand:
-        """Translate validated request values into a use-case command."""
+    def to_command(self, *, if_match: str | None = None) -> PruneBackupsCommand:
+        """Translate validated request values, and any `If-Match`, into a command."""
         return PruneBackupsCommand(
             keep_last=self.keep_last,
             older_than=None
@@ -166,6 +176,7 @@ class PruneBackupsRequest(RequestModel):
             else timedelta(days=self.older_than_days),
             pre_migration_keep=self.pre_migration_keep,
             dry_run=self.dry_run,
+            if_match=if_match,
         )
 
 

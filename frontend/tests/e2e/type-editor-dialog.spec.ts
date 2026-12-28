@@ -140,3 +140,26 @@ test('New connection type opens an editor in a dialog', async ({ page }) => {
 	// Clean up the type this spec made.
 	await row(page, label).getByRole('button', { name: 'Delete connection type' }).click();
 });
+
+test('a deleted connection type is gone at once, and Undo puts it back', async ({
+	page,
+	request
+}) => {
+	const label = uniqueName('Link to delete');
+	const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+	const made = await request.post('/api/v1/edge-types', { data: { slug, label } });
+	expect(made.status(), await made.text()).toBe(201);
+	const { id } = (await made.json()) as { id: string };
+
+	await page.goto('/library/connection-types');
+	await row(page, label).getByRole('button', { name: 'Delete connection type' }).click();
+
+	await expect(row(page, label)).toHaveCount(0);
+	// Deleted on the server straight away, not after the toast closes.
+	await expect.poll(async () => (await request.get(`/api/v1/edge-types/${id}`)).status()).toBe(404);
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(page.getByText('Connection type put back')).toBeVisible();
+	await expect(row(page, label)).toBeVisible();
+	expect((await request.get(`/api/v1/edge-types/${id}`)).status()).toBe(200);
+	await request.delete(`/api/v1/edge-types/${id}`);
+});

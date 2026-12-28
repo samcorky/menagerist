@@ -33,7 +33,11 @@ from app.modules.backup.application.prune_backups import (
 )
 from app.modules.backup.application.verify_backup import VerifyBackup, VerifyBackupQuery
 from app.modules.backup.domain.backup import MediaFileRef
-from app.modules.backup.domain.errors import BackupNotFoundError, CorruptBackupError
+from app.modules.backup.domain.errors import (
+    BackupNotFoundError,
+    CorruptBackupError,
+    RetentionChangedError,
+)
 from app.shared_kernel.actor import SYSTEM_ACTOR, Actor
 from app.shared_kernel.errors import ForbiddenError, ValidationError
 
@@ -183,6 +187,25 @@ async def test_prune_age_only_and_settings_defaults() -> None:
         )
         == 1
     )
+
+
+async def test_prune_deletes_nothing_when_the_listed_backups_have_changed() -> None:
+    """A delete confirmed from a preview goes ahead only for exactly those backups."""
+    store = InMemoryBackupStore()
+    for _ in range(3):
+        await _creator(store).handle(CreateBackupCommand(verify=False), SYSTEM_ACTOR)
+    prune = PruneBackups(store, get_access_guard(), keep_last=2)
+    preview = await prune.handle(PruneBackupsCommand(dry_run=True), SYSTEM_ACTOR)
+    await _creator(store).handle(CreateBackupCommand(verify=False), SYSTEM_ACTOR)
+
+    with pytest.raises(RetentionChangedError):
+        await prune.handle(PruneBackupsCommand(if_match=preview.tag), SYSTEM_ACTOR)
+    assert len(await store.list()) == 4
+
+    again = await prune.handle(PruneBackupsCommand(dry_run=True), SYSTEM_ACTOR)
+    done = await prune.handle(PruneBackupsCommand(if_match=again.tag), SYSTEM_ACTOR)
+    assert done.deleted == again.deleted
+    assert len(await store.list()) == 2
 
 
 @pytest.mark.parametrize(

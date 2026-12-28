@@ -1,3 +1,4 @@
+import hashlib
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, ClassVar
@@ -6,12 +7,15 @@ import structlog
 
 from app.modules.backup.application.permissions import BackupPermission
 from app.modules.backup.domain.backup import PRE_MIGRATION_LABEL
+from app.modules.backup.domain.errors import RetentionChangedError
 from app.modules.backup.domain.verification import PruneReport
 from app.shared_kernel.access import Access, Requires
 from app.shared_kernel.cqrs import UseCase
 from app.shared_kernel.errors import ValidationError
 
 if TYPE_CHECKING:
+    from uuid import UUID
+
     from app.modules.backup.ports.backup_store import BackupStore
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
@@ -27,6 +31,18 @@ class PruneBackupsCommand:
     older_than: timedelta | None = None
     pre_migration_keep: int | None = None
     dry_run: bool = False
+    # The tag of a preview: delete only if the same backups would go.
+    if_match: str | None = None
+
+
+def retention_tag(deleted: list[str]) -> str:
+    """A weak ETag naming a set of backups to delete, whatever their order."""
+    digest = hashlib.sha256(",".join(sorted(deleted)).encode()).hexdigest()
+    return f'W/"{digest[:16]}"'
+
+
+def _unweak(tag: str) -> str:
+    return tag.strip().removeprefix("W/")
 
 
 class PruneBackups(UseCase[PruneBackupsCommand, PruneReport]):
@@ -72,6 +88,7 @@ class PruneBackups(UseCase[PruneBackupsCommand, PruneReport]):
         summaries = await self._store.list()
         now = datetime.now(UTC)
         deleted: list[str] = []
+        doomed: list[UUID] = []
         kept: list[str] = []
         freed = 0
         for pre_migration, count in ((False, ordinary), (True, migration)):
@@ -92,10 +109,17 @@ class PruneBackups(UseCase[PruneBackupsCommand, PruneReport]):
                 if position < count or not old_enough:
                     kept.append(str(summary.id))
                     continue
-                if not request.dry_run:
-                    await self._store.delete(summary.id)
+                doomed.append(summary.id)
                 deleted.append(str(summary.id))
                 freed += summary.size
+        tag = retention_tag(deleted)
+        if request.if_match is not None and _unweak(request.if_match) != _unweak(tag):
+            raise RetentionChangedError(
+                "The backups to clear out have changed since they were listed."
+            )
+        if not request.dry_run:
+            for backup_id in doomed:
+                await self._store.delete(backup_id)
         unreadable = await self._store.unreadable()
         orphans = await self._store.cleanup_orphans(
             before=now - timedelta(hours=1), dry_run=request.dry_run
@@ -110,6 +134,7 @@ class PruneBackups(UseCase[PruneBackupsCommand, PruneReport]):
             orphans_removed=orphans,
             unreadable=unreadable,
             user_exports_removed=user_exports,
+            tag=tag,
         )
         logger.info(
             "instance backups pruned",

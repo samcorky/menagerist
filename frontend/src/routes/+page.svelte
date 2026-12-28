@@ -65,6 +65,7 @@
 	import { dismissExamplesBanner, isExamplesBannerDismissed } from '$lib/examples';
 	import InstallCard from '$lib/components/install-card.svelte';
 	import {
+		checkUserImport,
 		listExamplePacks,
 		type CollectionResponse,
 		type NodeResponse,
@@ -73,6 +74,7 @@
 	import { loadItemTypes } from '$lib/palette-sources';
 	import { formatCount } from '$lib/query/items-page';
 	import CollectionSplit from '$lib/components/collection-split.svelte';
+	import BringInExport from '$lib/components/bring-in-export.svelte';
 	import ItemTypeBadge from '$lib/components/item-type-badge.svelte';
 	import TypeIcon from '$lib/components/type-icon.svelte';
 	import { colourClasses } from '$lib/type-appearance';
@@ -114,6 +116,14 @@
 
 	const items = $derived(stats?.status === 'ok' ? stats.data.items : null);
 	const isEmpty = $derived(items === 0);
+	// An export can be brought in only while the account holds nothing of its own, which
+	// takes more than having no items, so the server is asked before it is offered.
+	let canBringIn = $state(false);
+	let bringInOpen = $state(false);
+	$effect(() => {
+		if (!isEmpty || !auth.can('backup:own_data:import')) return;
+		void checkUserImport().then((result) => (canBringIn = result.data?.possible ?? false));
+	});
 	const topCollections = $derived(
 		collections?.status === 'ok'
 			? [...collections.data].sort((a, b) => b.item_count - a.item_count).slice(0, 5)
@@ -331,7 +341,23 @@
 			>
 				Or look around with some examples
 			</a>
+			{#if canBringIn}
+				<button
+					type="button"
+					class="text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+					onclick={() => (bringInOpen = true)}
+				>
+					Or bring in a Menagerist export
+				</button>
+			{/if}
 		</div>
+		<BringInExport
+			bind:open={bringInOpen}
+			onImported={() => {
+				canBringIn = false;
+				void loadData();
+			}}
+		/>
 	{:else}
 		<InstallCard />
 		{#if hasExamples && !examplesDismissed}

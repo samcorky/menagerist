@@ -20,13 +20,22 @@ from app.entrypoints.api.shared.http.upload_limit_middleware import (
 )
 from app.entrypoints.api.shared.permission_aware_route import PermissionAwareRoute
 from app.modules.backup.adapters.api.router import ARCHIVE_BODY, ARCHIVE_SCHEMA
-from app.modules.backup.adapters.api.schemas import BackupResponse, UserExportResponse
+from app.modules.backup.adapters.api.schemas import (
+    BackupResponse,
+    UserExportResponse,
+    UserImportCheckResponse,
+)
 from app.modules.backup.adapters.api.user_dependencies import (
+    get_check_user_import,
     get_delete_user_export,
     get_export_user_data,
     get_import_user_archive,
     get_list_user_exports,
     get_open_user_export,
+)
+from app.modules.backup.application.check_user_import import (
+    CheckUserImport,
+    CheckUserImportQuery,
 )
 from app.modules.backup.application.delete_user_export import (
     DeleteUserExport,
@@ -187,6 +196,25 @@ async def delete_user_export(
     """Delete one of the caller's personal exports."""
     await use_case.handle(DeleteUserExportCommand(backup_id=export_id), actor)
     return Response(status_code=204)
+
+
+@router.get(
+    "/import",
+    response_model=UserImportCheckResponse,
+    operation_id="check_user_import",
+)
+async def check_user_import(
+    use_case: Annotated[CheckUserImport, Depends(get_check_user_import)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> UserImportCheckResponse:
+    """Say whether a personal export can be imported into your account now.
+
+    An import needs an account that holds nothing of its own yet, so this is false
+    once there is an item, type, collection, saved view or mapping, as the import
+    itself would refuse.
+    """
+    check = await use_case.handle(CheckUserImportQuery(), actor)
+    return UserImportCheckResponse(possible=check.possible)
 
 
 @router.post(

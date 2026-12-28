@@ -15,6 +15,7 @@ from app.shared_kernel.errors import (
     ForbiddenError,
     MenageristError,
     NotFoundError,
+    PreconditionFailedError,
     TooManyRequestsError,
     UnauthenticatedError,
     UnavailableError,
@@ -31,6 +32,7 @@ logger = structlog.get_logger()
 _STATUS_BY_DOMAIN_ERROR: dict[type[DomainError], int] = {
     NotFoundError: 404,
     ConflictError: 409,
+    PreconditionFailedError: 412,
     ValidationError: 400,
     ForbiddenError: 403,
     UnauthenticatedError: 401,

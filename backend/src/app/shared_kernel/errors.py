@@ -55,5 +55,9 @@ class TooManyRequestsError(DomainError):
         self.retry_after = retry_after
 
 
+class PreconditionFailedError(DomainError):
+    """Raised when a change was asked for on a condition that no longer holds."""
+
+
 class StaleVersionError(ConflictError):
     """Raised when a change was based on a version that has since changed."""

@@ -22,6 +22,7 @@
 		createEdgeType,
 		updateEdgeType,
 		deleteEdgeType,
+		restoreEdgeType,
 		type EdgeTypeResponse,
 		type NodeTypeResponse
 	} from '$lib/api/client';
@@ -227,7 +228,7 @@
 		saving = false;
 	}
 
-	function handleDelete(et: EdgeTypeResponse) {
+	async function handleDelete(et: EdgeTypeResponse) {
 		const subtypes = subtypesOf(et.slug, allTypes);
 		if (subtypes.length > 0) {
 			toast.error(`${et.label} has subtypes`, {
@@ -235,39 +236,36 @@
 			});
 			return;
 		}
-		// Optimistically remove with undo window; restore if the server rejects (e.g. 409 in use)
 		list.rows = relTypes.filter((r) => r.id !== et.id);
-
-		let undone = false;
-		const timerId = setTimeout(async () => {
-			if (undone) return;
-			const result = await deleteEdgeType({ path: { edge_type_id: et.id } });
+		const result = await deleteEdgeType({ path: { edge_type_id: et.id } });
+		if (result.error) {
+			list.rows = [et, ...relTypes];
 			if (result.response?.status === 409) {
-				list.rows = [et, ...relTypes];
 				toast.error("Can't delete - connections still use this type", {
 					description: 'Remove those connections first, or keep this connection type.'
 				});
-			} else if (result.error) {
-				list.rows = [et, ...relTypes];
-				toast.error("Couldn't delete connection type", {
-					description: errorMessage(result.error)
-				});
 			} else {
-				void readAllTypes();
+				toast.error("Couldn't delete connection type", { description: errorMessage(result.error) });
 			}
-		}, 5000);
-
-		toast('Connection type deleted', {
-			action: {
-				label: 'Undo',
-				onClick: () => {
-					undone = true;
-					clearTimeout(timerId);
-					list.rows = [et, ...relTypes];
-				}
-			},
-			duration: 5000
+			return;
+		}
+		void readAllTypes();
+		toast.success('Connection type deleted', {
+			action: { label: 'Undo', onClick: () => void undoDeletion(et) },
+			duration: 10000
 		});
+	}
+
+	async function undoDeletion(et: EdgeTypeResponse) {
+		const result = await restoreEdgeType({ path: { edge_type_id: et.id } });
+		if (result.error) {
+			toast.error("Couldn't put the connection type back", {
+				description: errorMessage(result.error)
+			});
+			return;
+		}
+		toast.success('Connection type put back');
+		await Promise.all([list.load(null, { keepRows: true }), readAllTypes()]);
 	}
 
 	$effect(() => {

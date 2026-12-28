@@ -511,17 +511,42 @@
           "Backups"
         ],
         "summary": "Prune Backups",
-        "description": "Preview or apply separate ordinary and migration retention.\n\n**Requires permission:** `backup:archive:delete`",
+        "description": "Preview or apply separate ordinary and migration retention.\n\nThe `ETag` names the backups deleted, or that a dry run would delete. Send it\nback as `If-Match` to delete only if the same backups would still go; 412 and\nnothing deleted if they would not.\n\n**Requires permission:** `backup:archive:delete`",
         "operationId": "prune_backups",
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The ETag you last read; 412 if the resource has changed.",
+              "title": "If-Match"
+            },
+            "description": "The ETag you last read; 412 if the resource has changed."
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PruneBackupsRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -593,6 +618,23 @@
               }
             }
           },
+          "412": {
+            "description": "The backups retention would delete are not the ones the caller expected.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "RetentionChangedError",
+                  "status": 412,
+                  "detail": "The backups to clear out have changed since they were listed.",
+                  "instance": "https://menagerist.example/api/v1/backups/prune"
+                }
+              }
+            }
+          },
           "422": {
             "description": "A field is missing or has the wrong type.",
             "content": {
@@ -642,11 +684,6 @@
             }
           }
         },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "x-required-permission": "backup:archive:delete"
       }
     },
@@ -2027,6 +2064,122 @@
       }
     },
     "/api/v1/me/import": {
+      "get": {
+        "tags": [
+          "v1",
+          "Personal backups"
+        ],
+        "summary": "Check User Import",
+        "description": "Say whether a personal export can be imported into your account now.\n\nAn import needs an account that holds nothing of its own yet, so this is false\nonce there is an item, type, collection, saved view or mapping, as the import\nitself would refuse.\n\n**Requires permission:** `backup:own_data:import`",
+        "operationId": "check_user_import",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserImportCheckResponse"
+                },
+                "example": {
+                  "possible": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/me/import"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/me/import"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/me/import"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/me/import"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/me/import"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "x-required-permission": "backup:own_data:import"
+      },
       "post": {
         "tags": [
           "v1",
@@ -80814,6 +80967,26 @@
         ],
         "title": "UserExportSort",
         "description": "What a person's exports can be sorted by: fields of the response."
+      },
+      "UserImportCheckResponse": {
+        "properties": {
+          "possible": {
+            "type": "boolean",
+            "title": "Possible",
+            "description": "False once the account holds anything of its own."
+          }
+        },
+        "type": "object",
+        "required": [
+          "possible"
+        ],
+        "title": "UserImportCheckResponse",
+        "description": "Whether a personal export can be imported into your account now.",
+        "examples": [
+          {
+            "possible": true
+          }
+        ]
       },
       "UserResponse": {
         "properties": {

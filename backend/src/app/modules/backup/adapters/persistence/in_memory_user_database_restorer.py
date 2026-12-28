@@ -30,6 +30,14 @@ if TYPE_CHECKING:
     from app.modules.backup.ports.user_import_validator import UserImportValidator
 
 
+def _owns_any(tables: dict[str, list[dict[str, object]]], owner_id: UUID) -> bool:
+    return any(
+        str(row.get("owner_id")) == str(owner_id)
+        for name in OWNED_TABLES
+        for row in tables.get(name, [])
+    )
+
+
 class InMemoryUserDatabaseRestorer:
     """First-class transactional user import."""
 
@@ -44,6 +52,10 @@ class InMemoryUserDatabaseRestorer:
         self.tables = tables if tables is not None else {}
         self._validator = validator or InMemoryUserImportValidator()
 
+    async def has_content(self, owner_id: UUID) -> bool:
+        """Return whether any owned table holds a row of the owner's."""
+        return _owns_any(self.tables, owner_id)
+
     async def schema_revision(self) -> str:
         """Return the configured destination revision."""
         return self.revision
@@ -53,11 +65,7 @@ class InMemoryUserDatabaseRestorer:
     ) -> None:
         """Publish staged rows only after the entire member stream succeeds."""
         target = deepcopy(self.tables)
-        if any(
-            str(row.get("owner_id")) == str(new_owner_id)
-            for name in OWNED_TABLES
-            for row in target.get(name, [])
-        ):
+        if _owns_any(target, new_owner_id):
             raise RestoreTargetNotEmptyError(
                 "Import requires an account without existing content."
             )
