@@ -476,3 +476,33 @@ export function sourcePage(
 		type_ids: []
 	};
 }
+
+/** Where the app asks what an item's sources would fill in. */
+export const COMPARISON = '**/enrichment/items/*/comparison';
+
+/** A comparison as the API answers it, with one source read and the record it read. */
+export function comparison(
+	source: {
+		provider: string;
+		label: string;
+		kind: string;
+		external_id: string;
+		attribution?: string | null;
+	},
+	over: Record<string, unknown> = {}
+) {
+	return {
+		rows: [],
+		unmapped: [],
+		placed: [],
+		sources: [{ status: 'read', message: null, linked: true, attribution: null, ...source }],
+		version: '2026-12-05T12:00:00Z',
+		fields: {},
+		own_fields: [],
+		taken_keys: [],
+		choice_offers: [],
+		pictures: [],
+		has_cover: false,
+		...over
+	};
+}

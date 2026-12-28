@@ -126,16 +126,24 @@ class SourceReader:
         places: Mapping[str, Mapping[str, ChosenPlace]] | None = None,
         scope: ContentFilter,
         item: ItemSnapshot,
+        providers: tuple[str, ...] | None = None,
     ) -> SourcesRead:
         """Read each source that can be, as the release of `item`'s region.
 
+        `providers` reads only those of the type's sources, in the type's order.
+
         Raises:
-            SourceNotUsedError: If the type has no sources, or `records` or
-                `mappings` name one it does not use.
+            SourceNotUsedError: If the type has no sources, or `records`,
+                `mappings` or `providers` name one it does not use.
         """
         sources = await self._sources(
-            repos, item_id, (*records, *mappings, *(places or {})), scope
+            repos,
+            item_id,
+            (*records, *mappings, *(places or {}), *(providers or ())),
+            scope,
         )
+        if providers is not None:
+            sources = [source for source in sources if source.provider in providers]
         links = {
             link.provider: link
             for link in await repos.links.list_for_item(item_id, scope=scope)

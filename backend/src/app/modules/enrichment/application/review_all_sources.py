@@ -13,7 +13,7 @@ from app.modules.enrichment.application.read_all_sources import (
 )
 from app.modules.enrichment.domain.combined_review import (
     CombinedRow,
-    UnmappedField,
+    SourceField,
     combine,
 )
 from app.modules.enrichment.domain.errors import ItemNotFoundError
@@ -44,6 +44,7 @@ if TYPE_CHECKING:
 class ReviewAllSourcesQuery:
     """Request to preview what every source of an item's type would change.
 
+    `providers` limits it to those of the type's sources; all of them without it.
     `records` names, by provider, a record to read instead of the one the item is
     matched to. `mappings` is where the person has chosen some fields to go, by
     provider and then by the source's field name. `new_fields` are reviewed as if
@@ -51,6 +52,7 @@ class ReviewAllSourcesQuery:
     """
 
     item_id: uuid.UUID
+    providers: tuple[str, ...] | None = None
     records: dict[str, str] = field(default_factory=dict)
     mappings: dict[str, dict[str, str]] = field(default_factory=dict)
     # The match chosen for a named place, by provider and then by source field.
@@ -77,7 +79,9 @@ class AllSourcesReview:
     """What the sources say about an item, field by field."""
 
     rows: list[CombinedRow]
-    unmapped: list[UnmappedField]
+    unmapped: list[SourceField]
+    # The source fields that give a row its value, for a person to send elsewhere.
+    placed: list[SourceField]
     sources: list[SourceState]
     version: datetime
     fields: dict[str, str]
@@ -136,6 +140,7 @@ class ReviewAllSources(
             places=query.places,
             scope=scope,
             item=item,
+            providers=query.providers,
         )
         review = combine(found.values, item, given=found.given, order=found.order)
         offered = [
@@ -149,6 +154,7 @@ class ReviewAllSources(
         return AllSourcesReview(
             rows=review.rows,
             unmapped=review.unmapped,
+            placed=review.placed,
             sources=found.states,
             version=item.version,
             fields={key: info.label for key, info in item.fields.items()},

@@ -729,15 +729,6 @@ BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
     },
     "ApplyRunFillsRequest": lambda s: {"json": {"item_ids": None}},
     "StartRunRequest": lambda s: {"json": {"kind": "link", "item_ids": [s.item]}},
-    "ApplyReviewRequest": lambda s: {
-        "json": {
-            "provider": "films",
-            "external_id": "m1",
-            "version": s.item_version,
-            "fields": [{"source_field": "title", "target": "name"}],
-        }
-    },
-    "ReviewRequest": lambda s: {"json": {"provider": "films", "external_id": "m1"}},
     "CombinedReviewRequest": lambda s: {"json": {"records": {"films": "m1"}}},
     "ApplyComparisonRequest": lambda s: {
         "json": {
@@ -974,8 +965,6 @@ POSITIVE_PREP: dict[Route, Callable[[World], None]] = {
             ("POST", "/api/v1/enrichment/items/{item_id}/rejections"),
             ("POST", "/api/v1/enrichment/items/{item_id}/pictures"),
             ("POST", "/api/v1/enrichment/items/{item_id}/pictures/refresh"),
-            ("POST", "/api/v1/enrichment/items/{item_id}/review"),
-            ("POST", "/api/v1/enrichment/items/{item_id}/apply"),
             ("POST", "/api/v1/enrichment/items/{item_id}/comparison"),
             ("POST", "/api/v1/enrichment/items/{item_id}/comparison/apply"),
             ("POST", "/api/v1/enrichment/items/{item_id}/enrich"),

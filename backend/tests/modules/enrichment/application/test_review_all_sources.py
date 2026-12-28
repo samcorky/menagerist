@@ -54,6 +54,7 @@ from app.modules.enrichment.domain.errors import (
     ProviderUnavailableError,
     SourceNotUsedError,
 )
+from app.modules.enrichment.domain.new_choices import NewChoice
 from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
 from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
 from app.modules.enrichment.domain.type_source import TypeSource
@@ -62,6 +63,7 @@ from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
 from app.shared_kernel.access import Content
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
+from app.shared_kernel.errors import ForbiddenError
 from app.shared_kernel.field_hash import value_hash
 from app.shared_kernel.three_way import FieldStatus
 
@@ -120,7 +122,7 @@ class _World:
         item_types = InMemoryItemTypes()
         item_types.add_type(ALICE.id, FILM)
         item_types.add_item(ALICE.id, ITEM, ItemType(type=FILM))
-        items = InMemoryItemFields()
+        items = self.items = InMemoryItemFields()
         items.add(
             ALICE.id,
             ITEM,
@@ -162,10 +164,16 @@ class _World:
         actor: Actor = ALICE,
         records: dict[str, str] | None = None,
         mappings: dict[str, dict[str, str]] | None = None,
+        providers: tuple[str, ...] | None = None,
+        new_choices: list[NewChoice] | None = None,
     ) -> AllSourcesReview:
         return await self.use_case.handle(
             ReviewAllSourcesQuery(
-                item_id=ITEM, records=records or {}, mappings=mappings or {}
+                item_id=ITEM,
+                providers=providers,
+                records=records or {},
+                mappings=mappings or {},
+                new_choices=new_choices or [],
             ),
             actor,
         )
@@ -338,3 +346,48 @@ async def test_another_persons_item_is_not_found() -> None:
 
     with pytest.raises(ItemNotFoundError):
         await world.review(BOB)
+
+
+async def test_a_review_can_be_of_some_of_the_sources_only() -> None:
+    """The others are not read, nor listed; one the type does not use is refused."""
+    films = _provider("films", {"year": "1999-03-31"})
+    world = _World(_provider("wiki", {"year": 1999}), films)
+    await world.set_up("wiki")
+
+    review = await world.review(providers=("films",), records={"films": "films-1"})
+
+    assert [s.provider for s in review.sources] == ["films"]
+    assert [row.offers[0].provider for row in review.rows] == ["films"]
+    with pytest.raises(SourceNotUsedError):
+        await world.review(providers=("nope",))
+
+
+async def test_without_permission_no_choice_is_added_to_a_types_field() -> None:
+    """Changing a type needs the permission to, so asking for one is refused."""
+    world = _World(_provider("wiki", {"genres": ["Sci-fi"]}))
+    await world.set_up("wiki")
+    world.items.add(
+        ALICE.id,
+        ITEM,
+        ItemSnapshot(
+            name="The Matrix",
+            description=None,
+            tags=[],
+            attributes={},
+            version=VERSION,
+            fields={
+                **FIELDS,
+                "genres": FieldInfo(
+                    kind=TargetKind.MULTI_CHOICE,
+                    label="Genres",
+                    options=("Action",),
+                    addable=True,
+                    own=False,
+                ),
+            },
+        ),
+    )
+    world.items.edits_types = False
+
+    with pytest.raises(ForbiddenError):
+        await world.review(new_choices=[NewChoice(target="genres", value="Sci-fi")])

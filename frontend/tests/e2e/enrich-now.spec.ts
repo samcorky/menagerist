@@ -218,6 +218,7 @@ async function compared(page: Page, itemId: string, rows: unknown[]) {
 		route.fulfill({
 			json: {
 				rows,
+				placed: [],
 				unmapped: [],
 				sources: [],
 				version: 'v1',

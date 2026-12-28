@@ -126,7 +126,7 @@ export function appliedWords(fields: number, pictures: number): string {
 export function applyComparisonBody(
 	review: CombinedReviewResponse,
 	choices: CombinedChoices,
-	records: Record<string, string>,
+	asked: { providers?: string[]; records?: Record<string, string> },
 	mappings: Record<string, Record<string, string>>,
 	newFields: NewFieldRequest[] = [],
 	newChoices: NewChoiceRequest[] = [],
@@ -147,7 +147,7 @@ export function applyComparisonBody(
 	return {
 		version: review.version,
 		fields,
-		records,
+		...asked,
 		mappings,
 		...(newFields.length > 0 && { new_fields: newFields }),
 		...(newChoices.length > 0 && { new_choices: newChoices }),

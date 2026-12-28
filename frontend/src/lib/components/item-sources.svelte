@@ -30,7 +30,6 @@
 	import IconButton from '$lib/components/icon-button.svelte';
 	import LinkRecordDialog from '$lib/components/link-record-dialog.svelte';
 	import ConnectRelatedDialog from '$lib/components/connect-related-dialog.svelte';
-	import ReviewDialog from '$lib/components/review-dialog.svelte';
 	import CandidateList from '$lib/components/candidate-list.svelte';
 	import { ruleOutRecord } from '$lib/rule-out';
 	import * as Card from '$lib/components/ui/card/index.js';
@@ -681,12 +680,14 @@
 {/if}
 
 {#if reviewSource}
-	<ReviewDialog
+	<CombinedReviewDialog
 		open={reviewOpen}
 		itemId={nodeId}
-		provider={reviewSource.provider}
-		providerLabel={reviewSource.provider_label}
-		recordId={reviewRecord}
+		only={{
+			provider: reviewSource.provider,
+			label: reviewSource.provider_label,
+			record: reviewRecord
+		}}
 		onOpenChange={(open) => (reviewOpen = open)}
 		onChanged={handleChanged}
 	/>

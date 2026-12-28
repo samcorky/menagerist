@@ -4,7 +4,6 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
 
-import pytest
 from starlette.testclient import TestClient
 
 from app.entrypoints.api import create_app
@@ -502,101 +501,36 @@ def test_another_persons_item_is_not_found_for_search_link_and_unlink(
     assert client.delete(f"{base}/links/films").status_code == 404
 
 
-def test_a_review_shows_each_field_against_the_item_and_changes_nothing(
+def test_a_review_can_be_of_one_source_and_its_chosen_record(
     films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
 ) -> None:
-    """The screen's data: what would be written, how it stands, what is ticked."""
-    client = _sources_client(["films"], films, books)
-    _set_up_films(client)
-
-    response = client.post(
-        f"/api/v1/enrichment/items/{ITEM}/review",
-        json={"provider": "films", "external_id": "m1"},
+    """Only that source is read; one the type does not use is refused."""
+    client = _sources_client(["films", "books"], films, books)
+    _put(
+        client,
+        [{"provider": "films", "kind": "movie"}, {"provider": "books", "kind": "book"}],
     )
-    offered = client.get(f"/api/v1/enrichment/items/{ITEM}/sources").json()
+    base = f"/api/v1/enrichment/items/{ITEM}/comparison"
 
-    assert response.status_code == 200
-    body = response.json()
-    assert (body["external_id"], body["kind"], body["linked"]) == ("m1", "movie", False)
-    assert body["can_apply"] is True
-    assert body["version"].startswith("2026-11-30T12:00:00")
-    assert body["fields"] == {"name": "Name", "year": "Year"}
-    assert body["rows"] == [
-        {
-            "source_field": "year",
-            "value": 1999,
-            "target": "year",
-            "converted": "1999",
-            "current": None,
-            "status": "new",
-            "ticked": True,
-            "options": ["name", "year"],
-            "new_kinds": ["number", "text", "partialdate"],
-            "basis": "same_name",
-            "needs_lookup": False,
-        }
-    ]
-    assert offered[0]["link"] is None
+    one = client.post(base, json={"providers": ["films"], "records": {"films": "m1"}})
+    both = client.post(base, json={"records": {"films": "m1"}})
+    unused = client.post(base, json={"providers": ["nope"]})
 
-
-def test_a_review_of_an_unlinked_item_needs_a_record_to_look_at(
-    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
-) -> None:
-    """With no match and no chosen record there is nothing to show."""
-    client = _sources_client(["films"], films, books)
-    _set_up_films(client)
-
-    response = client.post(
-        f"/api/v1/enrichment/items/{ITEM}/review", json={"provider": "films"}
-    )
-
-    assert response.status_code == 400
-    assert response.headers["content-type"].startswith("application/problem+json")
-
-
-def test_a_review_of_a_source_that_is_off_is_refused(
-    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
-) -> None:
-    """The switch stops the lookup."""
-    client = _sources_client([], films, books)
-    _set_up_films(client)
-
-    response = client.post(
-        f"/api/v1/enrichment/items/{ITEM}/review",
-        json={"provider": "films", "external_id": "m1"},
-    )
-
-    assert response.status_code == 409
-    assert films.calls == 0
-
-
-def test_another_persons_item_cannot_be_reviewed(
-    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
-) -> None:
-    """Someone else's item answers 404 and reveals nothing."""
-    client = _sources_client(["films"], films, books)
-    _set_up_films(client)
-    app = cast("FastAPI", client.app)
-    bob = Actor(id=uuid.UUID(int=0xB0), roles=frozenset({"member"}))
-    app.dependency_overrides[get_current_actor] = lambda: bob
-
-    response = client.post(
-        f"/api/v1/enrichment/items/{ITEM}/review",
-        json={"provider": "films", "external_id": "m1"},
-    )
-
-    assert response.status_code == 404
+    assert [s["provider"] for s in one.json()["sources"]] == ["films"]
+    assert [s["provider"] for s in both.json()["sources"]] == ["films", "books"]
+    assert books.calls == 0
+    assert unused.status_code == 400
 
 
 def _apply(client: TestClient, **overrides: object) -> Any:  # noqa: ANN401
     body: dict[str, object] = {
-        "provider": "films",
-        "external_id": "m1",
+        "providers": ["films"],
+        "records": {"films": "m1"},
         "version": "2026-11-30T12:00:00Z",
-        "fields": [{"source_field": "year", "target": "year"}],
+        "fields": [{"target": "year", "provider": "films"}],
     }
     body.update(overrides)
-    return client.post(f"/api/v1/enrichment/items/{ITEM}/apply", json=body)
+    return client.post(f"/api/v1/enrichment/items/{ITEM}/comparison/apply", json=body)
 
 
 def test_applying_writes_the_ticked_fields_and_matches_the_item(
@@ -606,7 +540,7 @@ def test_applying_writes_the_ticked_fields_and_matches_the_item(
     client = _sources_client(["films"], films, books)
     _set_up_films(client)
 
-    response = _apply(client, mapping={"year": "year"})
+    response = _apply(client, mappings={"films": {"year": "year"}})
     offered = client.get(f"/api/v1/enrichment/items/{ITEM}/sources").json()
     sources = client.get(f"/api/v1/enrichment/types/{FILM.id}/sources").json()
 
@@ -632,28 +566,21 @@ def test_applying_to_an_item_that_changed_is_refused_with_409(
     assert films.calls == 0
 
 
-def test_applying_nothing_or_something_that_does_not_fit_is_a_400(
+def test_applying_nothing_or_something_not_offered_is_a_400(
     films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
 ) -> None:
-    """A selection the review never offered is refused."""
+    """A selection the review never offered is refused, as is one from a source off."""
     client = _sources_client(["films"], films, books)
     _set_up_films(client)
+    off = _sources_client([], films, books)
+    _set_up_films(off)
 
     nothing = _apply(client, fields=[])
-    unknown = _apply(client, fields=[{"source_field": "year", "target": "nowhere"}])
+    unknown = _apply(client, fields=[{"target": "nowhere", "provider": "films"}])
+    switched_off = _apply(off)
 
     assert (nothing.status_code, unknown.status_code) == (400, 400)
-
-
-def test_applying_from_a_source_that_is_off_is_refused(
-    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
-) -> None:
-    """The switch stops the write as well as the lookup."""
-    client = _sources_client([], films, books)
-    _set_up_films(client)
-
-    assert _apply(client).status_code == 409
-    assert films.calls == 0
+    assert switched_off.status_code == 400
 
 
 def test_another_persons_item_cannot_be_applied_to(
@@ -676,23 +603,6 @@ def test_a_body_with_an_unknown_field_is_a_422(
     client = _sources_client(["films"], films, books)
 
     assert _apply(client, extra=1).status_code == 422
-
-
-def test_a_review_can_be_asked_for_other_targets(
-    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
-) -> None:
-    """The screen asks again with what the person chose for a field."""
-    client = _sources_client(["films"], films, books)
-    _set_up_films(client)
-
-    response = client.post(
-        f"/api/v1/enrichment/items/{ITEM}/review",
-        json={"provider": "films", "external_id": "m1", "mapping": {"year": "name"}},
-    )
-
-    assert response.status_code == 200
-    [row] = response.json()["rows"]
-    assert (row["target"], row["converted"]) == ("name", "1999")
 
 
 def test_the_list_of_sources_carries_each_ones_credit() -> None:
@@ -1135,6 +1045,7 @@ def test_a_combined_review_lists_what_goes_nowhere(
             "options": ["name"],
             "new_kinds": ["text", "longtext"],
             "needs_lookup": False,
+            "basis": None,
         }
     ]
     assert unmatched["sources"][0]["status"] == "not_matched"
@@ -1246,9 +1157,8 @@ def test_one_field_a_source_gave_can_be_taken_back(
     assert name.status_code == 400
 
 
-@pytest.mark.parametrize("route", ["comparison", "review"])
 def test_a_new_field_is_reviewed_and_applied(
-    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider, route: str
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
 ) -> None:
     """It is added to the item with the value."""
     nicknamed = InMemoryEnrichmentProvider(
@@ -1258,23 +1168,14 @@ def test_a_new_field_is_reviewed_and_applied(
     _set_up_films(client)
     base = f"/api/v1/enrichment/items/{ITEM}"
     added = [{"key": "alias", "label": "Alias", "kind": "text"}]
-    if route == "comparison":
-        ask: dict[str, object] = {
-            "records": {"films": "m1"},
-            "mappings": {"films": {"nickname": "alias"}},
-        }
-        accepted = {"target": "alias", "provider": "films"}
-        apply = f"{base}/comparison/apply"
-    else:
-        ask = {
-            "provider": "films",
-            "external_id": "m1",
-            "mapping": {"nickname": "alias"},
-        }
-        accepted = {"source_field": "nickname", "target": "alias"}
-        apply = f"{base}/apply"
+    ask: dict[str, object] = {
+        "records": {"films": "m1"},
+        "mappings": {"films": {"nickname": "alias"}},
+    }
+    accepted = {"target": "alias", "provider": "films"}
+    apply = f"{base}/comparison/apply"
 
-    review = client.post(f"{base}/{route}", json={**ask, "new_fields": added}).json()
+    review = client.post(f"{base}/comparison", json={**ask, "new_fields": added}).json()
     applied = client.post(
         apply,
         json={
@@ -1347,38 +1248,6 @@ def _born_somewhere(
     client = _sources_client(["films"], named, books)
     _set_up_films(client)
     return client
-
-
-def test_a_chosen_place_stands_in_for_a_name_and_is_what_gets_written(
-    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
-) -> None:
-    """A source names a place; the person's match gives it a point."""
-    client = _born_somewhere(films, books)
-    base = f"/api/v1/enrichment/items/{ITEM}"
-    asked = {"provider": "films", "external_id": "m1"}
-
-    before = client.post(f"{base}/review", json=asked).json()
-    chosen = {**asked, "places": {"birth_place": _TRURO}, "new_fields": [_BORN]}
-    review = client.post(
-        f"{base}/review", json={**chosen, "mapping": {"birth_place": "born_at"}}
-    ).json()
-    applied = client.post(
-        f"{base}/apply",
-        json={
-            **chosen,
-            "version": review["version"],
-            "fields": [{"source_field": "birth_place", "target": "born_at"}],
-        },
-    )
-
-    [named] = before["rows"]
-    assert named["needs_lookup"] is True
-    assert "location" not in named["new_kinds"]
-    [row] = review["rows"]
-    assert row["needs_lookup"] is False
-    assert row["converted"] == {**_TRURO, "source": "lookup"}
-    assert applied.status_code == 200
-    assert applied.json()["applied"] == ["birth_place"]
 
 
 def test_a_chosen_place_is_used_across_all_sources(

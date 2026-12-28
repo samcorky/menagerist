@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from app.modules.enrichment.domain.conversion import TargetKind
-from app.modules.enrichment.domain.review import ItemSnapshot, build_rows
+from app.modules.enrichment.domain.review import Basis, ItemSnapshot, build_rows
 from app.shared_kernel.field_hash import value_hash
 from app.shared_kernel.text import fold
 from app.shared_kernel.three_way import FieldStatus, compare
@@ -90,10 +90,11 @@ class CombinedRow:
 
 
 @dataclass(frozen=True, kw_only=True)
-class UnmappedField:
-    """A source's field that gives the item nothing, and the fields that could take it.
+class SourceField:
+    """A source's field, where it goes if anywhere, and the fields that could take it.
 
-    `target` is where a place still to be looked up will go.
+    For a field that gives the item nothing yet, `target` is where a place still to
+    be looked up will go. `basis` says why a placed one goes where it does.
     """
 
     provider: str
@@ -102,14 +103,19 @@ class UnmappedField:
     options: tuple[str, ...]
     new_kinds: tuple[TargetKind, ...] = ()
     target: str | None = None
+    basis: Basis | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
 class CombinedReview:
-    """The item's fields any source has something for, and what is left over."""
+    """The item's fields any source has something for, and each source's fields.
+
+    `placed` are the source fields that give a row a value, and `unmapped` the rest.
+    """
 
     rows: list[CombinedRow]
-    unmapped: list[UnmappedField]
+    unmapped: list[SourceField]
+    placed: list[SourceField] = field(default_factory=list)
 
 
 def _plain(value: object) -> object:
@@ -267,7 +273,8 @@ def combine(
     every entry a source has given the item before.
     """
     bound: dict[str, list[_Bound]] = {}
-    unmapped: list[UnmappedField] = []
+    unmapped: list[SourceField] = []
+    placed_fields: list[SourceField] = []
     for source in sources:
         taken: set[str] = set()
         placed = build_rows(
@@ -276,7 +283,7 @@ def combine(
         for row in placed:
             if row.target is None or row.converted is None:
                 unmapped.append(
-                    UnmappedField(
+                    SourceField(
                         provider=source.provider,
                         source_field=row.source_field,
                         value=row.value,
@@ -287,6 +294,17 @@ def combine(
                 )
             elif row.target not in taken:
                 taken.add(row.target)
+                placed_fields.append(
+                    SourceField(
+                        provider=source.provider,
+                        source_field=row.source_field,
+                        value=row.value,
+                        options=row.options,
+                        new_kinds=row.new_kinds,
+                        target=row.target,
+                        basis=row.basis,
+                    )
+                )
                 offer = Offer(
                     provider=source.provider,
                     source_field=row.source_field,
@@ -314,4 +332,4 @@ def combine(
             rows.append(_merged(target, info.kind, current, ranked, entries))
         else:
             rows.append(_chosen(target, info.kind, current, ranked))
-    return CombinedReview(rows=rows, unmapped=unmapped)
+    return CombinedReview(rows=rows, unmapped=unmapped, placed=placed_fields)

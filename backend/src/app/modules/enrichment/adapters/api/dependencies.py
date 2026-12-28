@@ -40,7 +40,6 @@ from app.modules.enrichment.adapters.persistence.unit_of_work import (
     create_enrichment_uow,
 )
 from app.modules.enrichment.application.apply_all_sources import ApplyAllSources
-from app.modules.enrichment.application.apply_review import ApplyReview
 from app.modules.enrichment.application.apply_run_fills import ApplyRunFills
 from app.modules.enrichment.application.clear_source_cache import ClearSourceCache
 from app.modules.enrichment.application.enrich_now import EnrichNow
@@ -65,7 +64,6 @@ from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.application.reject_match import RejectMatch
 from app.modules.enrichment.application.restore_match import RestoreMatch
 from app.modules.enrichment.application.review_all_sources import ReviewAllSources
-from app.modules.enrichment.application.review_item import ReviewItem
 from app.modules.enrichment.application.save_source_picture import SaveSourcePicture
 from app.modules.enrichment.application.set_type_sources import SetTypeSources
 from app.modules.enrichment.application.suggest_item_matches import SuggestItemMatches
@@ -275,17 +273,6 @@ def get_unlink_item_use_case(
     return UnlinkItem(uow, guard, item_types)
 
 
-def get_review_item_use_case(
-    repos: Annotated[EnrichmentRepos, Depends(get_enrichment_repos)],
-    guard: Annotated[AccessGuard, Depends(get_access_guard)],
-    registry: Annotated[ProviderRegistry, Depends(get_provider_registry)],
-    settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
-    item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
-    item_fields: Annotated[GraphItemFields, Depends(get_enrichment_item_fields)],
-) -> ReviewItem:
-    return ReviewItem(repos, guard, registry, settings, item_types, item_fields)
-
-
 def get_review_all_sources_use_case(
     repos: Annotated[EnrichmentRepos, Depends(get_enrichment_repos)],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
@@ -356,20 +343,6 @@ def get_enrich_now_use_case(
         item_fields,
         pictures,
         save_picture,
-    )
-
-
-def get_apply_review_use_case(
-    uow: Annotated[EnrichmentUnitOfWork, Depends(get_enrichment_uow)],
-    guard: Annotated[AccessGuard, Depends(get_access_guard)],
-    registry: Annotated[ProviderRegistry, Depends(get_provider_registry)],
-    settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
-    item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
-    item_fields: Annotated[GraphItemFields, Depends(get_enrichment_item_fields)],
-    outlines: Annotated[LookedUpAreaOutlines, Depends(get_enrichment_area_outlines)],
-) -> ApplyReview:
-    return ApplyReview(
-        uow, guard, registry, settings, item_types, item_fields, outlines
     )
 
 

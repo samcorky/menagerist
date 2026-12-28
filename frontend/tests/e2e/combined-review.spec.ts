@@ -93,6 +93,7 @@ const REVIEW = {
 			ticked: false
 		}
 	],
+	placed: [],
 	unmapped: [
 		{
 			provider: 'tmdb',
@@ -166,10 +167,51 @@ test('the sources are compared and the picked values applied', async ({ page, re
 				{ target: 'length', provider: 'tmdb' },
 				{ target: 'year', provider: 'tmdb' }
 			],
-			records: {},
 			mappings: {}
 		}
 	]);
+});
+
+test('all source fields are shown on asking, and a placed one can be sent elsewhere', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Film'));
+	const item = await makeItem(request, 'The Matrix', type.slug);
+	const placed = {
+		provider: 'tmdb',
+		source_field: 'year',
+		value: '1999',
+		target: 'year',
+		options: ['year', 'length'],
+		new_kinds: [],
+		needs_lookup: false,
+		basis: 'similar_name'
+	};
+	const dialog = await openReview(page, item.id, [], { ...REVIEW, placed: [placed] });
+	const asked: { mappings?: Record<string, Record<string, string>> }[] = [];
+	await page.route('**/enrichment/items/*/comparison', (route) => {
+		asked.push(route.request().postDataJSON());
+		return route.fulfill({ json: { ...REVIEW, placed: [placed] } });
+	});
+	const toggle = dialog.getByRole('button', { name: 'All source fields (1 not placed)' });
+	await expect(dialog.getByLabel('Where Year from TMDB goes')).toHaveCount(0);
+
+	await toggle.click();
+
+	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+	const where = dialog.getByLabel('Where Year from TMDB goes');
+	await expect(where).toHaveValue('year');
+	await expect(dialog.getByTestId('source-field-why')).toHaveText('Similar name: Year');
+	await where.selectOption({ label: 'Length' });
+	await expect.poll(() => asked.at(-1)?.mappings).toEqual({ tmdb: { year: 'length' } });
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await page.screenshot({ path: `${shots}/all-fields-desktop.png` });
+		await page.setViewportSize({ width: 360, height: 740 });
+		await page.waitForTimeout(800);
+		await page.screenshot({ path: `${shots}/all-fields-phone.png` });
+	}
 });
 
 test('a list is combined or taken from one source', async ({ page, request }) => {
@@ -180,6 +222,7 @@ test('a list is combined or taken from one source', async ({ page, request }) =>
 		...REVIEW,
 		fields: { genres: 'Genres', tracks: 'Tracks' },
 		taken_keys: ['genres', 'name', 'tracks'],
+		placed: [],
 		unmapped: [],
 		rows: [
 			{
@@ -232,7 +275,6 @@ test('a list is combined or taken from one source', async ({ page, request }) =>
 		{
 			version: REVIEW.version,
 			fields: [{ target: 'genres' }, { target: 'tracks', provider: 'tmdb' }],
-			records: {},
 			mappings: {}
 		}
 	]);
@@ -279,13 +321,14 @@ test('a value with nowhere to go can be given a field on this item', async ({ pa
 						taken_keys: [...REVIEW.taken_keys, 'tagline'],
 						choice_offers: [],
 						rows: [...REVIEW.rows, added],
+						placed: [],
 						unmapped: []
 					}
 				: REVIEW
 		})
 	);
 
-	await dialog.getByText('Not placed (1)').click();
+	await dialog.getByRole('button', { name: 'All source fields (1 not placed)' }).click();
 	await dialog.getByLabel('Where Tagline from TMDB goes').selectOption({
 		label: 'Add to this item…'
 	});
@@ -341,7 +384,7 @@ test('a place a source only names is looked up, chosen and sent (#1361)', async 
 		});
 	});
 
-	await dialog.getByText('Not placed (1)').click();
+	await dialog.getByRole('button', { name: 'All source fields (1 not placed)' }).click();
 	await dialog.getByRole('button', { name: 'Find on map' }).click();
 	await dialog.getByRole('button', { name: truro.label }).click();
 
@@ -359,7 +402,7 @@ test('backing out of a new field leaves it to be asked for again', async ({ page
 	const type = await makeItemType(request, uniqueName('Film'));
 	const item = await makeItem(request, 'The Matrix', type.slug);
 	const dialog = await openReview(page, item.id, []);
-	await dialog.getByText('Not placed (1)').click();
+	await dialog.getByRole('button', { name: 'All source fields (1 not placed)' }).click();
 	const place = dialog.getByLabel('Where Tagline from TMDB goes');
 
 	await place.selectOption({ label: 'Add to this item…' });
@@ -489,6 +532,7 @@ const PIXEL = Buffer.from(
 const PICTURED = {
 	...REVIEW,
 	rows: [],
+	placed: [],
 	unmapped: [],
 	pictures: [
 		{
@@ -541,7 +585,6 @@ test('the pictures sources offer are kept when ticked, the first as the cover of
 		{
 			version: REVIEW.version,
 			fields: [],
-			records: {},
 			mappings: {},
 			pictures: [{ provider: 'open_library', ref: 'cover-1', as_cover: true }]
 		}

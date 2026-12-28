@@ -54,6 +54,7 @@ const list = (over: Partial<CombinedRowResponse> = {}) =>
 const review = (rows: CombinedRowResponse[]): CombinedReviewResponse => ({
 	rows,
 	unmapped: [],
+	placed: [],
 	sources: [],
 	version: '2026-12-05T12:00:00Z',
 	fields: { length: 'Length', aka: 'Also known as' },
@@ -110,7 +111,7 @@ describe('applyComparisonBody', () => {
 			picks: { length: 'films', aka: null, year: 'wiki' }
 		};
 
-		expect(applyComparisonBody(found, choices, { films: 'm1' }, {})).toEqual({
+		expect(applyComparisonBody(found, choices, { records: { films: 'm1' } }, {})).toEqual({
 			version: '2026-12-05T12:00:00Z',
 			fields: [{ target: 'length', provider: 'films' }, { target: 'aka' }],
 			records: { films: 'm1' },

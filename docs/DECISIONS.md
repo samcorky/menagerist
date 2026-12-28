@@ -3621,3 +3621,9 @@ A timeline can be split into lanes (#143): one per person who signed, artist see
 **Why.** A fact a source gains later, such as a death date, otherwise waits for the person to open the run and press Fill in, while Enrich on the item writes it at once. Empty fields only, and one run a night with Undo, keep it as safe as pressing Enrich.
 
 **Not done.** Choosing item types: it applies to every type with sources, or none.
+
+## One review for one source or all of them (2026-12-28)
+
+**Decision.** Filling in an item from one source opens the combined review, limited to that source: `POST /enrichment/items/{id}/comparison` and its `apply` take `providers`, and `records` names a record chosen but not linked yet, which the apply then links. The one-source review (`POST /items/{id}/review` and `/apply`, `ReviewItem`, `ApplyReview` and their dialog) is gone (#1795). The review shows the item's fields any source has something for; **All source fields** lists every field the sources have, placed or not, each with where it goes and why when that is not the same name (`placed` beside `unmapped`, with `basis`), so any can be sent elsewhere.
+
+**Why.** The two reviews did one job twice, with two sets of routes, use cases and screens to keep in step. A field per row of the item reads the same for one source as for several, and the list of source fields keeps what the one-source review offered: moving a field that already has a place.
