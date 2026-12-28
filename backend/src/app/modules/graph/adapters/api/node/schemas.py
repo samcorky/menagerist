@@ -385,15 +385,25 @@ class UpdateNodeRequest(RequestModel):
 
 
 class PromoteExtraSchemaFieldRequest(RequestModel):
-    """Request body for promoting one overlay field onto the item type."""
+    """Request body for promoting a field its items carry onto their item type."""
 
     model_config = ConfigDict(
         json_schema_extra={
-            "examples": [{"node_type_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"}]
+            "examples": [
+                {"node_type_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"},
+                {
+                    "node_type_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                    "from_item": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
+                },
+            ]
         }
     )
 
     node_type_id: uuid.UUID = Field(description="The item type to move the field to.")
+    from_item: uuid.UUID | None = Field(
+        default=None,
+        description="An item carrying the field, whose definition the type gets.",
+    )
 
 
 class NodeConnectionMatchResponse(BaseModel):

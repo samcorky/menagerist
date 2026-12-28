@@ -307,7 +307,7 @@ test('a removal made while a filter reloads stays removed', async ({ page, reque
 	await expect.poll(() => held).toBe(true);
 
 	const removed = page.waitForResponse(
-		(r) => r.request().method() === 'DELETE' && r.url().includes(`/items/${book.id}`)
+		(r) => r.url().endsWith('/items/remove') && r.request().postDataJSON().item_ids[0] === book.id
 	);
 	await page.getByRole('button', { name: `Remove ${book.name} from this collection` }).click();
 	await removed;
@@ -499,7 +499,7 @@ test('double-clicking Remove sends one request and Undo restores the item', asyn
 	let deletes = 0;
 	page.on('request', (r) => {
 		// The page addresses the collection by its slug, so match on the item.
-		if (r.method() === 'DELETE' && r.url().endsWith(`/items/${item.id}`)) {
+		if (r.url().endsWith('/items/remove') && r.postDataJSON().item_ids[0] === item.id) {
 			deletes += 1;
 		}
 	});

@@ -425,15 +425,15 @@ def test_put_items_empty_list_adds_nothing(api: Api) -> None:
     assert response.json() == {"added": 0}
 
 
-def test_delete_item_removes_it_and_is_idempotent(api: Api) -> None:
-    """DELETE of an item returns 204, lowers the count, and repeats safely."""
+def test_removing_an_item_lowers_the_count_and_repeats_safely(api: Api) -> None:
+    """Removing one item returns 204, lowers the count, and can be repeated."""
     created = api.create()
     item = api.live_item()
     api.client.put(f"{BASE}/{created['id']}/items", json={"item_ids": [item]})
-    url = f"{BASE}/{created['id']}/items/{item}"
+    url = f"{BASE}/{created['id']}/items/remove"
 
-    first = api.client.delete(url)
-    second = api.client.delete(url)
+    first = api.client.post(url, json={"item_ids": [item]})
+    second = api.client.post(url, json={"item_ids": [item]})
 
     assert first.status_code == 204
     assert second.status_code == 204
@@ -444,9 +444,11 @@ def test_delete_item_removes_it_and_is_idempotent(api: Api) -> None:
     "call",
     [
         lambda c, cid: c.put(f"{BASE}/{cid}/items", json={"item_ids": []}),
-        lambda c, cid: c.delete(f"{BASE}/{cid}/items/{uuid.uuid4()}"),
+        lambda c, cid: c.post(
+            f"{BASE}/{cid}/items/remove", json={"item_ids": [str(uuid.uuid4())]}
+        ),
     ],
-    ids=["put", "delete"],
+    ids=["put", "remove"],
 )
 def test_item_endpoints_404_for_unknown_collection(
     api: Api, call: Callable[[TestClient, uuid.UUID], Any]
@@ -486,7 +488,7 @@ def test_etag_changes_when_an_item_is_removed(api: Api) -> None:
     item = api.live_item()
     api.client.put(f"{url}/items", json={"item_ids": [item]})
     old = _etag(api, created["id"])
-    api.client.delete(f"{url}/items/{item}")
+    api.client.post(f"{url}/items/remove", json={"item_ids": [item]})
 
     stale = api.client.get(url, headers={"If-None-Match": old})
 
@@ -750,7 +752,12 @@ def test_every_collection_route_accepts_id_or_slug(api: Api) -> None:
             api.client.put(f"{url}/items", json={"item_ids": [item]}).status_code == 200
         )
         assert api.client.get(f"{url}/items/count").json() == {"count": 1}
-        assert api.client.delete(f"{url}/items/{item}").status_code == 204
+        assert (
+            api.client.post(
+                f"{url}/items/remove", json={"item_ids": [item]}
+            ).status_code
+            == 204
+        )
         assert api.client.get(f"{url}/items/count").json() == {"count": 0}
 
     assert api.client.delete(f"{BASE}/shelf").status_code == 204
@@ -766,7 +773,7 @@ def test_unknown_slug_is_404_on_every_route(api: Api) -> None:
         api.client.patch(f"{BASE}/nope", json={"name": "x"}),
         api.client.delete(f"{BASE}/nope"),
         api.client.put(f"{BASE}/nope/items", json={"item_ids": []}),
-        api.client.delete(f"{BASE}/nope/items/{item}"),
+        api.client.post(f"{BASE}/nope/items/remove", json={"item_ids": [str(item)]}),
     ]
 
     assert [c.status_code for c in calls] == [404] * 6

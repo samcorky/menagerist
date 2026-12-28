@@ -49,6 +49,9 @@ test("making an item's extra detail a field moves it off the type's other items 
 	request
 }) => {
 	const { type, items } = await signedItems(request, 2);
+	const shots = process.env.SHOTS_DIR;
+	const where = process.env.SHOTS_PHONE ? 'phone' : 'desktop';
+	if (shots && process.env.SHOTS_PHONE) await page.setViewportSize({ width: 360, height: 740 });
 
 	await page.goto(`/items/${items[0].id}`);
 	await page.getByRole('button', { name: 'Edit', exact: true }).filter({ visible: true }).click();
@@ -56,8 +59,16 @@ test("making an item's extra detail a field moves it off the type's other items 
 
 	const dialog = page.getByRole('dialog', { name: `Make Signed a field of ${type.label}?` });
 	await expect(dialog).toContainText('this item and 1 other item');
+	if (shots) {
+		await page.waitForTimeout(800);
+		await page.screenshot({ path: `${shots}/promote-ask-${where}.png` });
+	}
 	await dialog.getByRole('button', { name: 'Make it a field' }).click();
 	await expect(page.getByText(`Field added to ${type.label}`)).toBeVisible();
+	if (shots) {
+		await page.waitForTimeout(1500);
+		await page.screenshot({ path: `${shots}/promote-done-${where}.png` });
+	}
 
 	await expectPromoted(request, type, items);
 });

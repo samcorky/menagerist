@@ -1736,7 +1736,6 @@ SLUG_TOO: set[Route] = {
     ("PATCH", "/api/v1/collections/{collection_id}"),
     ("DELETE", "/api/v1/collections/{collection_id}"),
     ("PUT", "/api/v1/collections/{collection_id}/items"),
-    ("DELETE", "/api/v1/collections/{collection_id}/items/{item_id}"),
 }
 SMART_DEFINITION: dict[str, Any] = {
     "v": 1,
@@ -2134,7 +2133,6 @@ def test_generated_cases_cover_the_content_routes() -> None:
         "PATCH /api/v1/collections/{collection_id} [slug]",
         "DELETE /api/v1/collections/{collection_id} [slug]",
         "PUT /api/v1/collections/{collection_id}/items [slug]",
-        "DELETE /api/v1/collections/{collection_id}/items/{item_id} [slug]",
         "PATCH /api/v1/collections/{collection_id} [smart-if-match]",
         "GET /api/v1/nodes/{node_id} [if-none-match]",
         "PATCH /api/v1/nodes/{node_id} [if-match]",
@@ -2224,9 +2222,11 @@ def test_user_a_succeeds_on_the_same_call(case: Case, world: World) -> None:
         lambda c, s: c.put(
             f"/api/v1/collections/{s.smart}/items", json={"item_ids": [s.item2]}
         ),
-        lambda c, s: c.delete(f"/api/v1/collections/{s.smart}/items/{s.item}"),
+        lambda c, s: c.post(
+            f"/api/v1/collections/{s.smart}/items/remove", json={"item_ids": [s.item]}
+        ),
     ],
-    ids=["put", "delete"],
+    ids=["put", "remove"],
 )
 def test_user_b_cannot_edit_a_smart_collections_membership(
     call: Callable[[TestClient, Seed], Response], world: World

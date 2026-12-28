@@ -27,9 +27,9 @@ from app.modules.collections.application.list_collections import (
     ListCollections,
     ListCollectionsQuery,
 )
-from app.modules.collections.application.remove_item_from_collection import (
-    RemoveItemFromCollection,
-    RemoveItemFromCollectionCommand,
+from app.modules.collections.application.remove_items_from_collection import (
+    RemoveItemsFromCollection,
+    RemoveItemsFromCollectionCommand,
 )
 from app.modules.collections.application.update_collection import (
     UpdateCollection,
@@ -80,8 +80,10 @@ async def test_other_user_cannot_get_update_delete_or_remove(world: World) -> No
             world.uow, POLICY, world.checker, world.connections
         ).handle(UpdateCollectionCommand(collection_id=shelf, name="Mine now"), BOB)
     with pytest.raises(CollectionNotFoundError):
-        await RemoveItemFromCollection(world.uow, POLICY).handle(
-            RemoveItemFromCollectionCommand(collection_id=shelf, item_id=uuid.uuid7()),
+        await RemoveItemsFromCollection(world.uow, POLICY).handle(
+            RemoveItemsFromCollectionCommand(
+                collection_id=shelf, item_ids=[uuid.uuid7()]
+            ),
             BOB,
         )
     with pytest.raises(CollectionNotFoundError):

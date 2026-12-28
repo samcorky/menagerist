@@ -34,10 +34,6 @@ from app.modules.collections.application.purge_expired_collections import (
     PurgeExpiredCollections,
     PurgeExpiredCollectionsCommand,
 )
-from app.modules.collections.application.remove_item_from_collection import (
-    RemoveItemFromCollection,
-    RemoveItemFromCollectionCommand,
-)
 from app.modules.collections.application.remove_items_from_collection import (
     RemoveItemsFromCollection,
     RemoveItemsFromCollectionCommand,
@@ -177,12 +173,13 @@ async def test_items_joining_and_leaving_are_recorded_with_their_ids(
     await AddItemsToCollection(world.uow, GUARD, world.items).handle(
         AddItemsToCollectionCommand(collection_id=collection_id, item_ids=[first]), ME
     )
-    await RemoveItemFromCollection(world.uow, GUARD).handle(
-        RemoveItemFromCollectionCommand(collection_id=collection_id, item_id=first), ME
-    )
-    await RemoveItemFromCollection(world.uow, GUARD).handle(
-        RemoveItemFromCollectionCommand(collection_id=collection_id, item_id=first), ME
-    )
+    for _ in range(2):
+        await RemoveItemsFromCollection(world.uow, GUARD).handle(
+            RemoveItemsFromCollectionCommand(
+                collection_id=collection_id, item_ids=[first]
+            ),
+            ME,
+        )
     await RemoveItemsFromCollection(world.uow, GUARD).handle(
         RemoveItemsFromCollectionCommand(
             collection_id=collection_id, item_ids=[second, uuid.uuid4()]

@@ -82,9 +82,7 @@ def test_other_users_item_is_404_on_get_patch_delete_and_promote(
 ) -> None:
     """Someone else's item answers 404 on every single-item route."""
     alice = world.act_as(ALICE)
-    node_type = alice.post(
-        "/api/v1/node-types", json={"slug": "film", "label": "Film"}
-    ).json()
+    alice.post("/api/v1/node-types", json={"slug": "film", "label": "Film"})
     node = _create(alice, name="Alien", type="film")
     url = f"/api/v1/nodes/{node['id']}"
 
@@ -93,10 +91,16 @@ def test_other_users_item_is_404_on_get_patch_delete_and_promote(
     assert bob.get(url).status_code == 404
     assert bob.patch(url, json={"name": "Stolen"}).status_code == 404
     assert bob.delete(url).status_code == 404
+    # Naming her item when promoting on his own type of the same name finds nothing.
+    own_type = bob.post(
+        "/api/v1/node-types", json={"slug": "film", "label": "Film"}
+    ).json()
     promote = bob.post(
-        f"{url}/fields/x/promote", json={"node_type_id": node_type["id"]}
+        "/api/v1/nodes/fields/x/promote",
+        json={"node_type_id": own_type["id"], "from_item": node["id"]},
     )
     assert promote.status_code == 404
+    assert promote.json()["title"] == "NodeNotFoundError"
 
     alice = world.act_as(ALICE)
     still_there = alice.get(url)

@@ -734,6 +734,10 @@ async def list_item_fields(
     operation_id="promote_item_field",
     responses={
         **error_response(
+            NodeNotFoundError,
+            detail="Node 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10 not found",
+        ),
+        **error_response(
             NodeTypeNotFoundError,
             detail="NodeType 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
         ),
@@ -754,11 +758,14 @@ async def promote_item_field(
     """Make a field your items carry themselves a field of their item type.
 
     Every item of the type that defines the field loses its own copy, in one
-    change, and keeps its value. The definition most of them share is used, with
-    the choices of all of them. Refused when some define it as another kind.
+    change, and keeps its value. The definition `from_item` has is used, or else
+    the one most of them share, with the choices of all of them. Refused when
+    some define it as another kind, or when `from_item` does not carry the field.
     """
     promoted = await use_case.handle(
-        PromoteExtraSchemaFieldCommand(node_type_id=payload.node_type_id, key=key),
+        PromoteExtraSchemaFieldCommand(
+            node_type_id=payload.node_type_id, key=key, node_id=payload.from_item
+        ),
         actor,
     )
     return PromotedItemFieldResponse(
@@ -1289,50 +1296,6 @@ async def update_node(
     computed = await computed_usecase.handle(query, actor)
     cond.set_response_etag(node, _viewer_state(node.favourite, computed))
     return NodeResponse.from_domain(node, computed=computed)
-
-
-@router.post(
-    "/{node_id}/fields/{key}/promote",
-    response_model=NodeResponse,
-    operation_id="promote_extra_schema_field",
-    responses={
-        **error_response(
-            NodeNotFoundError,
-            detail="Node 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10 not found",
-        ),
-        **error_response(
-            NodeTypeNotFoundError,
-            detail="NodeType 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
-        ),
-        **error_response(
-            InvalidSchemaError, detail="'condition' already exists on this item type"
-        ),
-    },
-)
-async def promote_extra_schema_field(
-    node_id: NodeId,
-    key: FieldKey,
-    payload: PromoteExtraSchemaFieldRequest,
-    use_case: Annotated[
-        PromoteExtraSchemaField, Depends(get_promote_extra_schema_field_use_case)
-    ],
-    actor: Annotated[Actor, Depends(get_current_actor)],
-) -> NodeResponse:
-    """Make one of this item's own fields a field of its item type.
-
-    This item's definition is used, and every other item of the type that has the
-    field loses its own copy too, as `POST /nodes/fields/{key}/promote` does.
-    Values are unchanged.
-    """
-    promoted = await use_case.handle(
-        PromoteExtraSchemaFieldCommand(
-            node_id=node_id, node_type_id=payload.node_type_id, key=key
-        ),
-        actor,
-    )
-    if promoted.node is None:
-        raise NodeNotFoundError(f"Node {node_id} not found")
-    return NodeResponse.from_domain(promoted.node)
 
 
 @router.post(

@@ -23,7 +23,6 @@ from app.modules.graph.domain.errors import (
     NodeTypeNotFoundError,
 )
 from app.modules.graph.domain.history import ChangeCause
-from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.node_type import NodeType
 from app.modules.graph.ports.unit_of_work import GraphUnitOfWork
 from app.shared_kernel.access import Access, Content
@@ -31,6 +30,7 @@ from app.shared_kernel.cqrs import CommandHandler
 from app.shared_kernel.unit_of_work import JoinedUnitOfWork
 
 if TYPE_CHECKING:
+    from app.modules.graph.domain.node import Node
     from app.modules.graph.ports.unit_of_work import GraphRepos
     from app.shared_kernel.actor import Actor
 
@@ -60,11 +60,10 @@ class PromoteExtraSchemaFieldCommand:
 
 @dataclass(kw_only=True, frozen=True, eq=False)
 class PromotedField:
-    """The item type the field joined, how many items it left, and the named item."""
+    """The item type the field joined and how many items it left."""
 
     node_type: NodeType
     items: int
-    node: Node | None
 
 
 class PromoteExtraSchemaField(
@@ -154,12 +153,7 @@ class PromoteExtraSchemaField(
             key=command.key,
             items=len(nodes),
         )
-        moved = {node.id: node for node in nodes}
-        return PromotedField(
-            node_type=updated_type,
-            items=len(nodes),
-            node=None if named is None else moved.get(named.id, named),
-        )
+        return PromotedField(node_type=updated_type, items=len(nodes))
 
     async def _named(
         self, repos: GraphRepos, command: PromoteExtraSchemaFieldCommand, actor: Actor

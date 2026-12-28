@@ -354,7 +354,10 @@ def test_another_persons_smart_collection_never_leaks(env: Env) -> None:
         b.put(f"{COLLECTIONS}/{smart['id']}/items", json={"item_ids": []}).status_code
         == 404
     )
-    assert b.delete(f"{COLLECTIONS}/{smart['id']}/items/{unknown}").status_code == 404
+    removed = b.post(
+        f"{COLLECTIONS}/{smart['id']}/items/remove", json={"item_ids": [str(unknown)]}
+    )
+    assert removed.status_code == 404
     assert b.get(COLLECTIONS).json() == []
 
 
@@ -383,7 +386,9 @@ def test_adding_and_removing_items_is_409(env: Env) -> None:
     added = a.put(
         f"{COLLECTIONS}/{smart['id']}/items", json={"item_ids": [ids["Ronin"]]}
     )
-    removed = a.delete(f"{COLLECTIONS}/{smart['id']}/items/{ids['Alien']}")
+    removed = a.post(
+        f"{COLLECTIONS}/{smart['id']}/items/remove", json={"item_ids": [ids["Alien"]]}
+    )
 
     assert added.status_code == removed.status_code == 409
     assert added.json()["title"] == "CollectionKindError"

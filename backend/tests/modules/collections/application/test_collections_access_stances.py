@@ -23,9 +23,6 @@ from app.modules.collections.application.purge_deleted_collection import (
 from app.modules.collections.application.purge_expired_collections import (
     PurgeExpiredCollections,
 )
-from app.modules.collections.application.remove_item_from_collection import (
-    RemoveItemFromCollection,
-)
 from app.modules.collections.application.resolve_collection import ResolveCollection
 from app.modules.collections.application.restore_collection import RestoreCollection
 from app.modules.collections.application.update_collection import UpdateCollection
@@ -46,7 +43,6 @@ STANCES: dict[type[UseCase[Any, Any]], Access] = {
     AddItemsToCollection: WRITE,
     CreateCollection: WRITE,
     DeleteCollection: WRITE,
-    RemoveItemFromCollection: WRITE,
     UpdateCollection: WRITE,
     ListDeletedCollections: READ,
     RestoreCollection: WRITE,

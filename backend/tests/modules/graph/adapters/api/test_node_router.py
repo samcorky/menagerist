@@ -499,8 +499,8 @@ def test_list_nodes_x_total_count_reflects_favourite_filter() -> None:
     assert response.headers["Total-Count"] == "3"
 
 
-def test_promote_extra_schema_field_moves_the_property() -> None:
-    """POST .../fields/{key}/promote moves the overlay field onto the item type."""
+def test_promote_item_field_from_an_item_uses_its_definition() -> None:
+    """With `from_item`, that item's own field moves onto the item type."""
     client = TestClient(_app_with_in_memory_graph())
     node_type = client.post(
         "/api/v1/node-types", json={"slug": "film", "label": "Film"}
@@ -517,12 +517,13 @@ def test_promote_extra_schema_field_moves_the_property() -> None:
     ).json()
 
     response = client.post(
-        f"/api/v1/nodes/{node['id']}/fields/condition/promote",
-        json={"node_type_id": node_type["id"]},
+        "/api/v1/nodes/fields/condition/promote",
+        json={"node_type_id": node_type["id"], "from_item": node["id"]},
     )
 
     assert response.status_code == 200
-    promoted = response.json()
+    assert response.json()["items"] == 1
+    promoted = client.get(f"/api/v1/nodes/{node['id']}").json()
     assert "condition" not in (promoted["extra_schema"] or {}).get("properties", {})
     assert promoted["attributes"]["condition"] == "mint"
 
@@ -601,16 +602,16 @@ def test_promote_item_field_no_item_has_is_400() -> None:
     assert response.status_code == 400
 
 
-def test_promote_extra_schema_field_returns_404_when_node_missing() -> None:
-    """POST .../fields/{key}/promote on a nonexistent node returns 404."""
+def test_promote_item_field_from_a_missing_item_is_404() -> None:
+    """A `from_item` that is not one of yours is not found."""
     client = TestClient(_app_with_in_memory_graph())
     node_type = client.post(
         "/api/v1/node-types", json={"slug": "film", "label": "Film"}
     ).json()
 
     response = client.post(
-        f"/api/v1/nodes/{uuid.uuid4()}/fields/condition/promote",
-        json={"node_type_id": node_type["id"]},
+        "/api/v1/nodes/fields/condition/promote",
+        json={"node_type_id": node_type["id"], "from_item": str(uuid.uuid4())},
     )
 
     assert response.status_code == 404

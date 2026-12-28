@@ -6065,7 +6065,7 @@
           "Nodes"
         ],
         "summary": "Promote Item Field",
-        "description": "Make a field your items carry themselves a field of their item type.\n\nEvery item of the type that defines the field loses its own copy, in one\nchange, and keeps its value. The definition most of them share is used, with\nthe choices of all of them. Refused when some define it as another kind.\n\n**Requires permission:** `graph:type:write`",
+        "description": "Make a field your items carry themselves a field of their item type.\n\nEvery item of the type that defines the field loses its own copy, in one\nchange, and keeps its value. The definition `from_item` has is used, or else\nthe one most of them share, with the choices of all of them. Refused when\nsome define it as another kind, or when `from_item` does not carry the field.\n\n**Requires permission:** `graph:type:write`",
         "operationId": "promote_item_field",
         "security": [
           {
@@ -9724,257 +9724,6 @@
           }
         },
         "x-required-permission": "graph:item:read"
-      }
-    },
-    "/api/v1/nodes/{node_id}/fields/{key}/promote": {
-      "post": {
-        "tags": [
-          "v1",
-          "Nodes"
-        ],
-        "summary": "Promote Extra Schema Field",
-        "description": "Make one of this item's own fields a field of its item type.\n\nThis item's definition is used, and every other item of the type that has the\nfield loses its own copy too, as `POST /nodes/fields/{key}/promote` does.\nValues are unchanged.\n\n**Requires permission:** `graph:type:write`",
-        "operationId": "promote_extra_schema_field",
-        "security": [
-          {
-            "APIKeyCookie": []
-          },
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "node_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "The item's id.",
-              "title": "Node Id"
-            },
-            "description": "The item's id."
-          },
-          {
-            "name": "key",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "The field's key in the item details.",
-              "title": "Key"
-            },
-            "description": "The field's key in the item details."
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PromoteExtraSchemaFieldRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NodeResponse"
-                },
-                "example": {
-                  "attributes": {
-                    "year": 1979
-                  },
-                  "cover_thumbnail_sizes": [],
-                  "created_at": "2026-08-23T10:14:44.465954Z",
-                  "description": "A 1979 science fiction horror film directed by Ridley Scott.",
-                  "edited_at": "2026-08-23T10:14:44.465954Z",
-                  "favourite": false,
-                  "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
-                  "name": "Alien",
-                  "tags": [
-                    "sci-fi",
-                    "horror"
-                  ],
-                  "type": "film",
-                  "updated_at": "2026-08-23T10:14:44.465954Z"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Returned when attributes_schema is not valid JSON Schema.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                },
-                "example": {
-                  "type": "about:blank",
-                  "title": "InvalidSchemaError",
-                  "status": 400,
-                  "detail": "'condition' already exists on this item type",
-                  "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/promote"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                },
-                "examples": {
-                  "not_signed_in": {
-                    "summary": "Not signed in",
-                    "value": {
-                      "type": "unauthenticated",
-                      "title": "SessionRequiredError",
-                      "status": 401,
-                      "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/promote"
-                    }
-                  },
-                  "setup_required": {
-                    "summary": "No account exists yet",
-                    "value": {
-                      "type": "setup_required",
-                      "title": "SetupRequiredError",
-                      "status": 401,
-                      "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/promote"
-                    }
-                  },
-                  "invalid_token": {
-                    "summary": "Bearer token not valid",
-                    "value": {
-                      "type": "invalid_token",
-                      "title": "InvalidApiTokenError",
-                      "status": 401,
-                      "detail": "The access token is not valid.",
-                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/promote"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                },
-                "examples": {
-                  "permission_refused": {
-                    "summary": "Permission refused",
-                    "value": {
-                      "type": "about:blank",
-                      "title": "ForbiddenError",
-                      "status": 403,
-                      "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/promote"
-                    }
-                  },
-                  "csrf_failed": {
-                    "summary": "Request not from this site",
-                    "value": {
-                      "type": "csrf_failed",
-                      "title": "CsrfError",
-                      "status": 403,
-                      "detail": "This request was not sent from this site's own pages.",
-                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/promote"
-                    }
-                  },
-                  "password_expired": {
-                    "summary": "Password must be changed",
-                    "value": {
-                      "type": "password_expired",
-                      "title": "PasswordExpiredError",
-                      "status": 403,
-                      "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/promote"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Returned when a requested node type does not exist.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                },
-                "example": {
-                  "type": "about:blank",
-                  "title": "NodeTypeNotFoundError",
-                  "status": 404,
-                  "detail": "NodeType 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
-                  "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/promote"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "A field is missing or has the wrong type.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationProblem"
-                },
-                "example": {
-                  "type": "about:blank",
-                  "title": "Unprocessable Content",
-                  "status": 422,
-                  "detail": [
-                    {
-                      "type": "missing",
-                      "loc": [
-                        "body",
-                        "name"
-                      ],
-                      "msg": "Field required"
-                    }
-                  ],
-                  "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/promote"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                },
-                "examples": {
-                  "internal_error": {
-                    "summary": "Server error",
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Internal Server Error",
-                      "status": 500,
-                      "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/promote"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "x-required-permission": "graph:type:write"
       }
     },
     "/api/v1/nodes/delete": {
@@ -48820,226 +48569,6 @@
         "x-required-permission": "collections:collection:write"
       }
     },
-    "/api/v1/collections/{collection_id}/items/{item_id}": {
-      "delete": {
-        "tags": [
-          "v1",
-          "Collections"
-        ],
-        "summary": "Remove Item From Collection",
-        "description": "Take an item off a collection. Removing an absent item is a no-op.\n\n**Requires permission:** `collections:collection:write`",
-        "operationId": "remove_item_from_collection",
-        "security": [
-          {
-            "APIKeyCookie": []
-          },
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "item_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "The item's id.",
-              "title": "Item Id"
-            },
-            "description": "The item's id."
-          },
-          {
-            "name": "collection_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "The collection's id (a UUID) or its slug. A slug is looked up among your own collections.",
-              "examples": [
-                "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
-                "weekend-watchlist"
-              ],
-              "title": "Collection Id"
-            },
-            "description": "The collection's id (a UUID) or its slug. A slug is looked up among your own collections."
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "401": {
-            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                },
-                "examples": {
-                  "not_signed_in": {
-                    "summary": "Not signed in",
-                    "value": {
-                      "type": "unauthenticated",
-                      "title": "SessionRequiredError",
-                      "status": 401,
-                      "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/collections/collection_id/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
-                    }
-                  },
-                  "setup_required": {
-                    "summary": "No account exists yet",
-                    "value": {
-                      "type": "setup_required",
-                      "title": "SetupRequiredError",
-                      "status": 401,
-                      "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/collections/collection_id/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
-                    }
-                  },
-                  "invalid_token": {
-                    "summary": "Bearer token not valid",
-                    "value": {
-                      "type": "invalid_token",
-                      "title": "InvalidApiTokenError",
-                      "status": 401,
-                      "detail": "The access token is not valid.",
-                      "instance": "https://menagerist.example/api/v1/collections/collection_id/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                },
-                "examples": {
-                  "permission_refused": {
-                    "summary": "Permission refused",
-                    "value": {
-                      "type": "about:blank",
-                      "title": "ForbiddenError",
-                      "status": 403,
-                      "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/collections/collection_id/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
-                    }
-                  },
-                  "csrf_failed": {
-                    "summary": "Request not from this site",
-                    "value": {
-                      "type": "csrf_failed",
-                      "title": "CsrfError",
-                      "status": 403,
-                      "detail": "This request was not sent from this site's own pages.",
-                      "instance": "https://menagerist.example/api/v1/collections/collection_id/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
-                    }
-                  },
-                  "password_expired": {
-                    "summary": "Password must be changed",
-                    "value": {
-                      "type": "password_expired",
-                      "title": "PasswordExpiredError",
-                      "status": 403,
-                      "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/collections/collection_id/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Returned when a requested collection does not exist.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                },
-                "example": {
-                  "type": "about:blank",
-                  "title": "CollectionNotFoundError",
-                  "status": 404,
-                  "detail": "Collection 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
-                  "instance": "https://menagerist.example/api/v1/collections/collection_id/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Returned when an operation does not suit the collection's kind.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                },
-                "example": {
-                  "type": "about:blank",
-                  "title": "CollectionKindError",
-                  "status": 409,
-                  "detail": "Items cannot be added to or removed from a smart collection.",
-                  "instance": "https://menagerist.example/api/v1/collections/collection_id/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "A field is missing or has the wrong type.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationProblem"
-                },
-                "example": {
-                  "type": "about:blank",
-                  "title": "Unprocessable Content",
-                  "status": 422,
-                  "detail": [
-                    {
-                      "type": "missing",
-                      "loc": [
-                        "body",
-                        "name"
-                      ],
-                      "msg": "Field required"
-                    }
-                  ],
-                  "instance": "https://menagerist.example/api/v1/collections/collection_id/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                },
-                "examples": {
-                  "internal_error": {
-                    "summary": "Server error",
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Internal Server Error",
-                      "status": 500,
-                      "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/collections/collection_id/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "x-required-permission": "collections:collection:write"
-      }
-    },
     "/api/v1/collections/{collection_id}/restore": {
       "post": {
         "tags": [
@@ -74439,6 +73968,19 @@
             "format": "uuid",
             "title": "Node Type Id",
             "description": "The item type to move the field to."
+          },
+          "from_item": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Item",
+            "description": "An item carrying the field, whose definition the type gets."
           }
         },
         "additionalProperties": false,
@@ -74447,9 +73989,13 @@
           "node_type_id"
         ],
         "title": "PromoteExtraSchemaFieldRequest",
-        "description": "Request body for promoting one overlay field onto the item type.",
+        "description": "Request body for promoting a field its items carry onto their item type.",
         "examples": [
           {
+            "node_type_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
+          },
+          {
+            "from_item": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
             "node_type_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
           }
         ]

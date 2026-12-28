@@ -42,7 +42,6 @@
 		getCollection,
 		getCollectionExportOptions,
 		listNodes,
-		removeItemFromCollection,
 		removeItemsFromCollection,
 		updateCollection,
 		type CollectionExportOptionsResponse,
@@ -1066,8 +1065,9 @@
 		const index = shownItems.findIndex((i) => i.id === item.id);
 		const neighbour = shownItems[index + 1] ?? shownItems[index - 1];
 		removingId = item.id;
-		const result = await removeItemFromCollection({
-			path: { collection_id: id, item_id: item.id }
+		const result = await removeItemsFromCollection({
+			path: { collection_id: id },
+			body: { item_ids: [item.id] }
 		});
 		removingId = null;
 		if (result.error) {
