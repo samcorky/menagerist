@@ -141,7 +141,12 @@ uv run menagerist identity list                          # table: username, disp
 uv run menagerist --json identity list                   # the same as JSON, for scripts
 uv run menagerist identity set-display-name --username sam --display-name "Sam C"
 uv run menagerist identity unlock --username sam         # lift a sign-in lockout (does not enable a disabled account)
+uv run menagerist identity token create --username sam --name prometheus --grant system:metrics:read --output-file ./menagerist-token
+uv run menagerist identity token list --username sam     # name, permissions, dates and id; never the token
+uv run menagerist identity token revoke --username sam --id <id>
 ```
+
+`identity token` acts as the named account through the same steps as its **Account** page, so the same permissions, limits and lifetimes apply. `create` asks for that account's password (or reads one line from standard input with `--password-stdin`), and a wrong one counts towards its sign-in limit. It shows the token once; with `--output-file` it writes it to a new file only its owner can read and shows only where. Give `--grant` once per permission, and `--expires-in-days` or `--never-expires` to choose the lifetime.
 
 Every command except `serve` and `worker` shows a result on stdout: Rich tables on a terminal, plain lines when piped or redirected, and JSON only when asked with `--json` (or `--format rich|text|json`), given before the command. Logs and errors go to stderr, and `-q` shows only errors. On a terminal, long steps show a spinner, `backup download` and `backup upload` show a progress bar, and destructive commands (`backup delete`, `backup restore --replace`, `data purge-deleted`, `migrate downgrade`) ask first; `--yes` skips the question. None of that appears when output is piped, so scripts and cron are never prompted.
 
@@ -321,15 +326,15 @@ tests/
 
 Enforced by Codecov on every PR and locally via `poe coverage`:
 
-| Component | Threshold |
-|---|---|
-| domain | 100% |
-| ports | tracked, no fixed floor |
-| application | 100% |
-| shared_kernel | 100% |
-| adapters | 95% |
-| platform | 95% |
-| frontend (`src/**/*.ts`) | 90% of lines |
+| Component                | Threshold               |
+| ------------------------ | ----------------------- |
+| domain                   | 100%                    |
+| ports                    | tracked, no fixed floor |
+| application              | 100%                    |
+| shared_kernel            | 100%                    |
+| adapters                 | 95%                     |
+| platform                 | 95%                     |
+| frontend (`src/**/*.ts`) | 90% of lines            |
 
 `ports/` holds `Protocol` interfaces - the stub method bodies (`...`) never execute, so a hard 100% floor wouldn't test anything real. Codecov tracks it for visibility (`target: auto` in `codecov.yml`) without gating on it.
 
@@ -374,14 +379,14 @@ $ calver-scm compare 0.2026.11.1.dev3 0.2026.11.1
 less
 ```
 
-| Trigger | Image tags on GHCR |
-|---|---|
-| A published GitHub release | the version and `sha-<commit>`, plus `latest` unless the release is marked a pre-release |
-| A push to `main` | `edge` and `sha-<commit>` |
-| `Publish` run by hand with "push" ticked | `sha-<commit>`, plus `edge` from `main` |
-| A pull request with the `preview-image` label | `pr-<number>` (linux/amd64, deleted when it closes) |
-| `Preview image` run by hand on a branch | `preview-<branch>` (linux/amd64, deleted after 14 days) |
-| Any other pull request, or `Publish` run by hand with "push" unticked | nothing is pushed |
+| Trigger                                                               | Image tags on GHCR                                                                       |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| A published GitHub release                                            | the version and `sha-<commit>`, plus `latest` unless the release is marked a pre-release |
+| A push to `main`                                                      | `edge` and `sha-<commit>`                                                                |
+| `Publish` run by hand with "push" ticked                              | `sha-<commit>`, plus `edge` from `main`                                                  |
+| A pull request with the `preview-image` label                         | `pr-<number>` (linux/amd64, deleted when it closes)                                      |
+| `Preview image` run by hand on a branch                               | `preview-<branch>` (linux/amd64, deleted after 14 days)                                  |
+| Any other pull request, or `Publish` run by hand with "push" unticked | nothing is pushed                                                                        |
 
 To release from GitHub, run the `Release` workflow (Actions, Release, Run workflow) on `main`. Choose the tag to plan: `final` is the next release; `a`, `b` and `rc` the next alpha, beta or release candidate (`v0.2026.11.1a1`, `b1`, `rc1`, each counted separately); `promote` the final tag for the latest pre-release (it fails if there is none, or it is not an ancestor of `main`); and `post` a post-release of the latest release in the month (`v0.2026.11.0.post1`, which fails if the month has no release). It runs `calver-scm doctor` (failing on warnings too), plans the tag, checks it with `calver-scm validate --against-repo` (not already used, not skipping a patch, not lower than an existing release) and refuses to continue if a release, even a draft, already exists for it. Then it creates the release with notes grouped by label (`.github/release.yml`), covering everything since the last final release, and marks a pre-release (`a`, `b` or `rc`) as such so it stays off `latest`; a post-release is an ordinary release. Leave "draft" ticked (the default) to review the release and publish it yourself from the Releases page; publishing is what starts `Publish`. A release the workflow publishes itself does not start `Publish`, because releases made with the default `GITHUB_TOKEN` do not trigger other workflows, so unticking "draft" needs a `RELEASE_TOKEN` secret (a fine-grained token or app token with `contents: write`) and the workflow fails early without one. To release a tag you have chosen, for example a second candidate `v0.2026.11.1rc2` or a backport, type it in "tag" and leave the channel on `final`; the workflow refuses a channel and a tag together. A typed tag gets the same checks as a planned one (it must pass `calver-scm validate --against-repo`) and is marked as a pre-release when `validate` says it is one. Give the release a name in "name" (for example `Safe Harbour`) and its title becomes `v0.2026.11.1 - Safe Harbour`; leave it empty and the title is the tag alone. Only the title changes: the tag, the version and the image tags are the same, and the name is trimmed and kept to one line. Tick "dry run" to see the plan, the release title and the generated notes in the run summary and log, and create nothing.
 
@@ -391,18 +396,18 @@ Or by hand: on `main`, run `git fetch --tags`, then `poe release-tag` to print t
 
 Generated release notes group pull requests by label (`.github/release.yml`), so give pull requests a conventional-commit title such as `feat: ...`, `fix(auth): ...` or `docs: ...`; add `!` after the type (`feat!:`) for a breaking change. The `PR labeller` workflow then adds labels from the title prefix and from the files changed (`.github/labeller.yml`), and Renovate adds `dependencies`. Labels are only ever added, so correct a wrong one by hand. The workflow runs on `pull_request`, so it can only label pull requests from this repository: a pull request from a fork has no labels until a maintainer adds one. The `Labels: at least one` check fails a pull request that has no label for the kind of change (`area: ...` labels do not count); add one by hand and it reruns.
 
-| Label | Meaning | Release notes section |
-|---|---|---|
-| `breaking-change` | Changes behaviour or an interface people rely on | Breaking changes |
-| `upgrade-note` | Needs a note for people upgrading; add by hand | Upgrade notes |
-| `performance` | `perf:` | Performance |
-| `enhancement` | `feat:` | Enhancements |
-| `bug` | `fix:` | Bug fixes |
-| `security` | `security:` or a `(security)` scope | Security |
-| `dependencies` | Dependency updates | Dependencies |
-| `maintenance`, `tests`, `CI/CD`, `documentation` | `chore:`, `refactor:`, `build:`, `test:`, `ci:`, `docs:` and matching files | Housekeeping |
-| `area: backend`, `area: frontend`, `area: deployment` | Files under `backend/` or `frontend/`, or the Dockerfile, compose files and image scripts, changed (area only; added automatically) | none |
-| `skip-release-notes` | Leave the pull request out; add by hand | none |
+| Label                                                 | Meaning                                                                                                                             | Release notes section |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `breaking-change`                                     | Changes behaviour or an interface people rely on                                                                                    | Breaking changes      |
+| `upgrade-note`                                        | Needs a note for people upgrading; add by hand                                                                                      | Upgrade notes         |
+| `performance`                                         | `perf:`                                                                                                                             | Performance           |
+| `enhancement`                                         | `feat:`                                                                                                                             | Enhancements          |
+| `bug`                                                 | `fix:`                                                                                                                              | Bug fixes             |
+| `security`                                            | `security:` or a `(security)` scope                                                                                                 | Security              |
+| `dependencies`                                        | Dependency updates                                                                                                                  | Dependencies          |
+| `maintenance`, `tests`, `CI/CD`, `documentation`      | `chore:`, `refactor:`, `build:`, `test:`, `ci:`, `docs:` and matching files                                                         | Housekeeping          |
+| `area: backend`, `area: frontend`, `area: deployment` | Files under `backend/` or `frontend/`, or the Dockerfile, compose files and image scripts, changed (area only; added automatically) | none                  |
+| `skip-release-notes`                                  | Leave the pull request out; add by hand                                                                                             | none                  |
 
 A pull request appears under the first section it matches, in the order above; one with no label lands under "Other changes". Renovate follows the same titles: `chore(deps):` for dependencies, `ci(deps):` for GitHub Actions, `build(deps):` for Docker images and the build system, and `fix(security):` for vulnerability updates, so its pull requests are labelled like any other.
 
@@ -438,7 +443,6 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [backend/README.md](backend/RE
 [ruff-badge]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json
 [uv-badge]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json
 [renovate-badge]: https://img.shields.io/badge/renovate-enabled-brightgreen?logo=renovatebot&logoColor=white
-
 [pulls-link]: https://github.com/samcorky/menagerist/pkgs/container/menagerist
 [calver-link]: https://calver.org
 [python-link]: https://www.python.org/

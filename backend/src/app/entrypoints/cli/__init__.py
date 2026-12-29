@@ -29,6 +29,7 @@ from app.modules.identity.adapters.cli.identity_app import (
     use_access_guard,
     use_existing_data_claim,
 )
+from app.modules.identity.adapters.cli.token_app import token_app
 from app.modules.media.adapters.cli.media_app import media_app
 from app.modules.scheduling.adapters.cli.job_app import (
     job_app,
@@ -247,6 +248,7 @@ def _claim_existing_data(session: AsyncSession) -> ExistingDataClaim:
 
 use_existing_data_claim(_claim_existing_data)
 use_access_guard(get_access_guard())
+identity_app.command(token_app)
 app.command(identity_app)
 
 schema_app = App(name="schema", help="Inspect the API schema.")
