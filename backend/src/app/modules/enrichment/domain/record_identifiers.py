@@ -40,6 +40,9 @@ _DIGITS: Final = re.compile(r"[1-9][0-9]{0,11}")
 # VIAF's newer numbers are far longer, up to 22 digits.
 _VIAF: Final = re.compile(r"[1-9][0-9]{0,21}")
 _ISNI: Final = re.compile(r"[0-9]{15}[0-9X]")
+# A manufacturer's part number. Makers share some (several make an LM317T), so it only
+# finds a part at a source; no source gives it as an id of its records.
+_MPN: Final = re.compile(r"[A-Z0-9][A-Z0-9 ./#+,()-]{0,79}")
 # Epic's ids for a game are letters and digits.
 _EPIC: Final = re.compile(r"[0-9a-z_-]{1,64}")
 _DISCOGS: Final = frozenset(
@@ -107,7 +110,7 @@ def identifier(scheme: str, raw: object) -> str | None:
 
 
 def _music_identifier(scheme: str, text: str) -> str | None:
-    """The ids of a music source, the files it links, and a product's barcode."""
+    """The ids of a music source, the files it links, and a product's numbers."""
     if scheme in _MUSICBRAINZ:
         lower = text.lower()
         return f"{scheme}:{lower}" if _UUID.fullmatch(lower) else None
@@ -120,6 +123,9 @@ def _music_identifier(scheme: str, text: str) -> str | None:
     if scheme == "barcode":
         digits = re.sub(r"[ -]", "", text)
         return f"barcode:{digits.zfill(14)}" if _BARCODE.fullmatch(digits) else None
+    if scheme == "mpn":
+        compact = " ".join(text.split()).upper()
+        return f"mpn:{compact}" if _MPN.fullmatch(compact) else None
     return None
 
 

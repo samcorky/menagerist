@@ -5,6 +5,7 @@ from app.platform.config.backup import BackupSettings, get_backup_settings
 from app.platform.config.branding import BrandingSettings, get_branding_settings
 from app.platform.config.database import DatabaseSettings, get_database_settings
 from app.platform.config.date_time import DateTimeSettings, get_date_time_settings
+from app.platform.config.enrichment_digikey import DigiKeySettings, get_digikey_settings
 from app.platform.config.enrichment_discogs import DiscogsSettings, get_discogs_settings
 from app.platform.config.enrichment_igdb import IgdbSettings, get_igdb_settings
 from app.platform.config.enrichment_musicbrainz import (
@@ -74,6 +75,7 @@ INSTANCE_SETTINGS = (
     get_search_settings,
     get_server_settings,
     get_discogs_settings,
+    get_digikey_settings,
     get_igdb_settings,
     get_tmdb_settings,
     get_tvmaze_settings,
@@ -111,6 +113,7 @@ ALL_SETTINGS: tuple[type[MenageristBaseSettings], ...] = (
     TerminalSettings,
     DiscogsSettings,
     IgdbSettings,
+    DigiKeySettings,
     TmdbSettings,
     TvmazeSettings,
     TransferSettings,
@@ -128,6 +131,7 @@ __all__ = [
     "BrandingSettings",
     "DatabaseSettings",
     "DateTimeSettings",
+    "DigiKeySettings",
     "DiscogsSettings",
     "EnrichmentScheduleSettings",
     "HomeSettings",
@@ -161,6 +165,7 @@ __all__ = [
     "get_branding_settings",
     "get_database_settings",
     "get_date_time_settings",
+    "get_digikey_settings",
     "get_discogs_settings",
     "get_enrichment_schedule_settings",
     "get_home_settings",

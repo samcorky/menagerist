@@ -139,3 +139,20 @@ def test_a_barcode_is_the_same_however_many_zeros_it_was_written_with(
 ) -> None:
     """A UPC and its EAN-13 form name one product, so they match."""
     assert identifier("barcode", raw) == expected
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("lm317t", "mpn:LM317T"),
+        ("  LM317T/LF01 ", "mpn:LM317T/LF01"),
+        ("RC0603  FR-07", "mpn:RC0603 FR-07"),
+        ("-LM317", None),
+        ("LM317<script>", None),
+    ],
+)
+def test_a_part_number_is_read_in_capitals_with_its_spaces_closed_up(
+    raw: str, expected: str | None
+) -> None:
+    """A maker's part number in one form, whichever case it was typed in."""
+    assert identifier("mpn", raw) == expected

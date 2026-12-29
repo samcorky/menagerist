@@ -56,9 +56,18 @@ GAMES: Final[Mapping[str, tuple[str, ...]]] = {
     "publishers": ("published by",),
     "age_ratings": ("certificate", "pegi"),
 }
+# Electronic parts, by DigiKey's names for a part's parameters.
+PARTS: Final[Mapping[str, tuple[str, ...]]] = {
+    "manufacturer_part_number": ("part number", "mpn"),
+    "voltage_rated": ("voltage",),
+    "power_watts": ("power rating", "power"),
+    "package_case": ("package",),
+    "datasheet": ("data sheet",),
+}
 FIELD_NAMES: Final[Mapping[str, tuple[str, ...]]] = {
     **PEOPLE,
     **WORKS,
     **MUSIC,
     **GAMES,
+    **PARTS,
 }
