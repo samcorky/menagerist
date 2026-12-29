@@ -105,3 +105,36 @@ test('About is reached from the settings page', async ({ page }) => {
 
 	await expect(page).toHaveURL(/\/settings\/about$/);
 });
+
+test('DigiKey is credited with its logo', async ({ page }) => {
+	await page.route('**/api/v1/enrichment/credits', (route) =>
+		route.fulfill({
+			json: [
+				{
+					key: 'digikey',
+					label: 'DigiKey',
+					attribution: 'Data from DigiKey.',
+					website: 'https://www.digikey.com',
+					turned_off: false
+				}
+			]
+		})
+	);
+
+	for (const [width, height] of [
+		[1000, 700],
+		[390, 760]
+	]) {
+		await page.setViewportSize({ width, height });
+		await openAbout(page, async () => {
+			const credits = page.getByTestId('about-credits');
+			await expect(credits).toContainText('Data from DigiKey.', { timeout: 3000 });
+			await expect(credits.getByRole('img', { name: 'DigiKey logo' })).toBeVisible();
+		});
+		if (process.env.SHOTS_DIR) {
+			await page
+				.getByTestId('about-credits')
+				.screenshot({ path: `${process.env.SHOTS_DIR}/digikey-credit-${width}.png` });
+		}
+	}
+});
