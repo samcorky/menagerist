@@ -16,8 +16,10 @@ building your own database from its data, so nothing it gives is kept on a match
 (`storage_allowed`) and its pictures are shown, never saved.
 """
 
+import binascii
 import json
 import re
+from base64 import urlsafe_b64decode, urlsafe_b64encode
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Final
@@ -71,6 +73,9 @@ _PICTURE_HOST: Final = "mm.digikey.com"
 _PICTURE_PATH: Final = r"Volume\d+/[A-Za-z0-9._/%()+~-]{1,300}"
 _PICTURE_URL: Final = re.compile(rf"https://mm\.digikey\.com/({_PICTURE_PATH})")
 _PICTURE_REF: Final = re.compile(_PICTURE_PATH)
+# The path travels as one URL-safe base64 segment, since the picture route takes no
+# slashes and the `%7E` escapes in DigiKey's paths would be undone on the way.
+_ENCODED_REF: Final = re.compile(r"[A-Za-z0-9_-]{1,420}")
 # A product page is on one of DigiKey's country sites.
 _PRODUCT_PAGE: Final = re.compile(r"https://(?:www\.)?digikey\.[a-z.]{2,8}/\S{1,500}")
 # DigiKey part numbers are letters, digits and a few marks (`497-1575-5-ND`).
@@ -216,12 +221,13 @@ class DigiKeyProvider:
             NotFoundError: If `ref` is not a photo's path, or there is none.
             ProviderUnavailableError: If it cannot be fetched, or is not a picture.
         """
-        if not _PICTURE_REF.fullmatch(ref) or ".." in ref:
+        path = _picture_path(ref)
+        if path is None:
             raise NotFoundError("DigiKey has no such picture.")
         try:
             response = await checked_get(
                 self._http,
-                f"https://{_PICTURE_HOST}/{ref}",
+                f"https://{_PICTURE_HOST}/{path}",
                 host=_PICTURE_HOST,
                 max_bytes=MAX_PICTURE_BYTES,
                 also_return=(HTTPStatus.NOT_FOUND,),
@@ -537,7 +543,21 @@ def _picture_ref(url: object) -> str | None:
     """The path of a photo on DigiKey's picture host, or None for any other."""
     text = _text(url)
     found = _PICTURE_URL.fullmatch(text) if text else None
-    return found.group(1) if found else None
+    if found is None:
+        return None
+    return urlsafe_b64encode(found.group(1).encode()).decode().rstrip("=")
+
+
+def _picture_path(ref: str) -> str | None:
+    """The photo's path a reference stands for, or None when it is not one."""
+    if not _ENCODED_REF.fullmatch(ref):
+        return None
+    try:
+        path = urlsafe_b64decode(ref + "=" * (-len(ref) % 4)).decode()
+    except binascii.Error, UnicodeDecodeError:
+        return None
+    usable = _PICTURE_REF.fullmatch(path) and ".." not in path
+    return path if usable else None
 
 
 def _text(value: object) -> str | None:

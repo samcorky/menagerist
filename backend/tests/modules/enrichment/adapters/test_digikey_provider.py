@@ -1,6 +1,8 @@
 """DigiKey as a source: how it signs in, what it asks and what it reads."""
 
 import json
+import re
+from base64 import urlsafe_b64encode
 from datetime import timedelta
 from typing import TYPE_CHECKING
 from urllib.parse import parse_qs
@@ -33,6 +35,14 @@ KEYWORD = f"{BASE_URL}/products/v4/search/keyword"
 SECRET = "not-a-real-digikey-secret"
 DETAILED = "Linear Voltage Regulator IC Positive Adjustable 1 Output 1.5A TO-220"
 PHOTO = "Volume0/opasdata/d220001/medias/images/2660/497-1575-5-ND.jpg"
+
+
+def ref(path: str) -> str:
+    """A photo's path as the provider names it: one URL-safe base64 segment."""
+    return urlsafe_b64encode(path.encode()).decode().rstrip("=")
+
+
+PHOTO_REF = ref(PHOTO)
 
 
 def packaging(number: str) -> dict[str, object]:
@@ -191,7 +201,7 @@ async def test_it_signs_in_with_the_secret_in_the_body_and_searches() -> None:
         "IC REG LINEAR POS ADJ 1.5A TO220",
         "Voltage Regulators - Linear",
     )
-    assert found.image == PHOTO
+    assert found.image == PHOTO_REF
     assert found.url == PART["ProductUrl"]
     assert found.link_detail == "DigiKey 497-1575-5-ND"
     assert found.identifiers == ()
@@ -342,7 +352,7 @@ async def test_a_part_is_fetched_by_its_digikey_number_with_its_parameters() -> 
     assert (get.method, get.url) == ("GET", url)
     assert get.headers["X-DIGIKEY-Locale-Site"] == "UK"
     assert record.external_id == "497-1575-5-ND"
-    assert record.image == PHOTO
+    assert record.image == PHOTO_REF
     assert record.identifiers == ()
     assert record.fields == {
         "manufacturer_part_number": "LM317T",
@@ -494,8 +504,8 @@ async def test_a_photo_is_fetched_from_digikeys_picture_host_without_the_token()
     http.reply(url, served(url, b"\xff\xd8jpeg", content_type="image/jpeg"))
     provider = digikey(http)
 
-    small = await provider.image(PHOTO)
-    large = await provider.large_image(PHOTO)
+    small = await provider.image(PHOTO_REF)
+    large = await provider.large_image(PHOTO_REF)
 
     assert (small.content_type, large.data) == ("image/jpeg", b"\xff\xd8jpeg")
     assert all("Authorization" not in r.headers for r in http.requests)
@@ -518,12 +528,15 @@ async def test_a_photo_that_is_not_one_is_refused() -> None:
     )
     provider = digikey(http)
 
-    for bad in ("Volume0/../etc", "elsewhere/x.jpg", missing):
+    unreadable = ("not/one", "!!", "_" * 5, ref("x") + "\u00e9")
+    for bad in (*map(ref, ("Volume0/../etc", "elsewhere/x.jpg", missing)), *unreadable):
         with pytest.raises(NotFoundError):
             await provider.image(bad)
+    with pytest.raises(NotFoundError):
+        await provider.image(urlsafe_b64encode(b"\xff\xfe").decode())
     for broken in (page, down):
         with pytest.raises(ProviderUnavailableError):
-            await provider.image(broken)
+            await provider.image(ref(broken))
 
 
 async def test_a_photo_named_with_marks_is_kept_on_digikeys_host() -> None:
@@ -534,7 +547,24 @@ async def test_a_photo_named_with_marks_is_kept_on_digikeys_host() -> None:
 
     [found] = await digikey(http).search("part", "LM317T")
 
-    assert found.image == path
+    assert found.image == ref(path)
+
+
+async def test_a_photo_is_named_by_one_segment_of_an_address() -> None:
+    """The picture route takes no slashes, and keeps DigiKey's escapes as they are."""
+    path = "Volume0/opasdata/d220001/medias/images/2660/497%7ETO220-3TO220AB%7E%7E3.JPG"
+    url = f"https://mm.digikey.com/{path}"
+    row = {**PART, "PhotoUrl": url}
+    http = DigiKey(({"Products": [row]}, 200))
+    http.reply(url, served(url, b"\xff\xd8jpeg", content_type="image/jpeg"))
+    provider = digikey(http)
+
+    [found] = await provider.search("part", "LM317T")
+    assert found.image is not None
+    picture = await provider.image(found.image)
+
+    assert re.fullmatch(r"[A-Za-z0-9_-]+", found.image)
+    assert picture.data == b"\xff\xd8jpeg"
 
 
 async def test_a_photo_elsewhere_is_no_picture() -> None:
