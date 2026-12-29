@@ -10,6 +10,7 @@ from app.modules.identity.application.purge_expired_credentials import (
 )
 from app.platform.config.identity import get_identity_settings
 from app.platform.database import get_session_factory
+from app.platform.units import duration_of
 from app.shared_kernel.jobs import JobContribution, JobDefinition, job
 from app.shared_kernel.progress import NULL_PROGRESS
 
@@ -24,7 +25,10 @@ if TYPE_CHECKING:
         schedule_key="identity.purge_expired_schedule",
         stale_after_intervals=3,
         title="Clear expired sign-ins",
-        description="Removes expired sessions, access tokens and remembered devices.",
+        description=(
+            "Removes expired sessions, access tokens and remembered devices, and "
+            + "dates tokens that never expire once the server stops allowing them."
+        ),
     )
 )
 async def purge_expired_credentials(
@@ -33,9 +37,17 @@ async def purge_expired_credentials(
     """Remove sessions, API tokens and remembered devices past their expiry."""
     from app.entrypoints.api.shared.access_guard import get_access_guard
 
+    settings = get_identity_settings()
     await PurgeExpiredCredentials(
         create_identity_uow(get_session_factory()), get_access_guard()
-    ).handle(PurgeExpiredCredentialsCommand(now=datetime.now(UTC)), actor)
+    ).handle(
+        PurgeExpiredCredentialsCommand(
+            now=datetime.now(UTC),
+            never_expires_allowed=settings.api_token_never_expires_allowed,
+            token_max_lifetime=duration_of(settings.api_token_max_ttl),
+        ),
+        actor,
+    )
 
 
 def identity_schedules() -> dict[str, str]:

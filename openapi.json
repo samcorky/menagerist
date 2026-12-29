@@ -56254,6 +56254,9 @@
                   "$ref": "#/components/schemas/GrantablePermissionsResponse"
                 },
                 "example": {
+                  "default_days": 90,
+                  "max_days": 365,
+                  "never_expires_allowed": false,
                   "permissions": [
                     "graph:item:read"
                   ]
@@ -59745,10 +59748,17 @@
             "description": "When it was created."
           },
           "expires_at": {
-            "type": "string",
-            "format": "date-time",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Expires At",
-            "description": "When it stops working."
+            "description": "When it stops working; null for a token that never expires."
           },
           "last_used_at": {
             "anyOf": [
@@ -59762,6 +59772,19 @@
             ],
             "title": "Last Used At",
             "description": "When the token was last used; null if never."
+          },
+          "expiry_limited_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiry Limited At",
+            "description": "When a token made never to expire was given its expiry, the server no longer allowing that; null otherwise."
           }
         },
         "type": "object",
@@ -64156,6 +64179,12 @@
             ],
             "title": "Expires In Days",
             "description": "Lifetime in days; the server default applies when omitted."
+          },
+          "never_expires": {
+            "type": "boolean",
+            "title": "Never Expires",
+            "description": "Make a token that never expires, working until it is revoked; only where the server allows it, and not with `expires_in_days`.",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -65161,10 +65190,17 @@
             "description": "When it was created."
           },
           "expires_at": {
-            "type": "string",
-            "format": "date-time",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Expires At",
-            "description": "When it stops working."
+            "description": "When it stops working; null for a token that never expires."
           },
           "last_used_at": {
             "anyOf": [
@@ -65178,6 +65214,19 @@
             ],
             "title": "Last Used At",
             "description": "When the token was last used; null if never."
+          },
+          "expiry_limited_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiry Limited At",
+            "description": "When a token made never to expire was given its expiry, the server no longer allowing that; null otherwise."
           },
           "token": {
             "type": "string",
@@ -67168,16 +67217,37 @@
             "type": "array",
             "title": "Permissions",
             "description": "Permissions a token of yours may hold."
+          },
+          "default_days": {
+            "type": "integer",
+            "title": "Default Days",
+            "description": "The lifetime in days a token gets when none is asked for."
+          },
+          "max_days": {
+            "type": "integer",
+            "title": "Max Days",
+            "description": "The longest lifetime in days a token may have."
+          },
+          "never_expires_allowed": {
+            "type": "boolean",
+            "title": "Never Expires Allowed",
+            "description": "Whether a token may be made that never expires."
           }
         },
         "type": "object",
         "required": [
-          "permissions"
+          "permissions",
+          "default_days",
+          "max_days",
+          "never_expires_allowed"
         ],
         "title": "GrantablePermissionsResponse",
-        "description": "The permissions the signed-in account may give a token.",
+        "description": "The permissions and lifetimes the signed-in account may give a token.",
         "examples": [
           {
+            "default_days": 90,
+            "max_days": 365,
+            "never_expires_allowed": false,
             "permissions": [
               "graph:item:read"
             ]
@@ -75483,6 +75553,12 @@
             ],
             "title": "Expires In Days",
             "description": "Lifetime in days; the server default applies when omitted."
+          },
+          "never_expires": {
+            "type": "boolean",
+            "title": "Never Expires",
+            "description": "Make a token that never expires, working until it is revoked; only where the server allows it, and not with `expires_in_days`.",
+            "default": false
           }
         },
         "additionalProperties": false,

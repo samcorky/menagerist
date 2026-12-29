@@ -1,18 +1,23 @@
 from typing import TYPE_CHECKING
 
 import structlog
-from sqlalchemy import CursorResult, delete, func, select
+from sqlalchemy import ColumnElement, CursorResult, delete, func, or_, select, update
 
 from app.modules.identity.adapters.persistence.models import ApiTokenModel
 from app.modules.identity.domain.api_token import ApiToken
 
 if TYPE_CHECKING:
     import uuid
-    from datetime import datetime
+    from datetime import datetime, timedelta
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = structlog.get_logger()
+
+
+def _unexpired(now: datetime) -> ColumnElement[bool]:
+    """Tokens still working at `now`: unexpired, or never expiring."""
+    return or_(ApiTokenModel.expires_at.is_(None), ApiTokenModel.expires_at > now)
 
 
 def _to_domain(model: ApiTokenModel) -> ApiToken:
@@ -26,6 +31,7 @@ def _to_domain(model: ApiTokenModel) -> ApiToken:
         created_at=model.created_at,
         expires_at=model.expires_at,
         last_used_at=model.last_used_at,
+        expiry_limited_at=model.expiry_limited_at,
     )
 
 
@@ -40,6 +46,7 @@ def _to_model(token: ApiToken) -> ApiTokenModel:
         created_at=token.created_at,
         expires_at=token.expires_at,
         last_used_at=token.last_used_at,
+        expiry_limited_at=token.expiry_limited_at,
     )
 
 
@@ -72,7 +79,7 @@ class SqlAlchemyApiTokenRepository:
         """Return unexpired tokens for `user_id`, newest `created_at` first."""
         stmt = (
             select(ApiTokenModel)
-            .where(ApiTokenModel.user_id == user_id, ApiTokenModel.expires_at > now)
+            .where(ApiTokenModel.user_id == user_id, _unexpired(now))
             .order_by(ApiTokenModel.created_at.desc(), ApiTokenModel.id)
         )
         models = (await self._session.execute(stmt)).scalars().all()
@@ -83,7 +90,7 @@ class SqlAlchemyApiTokenRepository:
         stmt = (
             select(func.count())
             .select_from(ApiTokenModel)
-            .where(ApiTokenModel.user_id == user_id, ApiTokenModel.expires_at > now)
+            .where(ApiTokenModel.user_id == user_id, _unexpired(now))
         )
         return (await self._session.execute(stmt)).scalar_one()
 
@@ -97,6 +104,16 @@ class SqlAlchemyApiTokenRepository:
         """Remove every token belonging to `user_id`, returning how many went."""
         result = await self._session.execute(
             delete(ApiTokenModel).where(ApiTokenModel.user_id == user_id)
+        )
+        assert isinstance(result, CursorResult)
+        return result.rowcount
+
+    async def limit_never_expiring(self, now: datetime, lifetime: timedelta) -> int:
+        """Give every token that never expires an expiry `lifetime` from `now`."""
+        result = await self._session.execute(
+            update(ApiTokenModel)
+            .where(ApiTokenModel.expires_at.is_(None))
+            .values(expires_at=now + lifetime, expiry_limited_at=now)
         )
         assert isinstance(result, CursorResult)
         return result.rowcount

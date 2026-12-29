@@ -32,6 +32,7 @@ from app.platform.request_model import RequestModel
 
 if TYPE_CHECKING:
     from app.modules.identity.application.client_device import ClientDevice
+    from app.modules.identity.application.list_grantable_permissions import TokenChoices
     from app.modules.identity.application.list_own_devices import OwnDevice
     from app.modules.identity.application.list_own_sessions import OwnSession
     from app.modules.identity.application.session_listing import SessionListing
@@ -733,6 +734,13 @@ class CreateApiTokenRequest(RequestModel):
         default=None,
         description="Lifetime in days; the server default applies when omitted.",
     )
+    never_expires: bool = Field(
+        default=False,
+        description=(
+            "Make a token that never expires, working until it is revoked; only where "
+            + "the server allows it, and not with `expires_in_days`."
+        ),
+    )
 
     def to_command(self, client_ip: str | None = None) -> CreateApiTokenCommand:
         """Convert this request into a `CreateApiTokenCommand`."""
@@ -741,6 +749,7 @@ class CreateApiTokenRequest(RequestModel):
             password=self.password,
             grants=frozenset(self.grants),
             expires_in_days=self.expires_in_days,
+            never_expires=self.never_expires,
             client_ip=client_ip,
         )
 
@@ -762,6 +771,13 @@ class RotateApiTokenRequest(RequestModel):
         default=None,
         description="Lifetime in days; the server default applies when omitted.",
     )
+    never_expires: bool = Field(
+        default=False,
+        description=(
+            "Make a token that never expires, working until it is revoked; only where "
+            + "the server allows it, and not with `expires_in_days`."
+        ),
+    )
 
     def to_command(
         self, token_id: uuid.UUID, client_ip: str | None = None
@@ -771,6 +787,7 @@ class RotateApiTokenRequest(RequestModel):
             token_id=token_id,
             password=self.password,
             expires_in_days=self.expires_in_days,
+            never_expires=self.never_expires,
             client_ip=client_ip,
         )
 
@@ -784,9 +801,18 @@ class ApiTokenResponse(BaseModel):
     name: str = Field(description="Its label.")
     grants: list[str] = Field(description="The permissions it holds.")
     created_at: datetime = Field(description="When it was created.")
-    expires_at: datetime = Field(description="When it stops working.")
+    expires_at: datetime | None = Field(
+        description="When it stops working; null for a token that never expires."
+    )
     last_used_at: datetime | None = Field(
         default=None, description="When the token was last used; null if never."
+    )
+    expiry_limited_at: datetime | None = Field(
+        default=None,
+        description=(
+            "When a token made never to expire was given its expiry, the server "
+            + "no longer allowing that; null otherwise."
+        ),
     )
 
     @classmethod
@@ -799,6 +825,7 @@ class ApiTokenResponse(BaseModel):
             created_at=token.created_at,
             expires_at=token.expires_at,
             last_used_at=token.last_used_at,
+            expiry_limited_at=token.expiry_limited_at,
         )
 
 
@@ -821,12 +848,40 @@ class CreatedApiTokenResponse(ApiTokenResponse):
 
 
 class GrantablePermissionsResponse(BaseModel):
-    """The permissions the signed-in account may give a token."""
+    """The permissions and lifetimes the signed-in account may give a token."""
 
     model_config = ConfigDict(
-        json_schema_extra={"examples": [{"permissions": ["graph:item:read"]}]}
+        json_schema_extra={
+            "examples": [
+                {
+                    "permissions": ["graph:item:read"],
+                    "default_days": 90,
+                    "max_days": 365,
+                    "never_expires_allowed": False,
+                }
+            ]
+        }
     )
 
     permissions: list[Permission] = Field(
         description="Permissions a token of yours may hold."
     )
+    default_days: int = Field(
+        description="The lifetime in days a token gets when none is asked for."
+    )
+    max_days: int = Field(description="The longest lifetime in days a token may have.")
+    never_expires_allowed: bool = Field(
+        description="Whether a token may be made that never expires."
+    )
+
+    @classmethod
+    def from_choices(cls, choices: TokenChoices) -> GrantablePermissionsResponse:
+        """Build a response from what a new token may be given."""
+        return cls.model_validate(
+            {
+                "permissions": choices.permissions,
+                "default_days": choices.default_days,
+                "max_days": choices.max_days,
+                "never_expires_allowed": choices.never_allowed,
+            }
+        )

@@ -38,6 +38,7 @@ class RotateApiTokenCommand:
     token_id: uuid.UUID
     password: str
     expires_in_days: int | None
+    never_expires: bool = False
     client_ip: str | None = None
 
     def __repr__(self) -> str:
@@ -63,6 +64,7 @@ class RotateApiToken(
         *,
         default_days: int,
         max_days: int,
+        never_allowed: bool = False,
     ) -> None:
         super().__init__(uow, guard)
         self._gate = PasswordGate(uow, hasher, throttle)
@@ -70,6 +72,7 @@ class RotateApiToken(
         self._authorisation = authorisation
         self._default_days = default_days
         self._max_days = max_days
+        self._never_allowed = never_allowed
 
     async def _handle(
         self, command: RotateApiTokenCommand, actor: Actor
@@ -89,8 +92,10 @@ class RotateApiToken(
         now = utc_now()
         lifetime = resolve_lifetime(
             command.expires_in_days,
+            never_expires=command.never_expires,
             default_days=self._default_days,
             max_days=self._max_days,
+            never_allowed=self._never_allowed,
         )
         reservation = await self._gate.reserve(actor, command.client_ip, now)
         async with self._uow as repos:
@@ -123,6 +128,6 @@ class RotateApiToken(
             user_id=actor.id,
             old_token_id=old.id,
             token_id=token.id,
-            expires_at=token.expires_at.isoformat(),
+            expires_at=token.expires_at.isoformat() if token.expires_at else None,
         )
         return CreatedApiToken(token=token, plaintext=new.plaintext)

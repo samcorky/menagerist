@@ -389,6 +389,56 @@ test.describe('API tokens card', () => {
 		}
 	});
 
+	test('a token made never to expire says so, warns first and works', async ({
+		page,
+		request,
+		playwright,
+		baseURL
+	}) => {
+		const name = unique('Never expiring check');
+		try {
+			const dialog = await openNewToken(page);
+			const expiry = dialog.getByLabel('Expires after');
+			await expect(expiry).toHaveValue('90');
+			await expect(dialog.getByText('works until you revoke it')).toHaveCount(0);
+			await expiry.selectOption({ label: 'Never expires' });
+			await expect(dialog.getByText('works until you revoke it')).toBeVisible();
+			const shots = process.env.SHOTS_DIR;
+			if (shots) await page.screenshot({ path: `${shots}/token-never-desktop.png` });
+			await submitNewToken(page, name);
+			const secret = await readSecretAndClose(page);
+
+			await expect(row(page, name)).toContainText('Never expires');
+			const listed = (await listTokens(request)).find((t) => t.name === name) as
+				(TokenRow & { expires_at: string | null }) | undefined;
+			expect(listed?.expires_at).toBeNull();
+			const script = await asToken(playwright, baseURL, secret);
+			try {
+				expect((await script.get('/api/v1/node-types')).status()).toBe(200);
+			} finally {
+				await script.dispose();
+			}
+
+			// Regenerating keeps it never expiring unless another lifetime is chosen.
+			await page
+				.getByRole('button', { name: `Regenerate ${name}` })
+				.first()
+				.click();
+			const rotate = page.getByRole('dialog', { name: 'Regenerate token' });
+			await expect(rotate.getByLabel('Expires after')).toHaveValue('never');
+			await rotate.getByRole('button', { name: 'Cancel' }).click();
+			await expect(rotate).toBeHidden();
+
+			if (shots) {
+				await page.setViewportSize({ width: 390, height: 780 });
+				await page.getByText(name).first().scrollIntoViewIfNeeded();
+				await page.screenshot({ path: `${shots}/token-never-phone.png` });
+			}
+		} finally {
+			await cleanUp(request, 'Never expiring check');
+		}
+	});
+
 	test('a read and write token can write', async ({ page, request, playwright, baseURL }) => {
 		const name = unique('Read write check');
 		const slug = `rw-${Date.now()}`;

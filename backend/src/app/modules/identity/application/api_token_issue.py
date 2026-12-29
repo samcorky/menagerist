@@ -32,13 +32,29 @@ if TYPE_CHECKING:
 
 
 def resolve_lifetime(
-    expires_in_days: int | None, *, default_days: int, max_days: int
-) -> timedelta:
+    expires_in_days: int | None,
+    *,
+    never_expires: bool = False,
+    default_days: int,
+    max_days: int,
+    never_allowed: bool = False,
+) -> timedelta | None:
     """Return the lifetime requested, defaulting when `None`.
 
+    `None` is a token asked never to expire, which the server must allow.
+
     Raises:
-        InvalidApiTokenRequestError: If outside 1 to `max_days` days.
+        InvalidApiTokenRequestError: If outside 1 to `max_days` days, if asked both
+            to expire and never to, or never to when the server does not allow it.
     """
+    if never_expires:
+        if expires_in_days is not None:
+            msg = "A token cannot both expire after some days and never expire."
+            raise InvalidApiTokenRequestError(msg)
+        if not never_allowed:
+            msg = "This server does not allow tokens that never expire."
+            raise InvalidApiTokenRequestError(msg)
+        return None
     days = default_days if expires_in_days is None else expires_in_days
     if not 1 <= days <= max_days:
         msg = f"A token must last between 1 and {max_days} days."
@@ -68,7 +84,7 @@ def build_token(
     name: str,
     grants: frozenset[str],
     now: datetime,
-    lifetime: timedelta,
+    lifetime: timedelta | None,
 ) -> ApiToken:
     """Build the stored token for a freshly generated one."""
     return ApiToken.create(
@@ -78,7 +94,7 @@ def build_token(
         secret_hash=generator.hash(new.secret),
         grants=grants,
         now=now,
-        expires_at=now + lifetime,
+        expires_at=None if lifetime is None else now + lifetime,
     )
 
 

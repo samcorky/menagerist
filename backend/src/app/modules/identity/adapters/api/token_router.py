@@ -106,8 +106,8 @@ async def list_grantable_permissions(
 ) -> GrantablePermissionsResponse:
     """List the permissions you may give a new token."""
     response.headers["Cache-Control"] = "private, no-store"
-    granted = await use_case.handle(ListGrantablePermissionsQuery(), actor)
-    return GrantablePermissionsResponse.model_validate({"permissions": granted})
+    choices = await use_case.handle(ListGrantablePermissionsQuery(), actor)
+    return GrantablePermissionsResponse.from_choices(choices)
 
 
 @router.get(

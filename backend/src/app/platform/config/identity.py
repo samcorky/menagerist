@@ -143,6 +143,13 @@ class IdentitySettings(MenageristBaseSettings, group="identity", label="Sign-in"
             ),
         ),
     ] = "365 days"
+    api_token_never_expires_allowed: bool = Field(
+        default=False,
+        description=(
+            "Let a personal access token be made that never expires, working until it "
+            + "is revoked."
+        ),
+    )
     api_tokens_per_user: int = Field(
         default=20,
         ge=1,

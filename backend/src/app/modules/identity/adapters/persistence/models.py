@@ -78,7 +78,13 @@ class ApiTokenModel(IdentifiableMixin, Base):
     secret_hash: Mapped[str]
     grants: Mapped[list[str]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    # Null for a token that never expires.
+    expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), index=True
+    )
+    # When a token that never expired was given an expiry, the server no longer
+    # allowing them.
+    expiry_limited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 

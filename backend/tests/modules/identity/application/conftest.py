@@ -194,7 +194,12 @@ def build_cases(world: World, claim: ExistingDataClaim | None = None) -> Cases:
             world.uow, guard, api_tokens, throttle
         ),
         list_grantable=ListGrantablePermissions(
-            repos, guard, authorisation, grantable=GRANTABLE
+            repos,
+            guard,
+            authorisation,
+            grantable=GRANTABLE,
+            default_days=DEFAULT_DAYS,
+            max_days=MAX_DAYS,
         ),
         api_tokens=api_tokens,
     )

@@ -133,19 +133,66 @@ export function describeGrants(grants: string[]): string {
 	return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** Lifetimes a token can be given. */
+/** Lifetimes a token can be given, where the server's longest allows them. */
 export const EXPIRY_OPTIONS = [
 	{ days: 30, label: '30 days' },
 	{ days: 90, label: '90 days' },
 	{ days: 365, label: '1 year' }
 ];
 export const DEFAULT_EXPIRY_DAYS = 90;
+/** The expiry choice for a token that never expires. */
+export const NEVER = 'never';
+
+/** What the server lets a new token's lifetime be. */
+export type TokenLifetimes = {
+	default_days: number;
+	max_days: number;
+	never_expires_allowed: boolean;
+};
+
+function daysLabel(days: number): string {
+	if (days === 365) return '1 year';
+	return days === 1 ? '1 day' : `${days} days`;
+}
+
+/**
+ * The expiry choices on offer: the usual lifetimes up to the server's longest, with its
+ * default and longest added when they are not among them, then Never where allowed.
+ * Before the server has said, only the usual lifetimes are offered.
+ */
+export function expiryChoices(
+	lifetimes: TokenLifetimes | null
+): { value: string; label: string }[] {
+	const max = lifetimes?.max_days ?? Infinity;
+	const days = new Set(EXPIRY_OPTIONS.map((o) => o.days).filter((d) => d <= max));
+	if (lifetimes) {
+		days.add(Math.min(lifetimes.default_days, lifetimes.max_days));
+		days.add(lifetimes.max_days);
+	}
+	const choices = [...days]
+		.sort((a, b) => a - b)
+		.map((d) => ({ value: String(d), label: daysLabel(d) }));
+	if (lifetimes?.never_expires_allowed) choices.push({ value: NEVER, label: 'Never expires' });
+	return choices;
+}
+
+/** The choice a new token starts with: the server's default lifetime. */
+export function defaultExpiry(lifetimes: TokenLifetimes | null): string {
+	if (!lifetimes) return String(DEFAULT_EXPIRY_DAYS);
+	return String(Math.min(lifetimes.default_days, lifetimes.max_days));
+}
+
+/** The request fields for an expiry choice. */
+export function expiryRequest(choice: string): { expires_in_days?: number; never_expires?: true } {
+	return choice === NEVER ? { never_expires: true } : { expires_in_days: Number(choice) };
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SOON_DAYS = 14;
 
-/** "Expires in 12 days", "Expires tomorrow", "Expires today" or "Expired". */
-export function describeExpiry(expiresAt: string, now: Date): string {
+/** "Expires in 12 days", "Expires tomorrow", "Expires today", "Expired" or "Never expires". */
+export function describeExpiry(expiresAt: string | null | undefined, now: Date): string {
+	if (!expiresAt) return 'Never expires';
 	const remaining = new Date(expiresAt).getTime() - now.getTime();
 	if (remaining <= 0) return 'Expired';
 	if (remaining < DAY_MS) return 'Expires today';
@@ -154,7 +201,8 @@ export function describeExpiry(expiresAt: string, now: Date): string {
 }
 
 /** True when the token expires within 14 days and has not expired yet. */
-export function expiresSoon(expiresAt: string, now: Date): boolean {
+export function expiresSoon(expiresAt: string | null | undefined, now: Date): boolean {
+	if (!expiresAt) return false;
 	const remaining = new Date(expiresAt).getTime() - now.getTime();
 	return remaining > 0 && remaining <= SOON_DAYS * DAY_MS;
 }

@@ -38,6 +38,7 @@ class CreateApiTokenCommand:
     password: str
     grants: frozenset[str]
     expires_in_days: int | None
+    never_expires: bool = False
     client_ip: str | None = None
 
     def __repr__(self) -> str:
@@ -76,6 +77,7 @@ class CreateApiToken(
         grantable: frozenset[str],
         default_days: int,
         max_days: int,
+        never_allowed: bool = False,
         max_tokens: int,
     ) -> None:
         super().__init__(uow, guard)
@@ -85,6 +87,7 @@ class CreateApiToken(
         self._grantable = grantable
         self._default_days = default_days
         self._max_days = max_days
+        self._never_allowed = never_allowed
         self._max_tokens = max_tokens
 
     async def _validated_grants(
@@ -118,8 +121,10 @@ class CreateApiToken(
         grants = await self._validated_grants(command, actor)
         lifetime = resolve_lifetime(
             command.expires_in_days,
+            never_expires=command.never_expires,
             default_days=self._default_days,
             max_days=self._max_days,
+            never_allowed=self._never_allowed,
         )
         new = self._tokens.new_token()
         token = build_token(
@@ -145,6 +150,6 @@ class CreateApiToken(
             "api token created",
             user_id=actor.id,
             token_id=token.id,
-            expires_at=token.expires_at.isoformat(),
+            expires_at=token.expires_at.isoformat() if token.expires_at else None,
         )
         return CreatedApiToken(token=token, plaintext=new.plaintext)

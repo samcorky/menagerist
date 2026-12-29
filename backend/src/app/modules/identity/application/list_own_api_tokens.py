@@ -59,7 +59,9 @@ class ListOwnApiTokens(
             values={
                 ApiTokenSort.NAME: lambda token: token.name.lower(),
                 ApiTokenSort.CREATED_AT: lambda t: timestamp_value(t.created_at),
-                ApiTokenSort.EXPIRES_AT: lambda t: timestamp_value(t.expires_at),
+                ApiTokenSort.EXPIRES_AT: lambda t: (
+                    None if t.expires_at is None else timestamp_value(t.expires_at)
+                ),
                 ApiTokenSort.LAST_USED_AT: lambda t: (
                     None if t.last_used_at is None else timestamp_value(t.last_used_at)
                 ),
