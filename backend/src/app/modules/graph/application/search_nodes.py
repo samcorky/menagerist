@@ -58,7 +58,11 @@ def _is_number(value: object) -> bool:
 
 
 def _fits_sort_key(key: SortKey, value: object, kinds: Mapping[FieldKey, str]) -> bool:
-    """Whether a cursor `value` has the type its sort `key` produces."""
+    """Whether a cursor `value` has the type its sort `key` produces.
+
+    `kinds` are those of the fields the key may name: a connection type's for a sort
+    by a connection's field, else an item type's.
+    """
     if value is None:
         return True
     if key.by == "name":
@@ -74,11 +78,19 @@ def _fits_sort_key(key: SortKey, value: object, kinds: Mapping[FieldKey, str]) -
 
 
 def check_cursor_types(
-    cursor: Cursor, sort: tuple[SortKey, ...], kinds: Mapping[FieldKey, str]
+    cursor: Cursor,
+    sort: tuple[SortKey, ...],
+    kinds: Mapping[FieldKey, str],
+    detail_kinds: Mapping[FieldKey, str] | None = None,
 ) -> None:
-    """Reject a cursor whose values do not fit the query's sort keys."""
+    """Reject a cursor whose values do not fit the query's sort keys.
+
+    `kinds` are the items' fields and `detail_kinds` the connections' ones a sort by a
+    connection's field names.
+    """
     for key, value in zip(sort, cursor.sort_values, strict=True):
-        if not _fits_sort_key(key, value, kinds):
+        named = (detail_kinds or {}) if key.by == "connection_field" else kinds
+        if not _fits_sort_key(key, value, named):
             raise InvalidQueryError("Not a valid cursor.", path="cursor")
 
 
@@ -148,7 +160,9 @@ class SearchNodes(QueryHandler[GraphRepos, SearchNodesQuery, SearchNodesResult])
         after: Cursor | None = None
         if query.cursor is not None:
             after = decode_cursor(query.cursor, sort_count=len(parsed.sort))
-            check_cursor_types(after, parsed.sort, resolved.field_kinds)
+            check_cursor_types(
+                after, parsed.sort, resolved.field_kinds, resolved.detail_kinds
+            )
         hits = await self._repos.nodes.search(
             scope=scope, resolved=resolved, after=after, limit=query.limit + 1
         )

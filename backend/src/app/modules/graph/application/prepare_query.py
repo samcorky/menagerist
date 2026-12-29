@@ -10,6 +10,7 @@ from app.modules.graph.application.field_scope_expansion import expand_field_sco
 from app.modules.graph.application.query_resolution import (
     ConnectionResolution,
     connection_references,
+    resolve_connection_sorts,
     resolve_connections,
     resolve_details,
     resolve_fields,
@@ -32,6 +33,7 @@ from app.modules.graph.domain.query import (
     ConnectionCondition,
     EveryManualTarget,
     FieldCondition,
+    FieldResolution,
     Group,
     InvalidQueryError,
     ManualTarget,
@@ -159,6 +161,31 @@ async def _relationship_schemas(
     }
 
 
+async def _sort_connections(
+    repos: GraphRepos, sort: Sequence[SortKey], scope: ContentFilter
+) -> tuple[FieldResolution, dict[str, RelationshipInfo]]:
+    """Resolve a sort by a connection's field: the live types it names, and kinds.
+
+    Connection types are read only when the sort names one.
+    """
+    named = {key.type for key in sort if key.by == "connection_field" and key.type}
+    if not named:
+        return FieldResolution(kinds={}, warnings=[]), {}
+    edge_types = await load_edge_types(repos, scope)
+    live = {
+        slug: info
+        for slug, info in relationship_infos(edge_types).items()
+        if slug in named
+    }
+    schemas = {
+        str(found.slug): (await as_applied(repos, found, scope=scope)).attributes_schema
+        or {}
+        for found in edge_types
+        if str(found.slug) in named
+    }
+    return resolve_connection_sorts(sort, schemas, live), live
+
+
 async def _required_sources(
     repos: GraphRepos,
     where: Group | None,
@@ -274,12 +301,14 @@ async def prepare_query(
         ),
         connections.relationships,
     )
+    sorted_by, sort_relationships = await _sort_connections(repos, parsed.sort, scope)
     areas, lost, area_warnings = await _resolve_areas(repos, expansion.where, scope)
     warnings = [
         *resolution.warnings,
         *expansion.warnings,
         *connections.warnings,
         *details.warnings,
+        *sorted_by.warnings,
         *area_warnings,
     ]
     if repos.external is None:
@@ -327,9 +356,10 @@ async def prepare_query(
         stale=resolution.stale | expansion.stale | lost,
         computed=computed,
         scope=scope,
-        detail_kinds=details.kinds,
+        detail_kinds={**details.kinds, **sorted_by.kinds},
         stale_details=details.stale | lost,
         relationships={**related, **connections.relationships},
+        sort_relationships=sort_relationships,
         visible_items=connections.visible_items,
         families=families,
         source_providers=source_providers,

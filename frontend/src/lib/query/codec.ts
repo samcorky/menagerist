@@ -389,9 +389,16 @@ function sortKey(data: unknown): SortKey | null {
 	if (!isRec(data)) return null;
 	const by = data.by;
 	if (
-		!['name', 'created', 'updated', 'edited', 'field', 'distance', 'relevance'].includes(
-			by as string
-		)
+		![
+			'name',
+			'created',
+			'updated',
+			'edited',
+			'field',
+			'connection_field',
+			'distance',
+			'relevance'
+		].includes(by as string)
 	)
 		return null;
 	const out: SortKey = { by: by as SortKey['by'] };
@@ -414,7 +421,7 @@ function sortKey(data: unknown): SortKey | null {
 	} else if ('q' in data) {
 		return null;
 	}
-	if (by === 'field' || by === 'distance') {
+	if (by === 'field' || by === 'connection_field' || by === 'distance') {
 		const type = str(data.type);
 		const key = str(data.key);
 		if (type === null || key === null) return null;

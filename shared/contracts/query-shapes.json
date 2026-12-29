@@ -220,6 +220,21 @@
       }
     },
     {
+      "name": "sort by a connection's field",
+      "query": {
+        "v": 1,
+        "where": null,
+        "sort": [
+          {
+            "by": "connection_field",
+            "type": "signed-by",
+            "key": "signed_on",
+            "dir": "desc"
+          }
+        ]
+      }
+    },
+    {
       "name": "sort by relevance",
       "query": {
         "v": 1,
@@ -3001,6 +3016,37 @@
             "by": "distance",
             "type": "gig",
             "key": "where",
+            "lon": -5.05
+          }
+        ]
+      }
+    },
+    {
+      "name": "sort by a connection's field naming no connection type",
+      "path": "sort[0]",
+      "query": {
+        "v": 1,
+        "where": null,
+        "sort": [
+          {
+            "by": "connection_field",
+            "key": "signed_on"
+          }
+        ]
+      }
+    },
+    {
+      "name": "sort by a connection's field with a place to measure from",
+      "path": "sort[0]",
+      "query": {
+        "v": 1,
+        "where": null,
+        "sort": [
+          {
+            "by": "connection_field",
+            "type": "signed-by",
+            "key": "signed_on",
+            "lat": 50.26,
             "lon": -5.05
           }
         ]

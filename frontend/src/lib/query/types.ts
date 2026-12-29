@@ -135,8 +135,21 @@ export type Group = { op: GroupOp; children: (Group | Condition)[] };
 export type Node = Group | Condition;
 
 export type SortKey = {
-	by: 'name' | 'created' | 'updated' | 'edited' | 'field' | 'distance' | 'relevance';
+	by:
+		| 'name'
+		| 'created'
+		| 'updated'
+		| 'edited'
+		| 'field'
+		| 'connection_field'
+		| 'distance'
+		| 'relevance';
 	dir?: 'asc' | 'desc';
+	/**
+	 * The item type `field` and `distance` name, or the connection type `connection_field`
+	 * names: its connections at either end, the earliest value first when ascending and the
+	 * latest first when descending.
+	 */
 	type?: string;
 	key?: string;
 	/** Where `distance` measures from; missing only while the row is being filled in. */

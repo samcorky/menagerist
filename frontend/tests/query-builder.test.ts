@@ -15,6 +15,8 @@ import {
 	relative,
 	relativeParts,
 	sortFromValue,
+	connectionFieldSubject,
+	parseConnectionFieldSubject,
 	sortValue,
 	toWidget,
 	valueShape,
@@ -383,6 +385,19 @@ describe('sort', () => {
 		const ready = sortFromValue(value, 'asc', { lat: 50, lon: -5 });
 		expect(applyDraft({ ...empty, sort: ready }, catalogue).query.sort).toEqual(ready);
 		expect(nodeSortParams(ready)).toEqual({});
+	});
+
+	it("sorts by a connection's field, which only the search route does", () => {
+		const value = connectionFieldSubject('signed-by', 'signed_on');
+		const sort = sortFromValue(value, 'desc');
+		expect(sort).toEqual([
+			{ by: 'connection_field', type: 'signed-by', key: 'signed_on', dir: 'desc' }
+		]);
+		expect(sortValue(sort)).toBe(value);
+		expect(parseConnectionFieldSubject('connection:nope')).toBeNull();
+		expect(parseConnectionFieldSubject(fieldSubject('film', 'rating'))).toBeNull();
+		expect(parseConnectionFieldSubject('connection:[1]')).toBeNull();
+		expect(nodeSortParams(sort)).toEqual({});
 	});
 });
 

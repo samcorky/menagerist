@@ -1099,6 +1099,52 @@ def _field_sort_expression(
     return case((in_family, text), else_=null()).collate(_C)
 
 
+def _edge_sortable(kind: str, key: str) -> _Expr:
+    """A connection field's value as it sorts: a number, a date, or folded text."""
+    j = EdgeModel.attributes[key]
+    if kind in _NUMERIC:
+        return _num(j)
+    if kind == "money":
+        return _num(j["value"])
+    text = _str(j) if kind in {"date", "partialdate"} else _folded(_str(j))
+    return text.collate(_C)
+
+
+def _connection_sort_expression(key: SortKey, ctx: ResolvedQuery) -> _Expr:
+    """The earliest (ascending) or latest (descending) value of a connection field.
+
+    Read over the item's live connections of the type or a subtype, at either end,
+    to a live item in scope; NULL for an item with none that has the field set.
+    """
+    kind = ctx.detail_kinds.get((key.type or "", key.key or "", None))
+    if kind is None or key.key is None or key.type not in ctx.sort_relationships:
+        return cast(null(), Text)
+    user_id = None if ctx.scope is None else ctx.scope.user_id
+    far = NodeModel.__table__.alias()
+    far_id = case(
+        (EdgeModel.source_id == NodeModel.id, EdgeModel.target_id),
+        else_=EdgeModel.source_id,
+    )
+    value = _edge_sortable(kind, key.key)
+    picked = func.min(value) if key.dir == "asc" else func.max(value)
+    found = (
+        select(picked)
+        .select_from(EdgeModel.__table__.join(far, far.c.id == far_id))
+        .where(
+            or_(
+                EdgeModel.source_id == NodeModel.id, EdgeModel.target_id == NodeModel.id
+            ),
+            EdgeModel.type.in_(edge_family(key.type or "", ctx.sort_relationships)),
+            EdgeModel.deleted_at.is_(None),
+            owned_by(EdgeModel, user_id),
+            far.c.deleted_at.is_(None),
+            true() if user_id is None else far.c.owner_id == user_id,
+        )
+        .scalar_subquery()
+    )
+    return found if kind in _NUMERIC or kind == "money" else found.collate(_C)
+
+
 def _family(key: SortKey, ctx: ResolvedQuery, edges: bool) -> tuple[str, ...]:
     """The type a sort key names and its subtypes."""
     slug = key.type or ""
@@ -1147,11 +1193,13 @@ def _sort_expression(key: SortKey, ctx: ResolvedQuery, *, edges: bool = False) -
         return _distance_sort_expression(key, ctx, edges=edges)
     if key.by == "relevance":
         return relevance_expression(key.q or "")
+    if key.by == "connection_field":
+        return _connection_sort_expression(key, ctx)
     return _field_sort_expression(key, ctx, edges=edges)
 
 
 # Sorts of a value an item may lack.
-_MAY_BE_NULL: Final = frozenset({"field", "distance"})
+_MAY_BE_NULL: Final = frozenset({"field", "connection_field", "distance"})
 
 
 def sort_expressions(ctx: ResolvedQuery, *, edges: bool = False) -> list[_Expr]:
