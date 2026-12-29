@@ -25,7 +25,10 @@ test('the list response carries the cover sizes of a big photo', async ({ reques
 async function openGrid(page: import('./fixtures').Page, name: string) {
 	await page.goto('/items');
 	await page.getByRole('button', { name: /grid/i }).first().click();
-	await expect(page.getByRole('link', { name: new RegExp(name) }).first()).toBeVisible();
+	const tile = page.getByRole('link', { name: new RegExp(name) }).first();
+	await expect(tile).toBeVisible();
+	// Covers load lazily, and other specs' items can put this one below the fold.
+	await tile.scrollIntoViewIfNeeded();
 	await page.waitForLoadState('networkidle');
 }
 
@@ -36,7 +39,7 @@ test.describe('on a phone', () => {
 		await itemWithPhoto(request, 'Card phone');
 		const sizes = watchThumbnails(page);
 		await openGrid(page, 'Card phone');
-		expect(sizes).toContain('small');
+		await expect.poll(() => sizes.includes('small')).toBe(true);
 		expect(sizes).not.toContain('640');
 		expect(sizes).not.toContain('1280');
 		const shots = process.env.SHOTS_DIR;
