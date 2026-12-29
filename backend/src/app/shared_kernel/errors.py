@@ -1,6 +1,16 @@
 from typing import ClassVar
 
 
+def noted[E: BaseException](error: E, note: str) -> E:
+    """Return `error` with `note` added, to say what was being done when it was raised.
+
+    A note is for operators: it shows under the message in a logged traceback and
+    never reaches a response. Name the operation, never a URL, which may hold a key.
+    """
+    error.add_note(note)
+    return error
+
+
 class MenageristError(Exception):
     """Root of every exception Menagerist raises on purpose.
 

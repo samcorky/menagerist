@@ -43,7 +43,7 @@ from app.modules.enrichment.domain.provider import (
 )
 from app.modules.enrichment.domain.record_identifiers import identifiers
 from app.modules.enrichment.domain.source_health import SourceFailure
-from app.shared_kernel.errors import NotFoundError
+from app.shared_kernel.errors import NotFoundError, noted
 from app.shared_kernel.outbound_reply import (
     OutboundReplyError,
     ReplyProblem,
@@ -460,7 +460,7 @@ class OpenLibraryProvider:
                 also_return=(HTTPStatus.NOT_FOUND,) if missing_ok else (),
             )
         except OutboundReplyError as exc:
-            raise _unavailable(exc) from exc
+            raise noted(_unavailable(exc), f"get {path}") from exc
 
     async def image(self, ref: str) -> ProviderImage:
         """Return the medium cover for the cover id `ref`.
@@ -507,7 +507,7 @@ class OpenLibraryProvider:
                 also_return=(HTTPStatus.NOT_FOUND,),
             )
         except OutboundReplyError as exc:
-            raise _unavailable(exc) from exc
+            raise noted(_unavailable(exc), f"cover {ref}") from exc
         if response.status == HTTPStatus.NOT_FOUND:
             raise NotFoundError("Open Library has no such cover.")
         kind = picture_type(response)

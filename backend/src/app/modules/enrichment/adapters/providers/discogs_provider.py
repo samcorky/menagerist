@@ -44,7 +44,7 @@ from app.modules.enrichment.domain.provider import (
 )
 from app.modules.enrichment.domain.record_identifiers import identifiers
 from app.modules.enrichment.domain.source_health import SourceFailure
-from app.shared_kernel.errors import NotFoundError
+from app.shared_kernel.errors import NotFoundError, noted
 from app.shared_kernel.outbound_reply import (
     OutboundReplyError,
     ReplyProblem,
@@ -245,7 +245,7 @@ class DiscogsProvider:
                 also_return=(HTTPStatus.NOT_FOUND,),
             )
         except OutboundReplyError as exc:
-            raise _unavailable(exc) from exc
+            raise noted(_unavailable(exc), f"picture {ref}") from exc
         if response.status == HTTPStatus.NOT_FOUND:
             raise NotFoundError("Discogs has no such picture.")
         content_type = picture_type(response)
@@ -333,7 +333,7 @@ class DiscogsProvider:
                 also_return=(HTTPStatus.NOT_FOUND,) if missing_ok else (),
             )
         except OutboundReplyError as exc:
-            raise _unavailable(exc) from exc
+            raise noted(_unavailable(exc), f"get {path}") from exc
         # Discogs counts by address, so others here may have used the allowance.
         if response.headers.get(_REMAINING) == "0":
             self._wait = _RATE_WINDOW

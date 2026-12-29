@@ -280,3 +280,46 @@ def test_a_stale_version_maps_to_409() -> None:
 
     assert response.status_code == 409
     assert response.json()["detail"] == "The item changed."
+
+
+def test_a_group_of_one_error_answers_as_that_error() -> None:
+    """Sources asked side by side wrap what escapes in a group; its status stays."""
+    nested = ExceptionGroup("outer", [ExceptionGroup("inner", [NotFoundError("Gone")])])
+
+    response = _client(nested).get("/boom")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Gone"
+
+
+def test_a_group_of_one_framework_error_uses_its_own_handler() -> None:
+    """A member whose handler is a coroutine is awaited."""
+    from starlette.exceptions import HTTPException
+
+    response = _client(ExceptionGroup("one", [HTTPException(418)])).get("/boom")
+
+    assert response.status_code == 418
+
+
+def test_a_group_of_several_errors_is_a_logged_500() -> None:
+    """Several members are a bug; each is in the log, none in the answer."""
+    group = ExceptionGroup("two", [NotFoundError("Gone"), ValueError("secret")])
+
+    with capture_logs() as logs:
+        response = _client(group).get("/boom")
+
+    assert response.status_code == 500
+    assert "secret" not in response.text
+    assert logs[-1]["event"] == "unhandled exception group"
+    assert logs[-1]["exc_info"] is group
+
+
+def test_a_note_on_an_error_never_reaches_the_answer() -> None:
+    """Notes are for operators: the answer holds only the error's own fields."""
+    error = NotFoundError("Gone")
+    error.add_note("get /movie/603")
+
+    response = _client(error).get("/boom")
+
+    assert response.json()["detail"] == "Gone"
+    assert "603" not in response.text

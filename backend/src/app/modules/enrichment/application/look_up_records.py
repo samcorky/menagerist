@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, Final
 
 from app.modules.enrichment.application.permissions import EnrichmentPermission
+from app.modules.enrichment.application.side_by_side import side_by_side
 from app.modules.enrichment.domain.errors import (
     ProviderBusyError,
     ProviderUnavailableError,
@@ -144,7 +145,7 @@ class LookUpRecords(
         # source and kind at once could take every pooled connection. The database
         # is read one thing at a time.
         room = asyncio.Semaphore(MAX_ASKED_TOGETHER)
-        asked = await asyncio.gather(*(_ask(target, text, room) for target in targets))
+        asked = await side_by_side(_ask(target, text, room) for target in targets)
         return [
             await self._group(target, outcome, scope)
             for target, outcome in zip(targets, asked, strict=True)

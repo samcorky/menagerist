@@ -113,7 +113,9 @@ Same discipline for ownership boundaries: a use case reconciling system-owned da
 | `NotFoundError` | 404 |
 | `ConflictError` | 409 |
 
-A module-specific error like `NodeNotFoundError(NotFoundError)` gets the correct HTTP status for free, purely from subclassing. Routers never carry a `try/except` - the mapping is global, not per-endpoint.
+A module-specific error like `NodeNotFoundError(NotFoundError)` gets the correct HTTP status for free, purely from subclassing. Routers never carry a `try/except` - the mapping is global, not per-endpoint. Sources asked side by side go through `side_by_side` (`asyncio.TaskGroup`): a bug cancels the other calls and is raised as itself, the first failure when several fail at once, with the whole group as its cause for the log, so callers sort errors by type as before. An `ExceptionGroup` reaching the handlers with one member is answered as that member; one with several is a 500, logged with every member.
+
+When an adapter turns a technical failure into a domain error (`raise noted(_unavailable(exc), f"get {path}") from exc`), add a note with `noted()` (`shared_kernel/errors.py`, [PEP 678](https://peps.python.org/pep-0678/)) saying what was being done: the operation and what it was for, such as `get /movie/603` or `picture {ref}`. Notes show under the message in a logged traceback and never reach a response, since the handlers send only the error's own fields. They are for operators, so they never hold a secret: name the operation, never a URL, as some sources take their key in the query string. Structured log fields (`item_id=…`) stay the tool for anything that should be searchable.
 
 ## Persistence and configuration
 

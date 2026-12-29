@@ -1,11 +1,11 @@
 """Reading all of an item type's sources for one item, for a review or an apply."""
 
-import asyncio
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
+from app.modules.enrichment.application.side_by_side import side_by_side
 from app.modules.enrichment.application.type_sources import own_or_inherited
 from app.modules.enrichment.domain.combined_review import SourceValues
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
@@ -176,7 +176,7 @@ class SourceReader:
                 asks.append(state)
             else:
                 found[source.provider] = state
-        answers = await asyncio.gather(*(self._fetch(ask) for ask in asks))
+        answers = await side_by_side(self._fetch(ask) for ask in asks)
         read: list[ReadSource] = []
         values: list[SourceValues] = []
         for ask, record in zip(asks, answers, strict=True):

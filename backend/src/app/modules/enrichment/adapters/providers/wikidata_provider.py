@@ -39,7 +39,7 @@ from app.modules.enrichment.domain.provider import (
 )
 from app.modules.enrichment.domain.source_health import SourceFailure
 from app.modules.enrichment.domain.tmdb_identifiers import parse_tmdb_reference
-from app.shared_kernel.errors import NotFoundError
+from app.shared_kernel.errors import NotFoundError, noted
 from app.shared_kernel.outbound_reply import (
     OutboundReplyError,
     ReplyProblem,
@@ -446,8 +446,11 @@ class WikidataProvider:
             body = json_object(response)
         except OutboundReplyError as exc:
             msg = _UNREACHABLE if exc.problem in _TRY_AGAIN else _UNREADABLE
-            raise ProviderUnavailableError(
-                msg, failure=failure_of(exc), retry_after=exc.retry_after
+            raise noted(
+                ProviderUnavailableError(
+                    msg, failure=failure_of(exc), retry_after=exc.retry_after
+                ),
+                f"api {params.get('action')}",
             ) from exc
         if error := claims.mapping(body.get("error")):
             # The API reports its errors inside a successful reply.

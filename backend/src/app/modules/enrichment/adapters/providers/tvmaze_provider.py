@@ -72,7 +72,7 @@ from app.modules.enrichment.domain.record_identifiers import identifiers
 from app.modules.enrichment.domain.series_parts import parse_series_part
 from app.modules.enrichment.domain.source_health import SourceFailure
 from app.modules.enrichment.domain.tvmaze_identifiers import parse_tvmaze_reference
-from app.shared_kernel.errors import NotFoundError
+from app.shared_kernel.errors import NotFoundError, noted
 from app.shared_kernel.outbound_reply import (
     OutboundReplyError,
     ReplyProblem,
@@ -299,7 +299,7 @@ class TvmazeProvider:
                 also_return=(HTTPStatus.NOT_FOUND,),
             )
         except OutboundReplyError as exc:
-            raise _unavailable(exc) from exc
+            raise noted(_unavailable(exc), f"picture {ref}") from exc
         if response.status == HTTPStatus.NOT_FOUND:
             raise NotFoundError("TVmaze has no such picture.")
         content_type = picture_type(response)
@@ -437,7 +437,7 @@ class TvmazeProvider:
                 also_return=(HTTPStatus.NOT_FOUND,) if missing_ok else (),
             )
         except OutboundReplyError as exc:
-            raise _unavailable(exc) from exc
+            raise noted(_unavailable(exc), f"get {path}") from exc
 
 
 def _unavailable(exc: OutboundReplyError) -> ProviderUnavailableError:

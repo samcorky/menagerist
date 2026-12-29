@@ -1,9 +1,9 @@
 """Reading the ids a name search left out, so they can be compared with the item's."""
 
-import asyncio
 from dataclasses import replace
 from typing import TYPE_CHECKING, Final
 
+from app.modules.enrichment.application.side_by_side import side_by_side
 from app.modules.enrichment.domain.errors import (
     ProviderBusyError,
     ProviderUnavailableError,
@@ -40,8 +40,8 @@ async def with_identifiers(
     if not known and not whole:
         return list(candidates)
     best = candidates[:MAX_READ]
-    read = await asyncio.gather(
-        *(_identifiers(provider, kind, candidate, whole=whole) for candidate in best)
+    read = await side_by_side(
+        _identifiers(provider, kind, candidate, whole=whole) for candidate in best
     )
     return [
         replace(candidate, identifiers=ids) if ids else candidate

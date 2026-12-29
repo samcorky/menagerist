@@ -35,7 +35,7 @@ from app.modules.enrichment.domain.provider import (
     SourceRecord,
 )
 from app.modules.enrichment.domain.record_identifiers import identifier, identifiers
-from app.shared_kernel.errors import NotFoundError
+from app.shared_kernel.errors import NotFoundError, noted
 from app.shared_kernel.outbound_reply import (
     OutboundReplyError,
     ReplyProblem,
@@ -276,8 +276,11 @@ class ViafProvider:
             if missing_ok and exc.problem is ReplyProblem.NOT_FOUND:
                 return {}
             msg = _UNREACHABLE if exc.problem in _TRY_AGAIN else _UNREADABLE
-            raise ProviderUnavailableError(
-                msg, failure=failure_of(exc), retry_after=exc.retry_after
+            raise noted(
+                ProviderUnavailableError(
+                    msg, failure=failure_of(exc), retry_after=exc.retry_after
+                ),
+                f"get {path}",
             ) from exc
 
 

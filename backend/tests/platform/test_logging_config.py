@@ -288,3 +288,18 @@ def test_http_client_loggers_are_quietened(name: str) -> None:
     configure_logging()
 
     assert logging.getLogger(name).level == logging.WARNING
+
+
+def test_a_logged_traceback_shows_the_notes_on_its_error(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A note saying what was being done reaches the operator's log (PEP 678)."""
+    configure_logging(level="ERROR", stream=sys.stderr)
+    error = ValueError("TMDB is not answering")
+    error.add_note("get /movie/603")
+    try:
+        raise error
+    except ValueError as raised:
+        structlog.get_logger("test").error("source failed", exc_info=raised)
+
+    assert "get /movie/603" in capsys.readouterr().err
