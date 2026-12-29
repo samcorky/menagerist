@@ -22,6 +22,7 @@ import {
 	importText,
 	pictureTargets,
 	unusedText,
+	linksText,
 	uploadType,
 	itemsToAdd,
 	keepColumn,
@@ -624,6 +625,11 @@ describe('a CSV zipped with its pictures', () => {
 		expect(unusedText(0)).toBe('');
 		expect(unusedText(1)).toContain('1 other file in it is');
 		expect(unusedText(1200)).toContain('1,200 other files in it are');
+		expect(linksText(0)).toBe('');
+		expect(linksText(1)).toBe(
+			'1 picture or file is fetched from its web address when the import runs.'
+		);
+		expect(linksText(1200)).toContain('1,200 pictures and files are fetched');
 		expect(pictureProblemsText(1)).toContain('Its item is still added');
 		expect(pictureProblemsText(2)).toContain('Their items are still added');
 	});

@@ -598,6 +598,7 @@ _PICTURES_EXAMPLE: dict[str, Any] = {
     "files": 1204,
     "files_size": 398458880,
     "unused": 3,
+    "links": 12,
     "problem_count": 1,
     "problems": [_PICTURE_PROBLEM],
 }
@@ -615,13 +616,20 @@ class PictureProblemResponse(BaseModel):
 
 
 class PictureReportResponse(BaseModel):
-    """What the pictures and files zipped with a CSV come to."""
+    """What the files zipped with a CSV, or at its web addresses, come to."""
 
     model_config = ConfigDict(json_schema_extra={"examples": [_PICTURES_EXAMPLE]})
 
     files: int = Field(description="How many pictures and files the rows name.")
     files_size: int = Field(description="How much space they will take, in bytes.")
     unused: int = Field(description="How many files in the zip no row names.")
+    links: int = Field(
+        default=0,
+        description=(
+            "How many web addresses the rows give, fetched when the import runs. Their "
+            + "size is not known until then, so it is not in `files_size`."
+        ),
+    )
     problem_count: int = Field(description="How many names cannot be used.")
     problems: list[PictureProblemResponse] = Field(
         description="The names that cannot be used, the first 20 of them."
@@ -634,6 +642,7 @@ class PictureReportResponse(BaseModel):
             files=report.files,
             files_size=report.files_size,
             unused=report.unused,
+            links=report.links,
             problem_count=len(report.problems),
             problems=[
                 PictureProblemResponse(

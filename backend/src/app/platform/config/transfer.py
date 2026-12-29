@@ -33,6 +33,15 @@ class TransferSettings(MenageristBaseSettings, group="transfer", label="Imports"
             + "50 MB."
         ),
     )
+    fetch_linked_files: bool = Field(
+        default=True,
+        description=(
+            "Whether a CSV import fetches the pictures and files its cells give the "
+            + "web addresses of, from the public internet only. Off, a web address in "
+            + "a column of files is listed as not usable, for an instance that should "
+            + "not connect out."
+        ),
+    )
     prune_imports_schedule: Annotated[
         Cron,
         Field(

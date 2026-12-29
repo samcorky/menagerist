@@ -6,7 +6,7 @@ every problem (up to a cap) by spreadsheet row and field.
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, ClassVar
 
 import structlog
@@ -62,7 +62,12 @@ from app.modules.transfer.domain.bundle import (
 from app.modules.transfer.domain.entity_kind import EntityKind
 from app.modules.transfer.domain.errors import CellValueError, InvalidImportFileError
 from app.modules.transfer.domain.plan import ClashPolicy, Plan, PlanAction, PlanBlocker
-from app.modules.transfer.domain.table_files import TableFile
+from app.modules.transfer.domain.table_files import (
+    COVER_TARGET,
+    FILES_TARGET,
+    MEDIA_KIND,
+    TableFile,
+)
 from app.modules.transfer.domain.tabular import (
     MAX_CONNECTION_COLUMNS,
     MAX_EXTRA_FIELDS,
@@ -88,7 +93,7 @@ from app.shared_kernel.progress import NULL_PROGRESS, Phase
 
 if TYPE_CHECKING:
     from app.modules.transfer.application.picture_attacher import PictureAttacher
-    from app.modules.transfer.domain.table_files import PictureReport, RowFile
+    from app.modules.transfer.domain.table_files import PictureReport, RowFile, RowLink
     from app.modules.transfer.ports.source_link_repository import SourceLinkRepository
     from app.modules.transfer.ports.targets import GraphTarget, PresetTarget
     from app.shared_kernel.access_guard import AccessGuard
@@ -116,6 +121,8 @@ PICTURE_IMPORT_PHASES = (
     IMPORT_PHASES[2],
     FILES_PHASE,
 )
+# Files at web addresses are only fetched once the items are in.
+LINK_IMPORT_PHASES = (*IMPORT_PHASES, FILES_PHASE)
 
 
 @dataclass(frozen=True, kw_only=True, eq=False)
@@ -144,6 +151,13 @@ class ItemImportRequest:
     leave_out: tuple[str, ...] = ()
     # What was zipped with the file; None for a CSV on its own.
     zipped: ZippedFiles | None = None
+    # Whether a cell's web address is a file to fetch, as the instance allows.
+    fetch_links: bool = False
+
+    @property
+    def has_files(self) -> bool:
+        """Whether a column may name files: zipped with it, or at web addresses."""
+        return self.zipped is not None or self.fetch_links
 
 
 @dataclass(frozen=True, kw_only=True, eq=False)
@@ -171,6 +185,8 @@ class ItemImportInspection:
     column_kinds: tuple[ColumnKind, ...] = ()
     # How many pictures and files came with it; None for a CSV on its own.
     files: int | None = None
+    # Whether a cell's web address is a file the import fetches.
+    fetches_links: bool = False
 
 
 def source_name(item_type: str, key_field: str) -> str:
@@ -587,7 +603,7 @@ class _Importer:
         request: ItemImportRequest,
         extras: BundleExtras,
         progress: ProgressReporter = NULL_PROGRESS,
-    ) -> tuple[Bundle, Plan, list[RowFile]]:
+    ) -> tuple[Bundle, Plan, list[RowFile], list[RowLink]]:
         """Plan the file; every problem in it becomes a blocker on the plan.
 
         A picture that cannot be found is only reported, and its row still imported.
@@ -595,12 +611,12 @@ class _Importer:
         await progress.start("read")
         zipped = request.zipped
         fields = with_picture_fields(
-            await self.fields(request.item_type), has_files=zipped is not None
+            await self.fields(request.item_type), has_files=request.has_files
         )
         await self._check_connections(request.connections)
         table = read_csv(request.data)
         picture_columns, mapping = split_mapping(
-            table.headers, request.mapping, fields, has_files=zipped is not None
+            table.headers, request.mapping, fields, has_files=request.has_files
         )
         columns, _ = _columns(table.headers, mapping, fields)
         addresses = await look_up_addresses(
@@ -655,11 +671,16 @@ class _Importer:
             )
             listed.extend((number, f"Row {number}, {text}.") for text in found)
         blockers = _blockers([text for _, text in sorted(listed, key=lambda e: e[0])])
-        pictures, report = (
-            ([], None)
-            if zipped is None
+        pictures, links, report = (
+            ([], [], None)
+            if zipped is None and not picture_columns
             else find_pictures(
-                table, picture_columns, zipped.files, request.list_separator, skip
+                table,
+                picture_columns,
+                None if zipped is None else zipped.files,
+                request.list_separator,
+                skip,
+                fetch_links=request.fetch_links,
             )
         )
         return (
@@ -676,6 +697,7 @@ class _Importer:
                 pictures=report,
             ),
             pictures,
+            links,
         )
 
 
@@ -766,7 +788,7 @@ class InspectItemImport(UseCase[ItemImportRequest, ItemImportInspection]):
         zipped = request.zipped
         fields = with_picture_fields(
             await self._importer.fields(request.item_type),
-            has_files=zipped is not None,
+            has_files=request.has_files,
         )
         table = read_csv(request.data)
         order = suggest_day_month_order(cell for row in table.rows for cell in row)
@@ -780,10 +802,11 @@ class InspectItemImport(UseCase[ItemImportRequest, ItemImportInspection]):
                 suggest_pictures(
                     suggest_mapping(table.headers, fields),
                     fields,
-                    has_files=zipped is not None,
+                    has_files=request.has_files,
                 )
             ),
             files=None if zipped is None else len(zipped.files),
+            fetches_links=request.fetch_links,
             encoding=table.encoding,
             day_month_order=order,
             column_kinds=tuple(
@@ -828,7 +851,7 @@ class PlanItemImport(QueryHandler[TransferRepos, ItemImportRequest, Plan]):
 
     async def _handle(self, request: ItemImportRequest, actor: Actor) -> Plan:
         """Plan the items and connections, leaving out the types they build on."""
-        _, plan, _ = await self._importer.plan(
+        _, plan, _, _ = await self._importer.plan(
             request, _link_extras(request, self._repos.links, actor)
         )
         return Plan(
@@ -881,11 +904,13 @@ class ImportItems(CommandHandler[TransferUnitOfWork, ItemImportRequest, AppliedB
         """Plan again, and apply only a plan with nothing wrong."""
         progress = self._progress
         zipped = request.zipped
-        await progress.begin(IMPORT_PHASES if zipped is None else PICTURE_IMPORT_PHASES)
+        fetching = self._attacher is not None and self._attacher.fetches_links
+        request = replace(request, fetch_links=request.fetch_links and fetching)
+        await progress.begin(await self._phases(request))
         async with self._uow as repos:
             # Planning fills the extras with what applying reads, so both share them.
             extras = _link_extras(request, repos.links, actor)
-            bundle, plan, pictures = await self._importer.plan(
+            bundle, plan, pictures, links = await self._importer.plan(
                 request, extras, progress
             )
             # Before anything is written, so a damaged zip adds nothing.
@@ -909,10 +934,28 @@ class ImportItems(CommandHandler[TransferUnitOfWork, ItemImportRequest, AppliedB
                 progress=progress,
             )
             await self._uow.commit()
-        if zipped is not None and self._attacher is not None:
+        if self._attacher is not None and (zipped is not None or links):
             applied = await self._attacher.attach(
-                applied, zipped.archive, pictures, plan.pictures, checksums, progress
+                applied,
+                None if zipped is None else zipped.archive,
+                pictures,
+                plan.pictures,
+                checksums,
+                progress,
+                links,
             )
         await progress.done()
         logger.info("items imported", created=applied.total_created)
         return applied
+
+    async def _phases(self, request: ItemImportRequest) -> tuple[Phase, ...]:
+        """The steps the progress shows; files are fetched only if columns name them."""
+        if request.zipped is not None:
+            return PICTURE_IMPORT_PHASES
+        if not request.fetch_links:
+            return IMPORT_PHASES
+        fields = await self._importer.fields(request.item_type)
+        sets = {field.key for field in fields if field.kind == MEDIA_KIND}
+        file_targets = {COVER_TARGET, FILES_TARGET} | sets
+        named = any(entry.target in file_targets for entry in request.mapping)
+        return LINK_IMPORT_PHASES if named else IMPORT_PHASES

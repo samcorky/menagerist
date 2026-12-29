@@ -366,6 +366,7 @@ How large uploaded import files may be, and how long they are kept.
 | --- | --- | --- | --- | --- | --- |
 | `MENAGERIST_TRANSFER_IMPORT_TTL` | time (s, min, h, days) | `24 h` | a number and a unit, such as `2 days`, at least `1 h` | Deployment only | How long to keep an uploaded file that is never imported, written as a time such as 24 h. A file is removed as soon as its import finishes; the import's result is kept as long as deleted items are, so it can be undone. At least 1 h. |
 | `MENAGERIST_TRANSFER_MAX_FILE_SIZE` | size such as 100 MiB, or whole number of bytes | `2147483648` | more than 0 | Deployment only | Largest zip that can be imported, of exported items or of a CSV with its pictures, written as a size such as 2 GiB. It is also the most such a zip may unpack to. A plain number is bytes. A CSV has its own limit of 50 MB. |
+| `MENAGERIST_TRANSFER_FETCH_LINKED_FILES` | true or false | `true` | any | Deployment only | Whether a CSV import fetches the pictures and files its cells give the web addresses of, from the public internet only. Off, a web address in a column of files is listed as not usable, for an instance that should not connect out. |
 | `MENAGERIST_TRANSFER_PRUNE_IMPORTS_SCHEDULE` | cron schedule | `15 * * * *` | five fields; empty turns the job off | Admin setting | Cron expression for removing expired uploaded import files, in the instance timezone. Empty disables the job. |
 
 ## Checking sources

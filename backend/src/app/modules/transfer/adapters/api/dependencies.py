@@ -152,7 +152,13 @@ def get_table_uploads(
     archives: Annotated[TableArchives, Depends(get_table_archives)],
 ) -> TableUploads:
     """Return what opens an uploaded CSV, with its pictures when they came too."""
-    return TableUploads(store, archives, get_transfer_settings().max_file_size)
+    settings = get_transfer_settings()
+    return TableUploads(
+        store,
+        archives,
+        settings.max_file_size,
+        fetch_links=settings.fetch_linked_files,
+    )
 
 
 def get_upload_item_import_use_case(

@@ -214,6 +214,11 @@ class ItemImportInspectionResponse(BaseModel):
         description="How many pictures and files were zipped with the CSV; null for a "
         + "CSV on its own.",
     )
+    fetches_links: bool = Field(
+        default=False,
+        description="Whether a column of web addresses brings in the pictures and "
+        + "files they point to, fetched when the import runs.",
+    )
 
     @classmethod
     def from_domain(cls, found: ItemImportInspection) -> ItemImportInspectionResponse:
@@ -246,6 +251,7 @@ class ItemImportInspectionResponse(BaseModel):
             day_month_order_certain=guess.certain if guess else False,
             column_kinds={c.column: c.kind for c in found.column_kinds},
             files=found.files,
+            fetches_links=found.fetches_links,
         )
 
 

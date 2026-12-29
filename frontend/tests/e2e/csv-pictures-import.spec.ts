@@ -159,3 +159,35 @@ test('a zip of a spreadsheet that is not a CSV says what to do', async ({ page }
 	await page.getByRole('button', { name: 'Next' }).click();
 	await expect(page.getByRole('alert')).toContainText('save it as a CSV first');
 });
+
+/** A CSV on its own may give its pictures as web addresses, fetched when it runs (#1705). */
+test('a CSV with web addresses says how many files it fetches', async ({ page, request }) => {
+	const type = await makeItemType(request, uniqueName('Pop'));
+	prefix = uniqueName('Web').replace(/\W+/g, '');
+	const rows = [
+		'Title,Cover,Files',
+		`${prefix} Groot,https://example.com/pops/groot.jpg,https://example.com/pops/groot-box.pdf`,
+		`${prefix} Baby Yoda,https://example.com/pops/grogu.jpg,`
+	];
+	await page.goto('/items/import');
+	await page.locator('input[type=file]').setInputFiles({
+		name: 'pops.csv',
+		mimeType: 'text/csv',
+		buffer: Buffer.from(rows.join('\n') + '\n')
+	});
+	await page.getByRole('combobox', { name: 'Item type' }).click();
+	await page.getByPlaceholder('Search item types…').fill(type.label);
+	await page.getByRole('option', { name: new RegExp(type.label) }).click();
+	await page.getByRole('button', { name: 'Next' }).click();
+
+	await expect(page.getByLabel('Cover', { exact: true })).toHaveValue('$cover');
+	await expect(page.getByLabel('Files', { exact: true })).toHaveValue('$files');
+	await page.getByRole('button', { name: 'Preview' }).click();
+
+	const pictures = page.getByRole('region', { name: 'Pictures and files' });
+	await expect(pictures).toContainText(
+		'3 pictures and files are fetched from their web addresses when the import runs.'
+	);
+	await expect(pictures).not.toContainText('No row names a file in the zip');
+	await shoot(page, 'web-addresses');
+});

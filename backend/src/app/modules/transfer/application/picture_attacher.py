@@ -1,8 +1,9 @@
-"""Put the pictures zipped with a CSV on the items its rows became."""
+"""Put the pictures zipped with a CSV, or at its web addresses, on its rows' items."""
 
 import hashlib
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
+from urllib.parse import urlsplit
 
 import structlog
 
@@ -12,12 +13,13 @@ from app.shared_kernel.progress import Phase
 
 if TYPE_CHECKING:
     import uuid
-    from collections.abc import Mapping, Sequence
+    from collections.abc import AsyncGenerator, Mapping, Sequence
 
     from app.modules.transfer.application.pipeline import AppliedBundle
-    from app.modules.transfer.domain.table_files import PictureReport, RowFile
+    from app.modules.transfer.domain.table_files import PictureReport, RowFile, RowLink
     from app.modules.transfer.ports.bundle_archive import TableArchive
     from app.modules.transfer.ports.targets import MediaSource, MediaTarget, SourceFile
+    from app.modules.transfer.ports.web_files import WebFile, WebFiles
     from app.shared_kernel.progress import ProgressReporter
 
 logger = structlog.get_logger()
@@ -27,6 +29,10 @@ VERIFY_PHASE = Phase(
 )
 _NOT_SAVED = "It could not be saved."
 FILES_PHASE = Phase(key="files", label="Adding pictures and files", weight=5)
+_NOT_A_PICTURE = "a cover has to be a picture"
+# Fetched files kept to give again to another row naming the same address. Past
+# this, a repeated address is fetched again rather than held.
+_KEEP_FETCHED: Final = 32 * 1024 * 1024
 
 
 async def check_files(
@@ -57,18 +63,34 @@ class PictureAttacher:
     are in by now, so failing would only invite running it all again.
     """
 
-    def __init__(self, target: MediaTarget, source: MediaSource) -> None:
+    def __init__(
+        self,
+        target: MediaTarget,
+        source: MediaSource,
+        web: WebFiles | None = None,
+    ) -> None:
+        """Initialise with where files go, what is there, and how to fetch addresses.
+
+        Without `web` an import does not fetch web addresses at all.
+        """
         self._target = target
         self._source = source
+        self._web = web
+
+    @property
+    def fetches_links(self) -> bool:
+        """Whether a cell's web address is fetched."""
+        return self._web is not None
 
     async def attach(
         self,
         applied: AppliedBundle,
-        archive: TableArchive,
+        archive: TableArchive | None,
         pictures: Sequence[RowFile],
         report: PictureReport | None,
         checksums: Mapping[str, str],
         progress: ProgressReporter,
+        links: Sequence[RowLink] = (),
     ) -> AppliedBundle:
         """Attach the files, and add what came of it to `applied`."""
         # Named by a row but not usable, which the preview said already.
@@ -84,13 +106,20 @@ class PictureAttacher:
             for picture in pictures
             if picture.ref in applied.item_ids
         ]
-        await progress.start("files", total=len(placed))
-        held = await self._held({item_id for _, item_id in placed})
+        fetching = [
+            (link, applied.item_ids[link.ref])
+            for link in links
+            if link.ref in applied.item_ids
+        ]
+        await progress.start("files", total=len(placed) + len(fetching))
+        held = await self._held(
+            {item_id for _, item_id in placed} | {item_id for _, item_id in fetching}
+        )
         added = 0
         for picture, item_id in placed:
             await progress.advance()
             reason: str | None = _NOT_SAVED
-            if held is not None:
+            if held is not None and archive is not None:
                 try:
                     new, reason = await self._place(
                         archive,
@@ -106,7 +135,80 @@ class PictureAttacher:
                 refused.append(
                     RefusedFile(filename=picture.file.filename, reason=reason)
                 )
-        return replace(applied, files_added=added, refused=tuple(refused))
+        linked, left_out = await self._attach_links(fetching, held, progress)
+        return replace(
+            applied,
+            files_added=added + linked,
+            refused=(*refused, *left_out),
+        )
+
+    async def _attach_links(
+        self,
+        fetching: Sequence[tuple[RowLink, uuid.UUID]],
+        held: Mapping[uuid.UUID, list[SourceFile]] | None,
+        progress: ProgressReporter,
+    ) -> tuple[int, list[RefusedFile]]:
+        """Fetch and attach each address; say how many went on and what did not."""
+        fetched = _Fetched()
+        added = 0
+        refused: list[RefusedFile] = []
+        for link, item_id in fetching:
+            await progress.advance()
+            reason: str | None = "it could not be saved"
+            if held is not None and self._web is not None:
+                try:
+                    got = await fetched.get(self._web, link.url)
+                    new, reason = await self._place_link(
+                        link, item_id, held.get(item_id, []), got
+                    )
+                    added += new
+                except Exception:
+                    logger.exception("linked file not attached", row=link.row)
+            if reason is not None:
+                refused.append(
+                    RefusedFile(
+                        filename=_shown(link.url),
+                        reason=f"Row {link.row}, {link.column}: {reason}.",
+                    )
+                )
+        return added, refused
+
+    async def _place_link(
+        self,
+        link: RowLink,
+        item_id: uuid.UUID,
+        held: Sequence[SourceFile],
+        got: WebFile | str,
+    ) -> tuple[bool, str | None]:
+        """Attach a fetched file unless the item has it where the row puts it."""
+        if isinstance(got, str):
+            return False, got
+        if link.cover and not got.content_type.startswith("image/"):
+            return False, _NOT_A_PICTURE
+        cover = link.cover and not any(file.cover for file in held)
+        same = [
+            file for file in held if file.sha256 == hashlib.sha256(got.body).hexdigest()
+        ]
+        alike = [file for file in held if file.size == len(got.body)]
+        if not same and alike:
+            clean = await self._target.checksum_without_location(_once(got.body))
+            same = [file for file in alike if file.sha256 == clean]
+        there = [file for file in same if link.field_key in {None, file.field_key}]
+        if there:
+            return False, await self._target.make_cover(there[0]) if cover else None
+        reason = await self._target.attach(
+            ArchivedAttachment(
+                sha256="",
+                filename=got.filename,
+                item_ref=link.ref,
+                cover=cover,
+                field_key=link.field_key,
+            ),
+            content_type=got.content_type,
+            entity_id=item_id,
+            chunks=_once(got.body),
+        )
+        return reason is None, reason
 
     async def _held(
         self, item_ids: set[uuid.UUID]
@@ -193,3 +295,33 @@ class PictureAttacher:
             entity_id=item_id,
             chunks=archive.read(picture.file),
         )
+
+
+class _Fetched:
+    """Each address fetched once, while what is held stays small."""
+
+    def __init__(self) -> None:
+        self._got: dict[str, WebFile | str] = {}
+        self._held = 0
+
+    async def get(self, web: WebFiles, url: str) -> WebFile | str:
+        """The file at `url`, from an earlier row if it was kept."""
+        if url in self._got:
+            return self._got[url]
+        got = await web.fetch(url)
+        size = 0 if isinstance(got, str) else len(got.body)
+        if self._held + size <= _KEEP_FETCHED:
+            self._got[url] = got
+            self._held += size
+        return got
+
+
+async def _once(body: bytes) -> AsyncGenerator[bytes]:
+    """The bytes as the one chunk of a stream."""
+    yield body
+
+
+def _shown(url: str) -> str:
+    """An address as the result lists it: no query, so no key in it is shown."""
+    parts = urlsplit(url)
+    return f"{parts.netloc}{parts.path}"[:200] or url[:200]

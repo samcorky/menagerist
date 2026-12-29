@@ -49,6 +49,28 @@ class RowFile:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class RowLink:
+    """A file a cell gives the web address of, fetched for the item a row becomes."""
+
+    ref: str
+    row: int
+    column: str
+    url: str
+    cover: bool = False
+    field_key: str | None = None
+
+
+def is_web_address(name: str) -> bool:
+    """Whether a cell's name is an http(s) address rather than a file in the zip."""
+    text = name.strip()
+    return (
+        text.casefold().startswith(("http://", "https://"))
+        and len(text) > len("https://")
+        and not any(char.isspace() for char in text)
+    )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class PictureProblem:
     """A cell that names a file which cannot be used; the row is still imported."""
 
@@ -60,12 +82,17 @@ class PictureProblem:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PictureReport:
-    """What a zip's files come to: used, asked for but not usable, and left over."""
+    """What a zip's files come to: used, asked for but not usable, and left over.
+
+    `links` counts the web addresses that will be fetched, whose size is not known
+    until then.
+    """
 
     files: int = 0
     files_size: int = 0
     unused: int = 0
     problems: tuple[PictureProblem, ...] = ()
+    links: int = 0
 
 
 def _parts(name: str) -> tuple[str, ...]:
@@ -106,6 +133,6 @@ class FileIndex:
             return f"{len(found)} files differ from this name only by case or accents"
         if found:
             return f"{len(found)} files have this name, so write its folder too"
-        if name.strip().casefold().startswith(("http://", "https://")):
+        if is_web_address(name):
             return "this is a web address; put the picture in the zip"
         return "it is not in the zip"

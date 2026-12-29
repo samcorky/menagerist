@@ -396,6 +396,14 @@ export function filesText(n: number): string {
 	return n === 1 ? '1 picture or file' : `${n.toLocaleString('en-GB')} pictures and files`;
 }
 
+/** The files the rows give the web addresses of, fetched only once the import runs. */
+export function linksText(n: number): string {
+	if (n === 0) return '';
+	return n === 1
+		? '1 picture or file is fetched from its web address when the import runs.'
+		: `${n.toLocaleString('en-GB')} pictures and files are fetched from their web addresses when the import runs.`;
+}
+
 /**
  * The type to upload a zip or a JSON file as, or null for anything else, such as a CSV. A zip may be
  * an export or a CSV with its pictures; the server's answer to the upload says which.
