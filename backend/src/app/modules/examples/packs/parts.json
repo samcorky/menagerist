@@ -83,6 +83,13 @@
           "required": []
         }
       }
+    },
+    {
+      "ref": "used-with",
+      "slug": "parts-used-with",
+      "label": "Used with",
+      "description": "Parts meant to go together, such as a sensor chip and the boards built around it.",
+      "directional": false
     }
   ],
   "item_types": [
@@ -1246,6 +1253,11 @@
         "bought_on": "2024-06"
       },
       "again": true
+    },
+    {
+      "from": "lm317-voltage-regulator",
+      "to": "470-uf-electrolytic-capacitor",
+      "type": "used-with"
     }
   ],
   "collections": [
