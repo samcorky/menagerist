@@ -17,6 +17,8 @@ import {
 	sortFromValue,
 	connectionFieldSubject,
 	parseConnectionFieldSubject,
+	linkedFieldSubject,
+	parseLinkedFieldSubject,
 	sortValue,
 	toWidget,
 	valueShape,
@@ -397,6 +399,20 @@ describe('sort', () => {
 		expect(parseConnectionFieldSubject('connection:nope')).toBeNull();
 		expect(parseConnectionFieldSubject(fieldSubject('film', 'rating'))).toBeNull();
 		expect(parseConnectionFieldSubject('connection:[1]')).toBeNull();
+		expect(nodeSortParams(sort)).toEqual({});
+	});
+
+	it('sorts by a field of the items at the other end of a connection type', () => {
+		const value = linkedFieldSubject('signed-by', 'person', 'born');
+		const sort = sortFromValue(value, 'asc');
+		expect(sort).toEqual([
+			{ by: 'linked_field', relationship: 'signed-by', type: 'person', key: 'born', dir: 'asc' }
+		]);
+		expect(sortValue(sort)).toBe(value);
+		expect(parseLinkedFieldSubject('linked:nope')).toBeNull();
+		expect(parseLinkedFieldSubject('linked:["a","b"]')).toBeNull();
+		expect(parseLinkedFieldSubject('linked:["a","b",3]')).toBeNull();
+		expect(parseLinkedFieldSubject(fieldSubject('film', 'rating'))).toBeNull();
 		expect(nodeSortParams(sort)).toEqual({});
 	});
 });

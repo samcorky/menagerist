@@ -14,6 +14,7 @@
 		applyDraft,
 		conditionNumbers,
 		connectionFieldSubject,
+		linkedFieldSubject,
 		draftPathFor,
 		fieldSubject,
 		parseFieldSubject,
@@ -257,12 +258,37 @@
 				)
 			: []
 	);
+	// And by a field of the items at the other end, for each item type a connection type joins.
+	const linkedSortGroups = $derived.by(() => {
+		if (!sortsByConnection || !connections.relationships) return [];
+		const fields = sortableFields(catalogue).filter((f) => f.kind !== 'location' && !f.computed);
+		const byType = groupByType(catalogue, fields);
+		return connections.relationships.flatMap((relationship) => {
+			const ends = [
+				relationship.effective_source_types ?? [],
+				relationship.effective_target_types ?? []
+			];
+			const anyType = ends.some((end) => end.length === 0);
+			const allowed = new Set(ends.flat());
+			return byType
+				.filter((group) => anyType || allowed.has(group.slug))
+				.map((group) => ({
+					relationship: relationship.slug,
+					label: `${relationship.label} › ${group.label}`,
+					fields: group.fields
+				}));
+		});
+	});
 	const staleConnectionSort = $derived(
 		connectionCatalogue !== null &&
-			sortChoice.startsWith('connection:') &&
-			!connectionSortGroups.some((g) =>
-				g.fields.some((f) => connectionFieldSubject(f.type, f.key) === sortChoice)
-			)
+			((sortChoice.startsWith('connection:') &&
+				!connectionSortGroups.some((g) =>
+					g.fields.some((f) => connectionFieldSubject(f.type, f.key) === sortChoice)
+				)) ||
+				(sortChoice.startsWith('linked:') &&
+					!linkedSortGroups.some((g) =>
+						g.fields.some((f) => linkedFieldSubject(g.relationship, f.type, f.key) === sortChoice)
+					)))
 	);
 	// A location sorts by distance, so it also asks where to measure from.
 	const sortsByPlace = (value: string) => {
@@ -305,7 +331,7 @@
 			}
 		}
 		if (staleConnectionSort) {
-			items.push({ value: sortChoice, label: 'A connection field (no longer exists)' });
+			items.push({ value: sortChoice, label: 'A connected field (no longer exists)' });
 		}
 		for (const group of connectionSortGroups) {
 			const connection = `Connections: ${group.label}`;
@@ -314,6 +340,16 @@
 					value: connectionFieldSubject(f.type, f.key),
 					label: f.label,
 					group: connection,
+					selectedLabel: `${group.label} › ${f.label}`
+				});
+			}
+		}
+		for (const group of linkedSortGroups) {
+			for (const f of group.fields) {
+				items.push({
+					value: linkedFieldSubject(group.relationship, f.type, f.key),
+					label: f.label,
+					group: group.label,
 					selectedLabel: `${group.label} › ${f.label}`
 				});
 			}

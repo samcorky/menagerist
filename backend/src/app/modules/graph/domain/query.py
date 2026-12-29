@@ -69,6 +69,7 @@ _SORT_BYS: Final = frozenset(
         "edited",
         "field",
         "connection_field",
+        "linked_field",
         "distance",
         "relevance",
     }
@@ -416,6 +417,7 @@ type _SortBy = Literal[
     "edited",
     "field",
     "connection_field",
+    "linked_field",
     "distance",
     "relevance",
 ]
@@ -428,6 +430,9 @@ class SortKey:
     `connection_field` orders items by a field (`key`) of their connections of a
     type (`type`, its subtypes included), at either end: the earliest value when
     ascending, the latest when descending, and an item with none sorts last.
+    `linked_field` orders items the same way by a field (`key`) of the items at the
+    other end of their connections of a type (`relationship`), when those items are
+    of the type `type` or a subtype.
     `distance` orders by how far a location field is from `lat` and `lon`.
     `relevance` orders by how well an item's name and description match `q`, best
     first when descending (the direction it is given with unless said otherwise).
@@ -437,6 +442,7 @@ class SortKey:
     dir: Literal["asc", "desc"] = "asc"
     type: str | None = None
     key: str | None = None
+    relationship: str | None = None
     lat: float | None = None
     lon: float | None = None
     q: str | None = None
@@ -1213,6 +1219,7 @@ _RELEVANCE_SORT_KEYS: Final = _SORT_KEYS | {"q"}
 _SORT_KEYS_BY: Final = {
     "field": _FIELD_SORT_KEYS,
     "connection_field": _FIELD_SORT_KEYS,
+    "linked_field": _FIELD_SORT_KEYS | {"relationship"},
     "distance": _DISTANCE_SORT_KEYS,
     "relevance": _RELEVANCE_SORT_KEYS,
 }
@@ -1250,8 +1257,8 @@ def _sort_key(item: object, path: str) -> SortKey:
     by = item.get("by") if isinstance(item, Mapping) else None
     if not isinstance(item, Mapping) or not isinstance(by, str) or by not in _SORT_BYS:
         msg = (
-            "Sort by name, created, updated, field, connection_field, distance "
-            + "or relevance."
+            "Sort by name, created, updated, field, connection_field, linked_field, "
+            + "distance or relevance."
         )
         raise InvalidQueryError(msg, path=path)
     # What matches best comes first unless asked otherwise.
@@ -1274,6 +1281,11 @@ def _sort_key(item: object, path: str) -> SortKey:
     )
     if by in {"field", "connection_field"}:
         return field
+    if by == "linked_field":
+        return replace(
+            field,
+            relationship=_string(item.get("relationship"), path, name="relationship"),
+        )
     return replace(
         field,
         lat=_degrees(item.get("lat"), 90, path, name="lat"),
@@ -1465,6 +1477,8 @@ def rename_relationship(stored: Any, old: str, new: str) -> Any:  # noqa: ANN401
         _retype_measure(copied, old, new)
     if copied.get("by") == "connection_field" and copied.get("type") == old:
         copied["type"] = new
+    if copied.get("by") == "linked_field" and copied.get("relationship") == old:
+        copied["relationship"] = new
     follows = copied.get("kind") == "connection" or copied.get("by") == "related"
     if follows and copied.get("relationship") == old:
         copied["relationship"] = new

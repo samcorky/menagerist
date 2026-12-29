@@ -164,11 +164,21 @@ async def _relationship_schemas(
 async def _sort_connections(
     repos: GraphRepos, sort: Sequence[SortKey], scope: ContentFilter
 ) -> tuple[FieldResolution, dict[str, RelationshipInfo]]:
-    """Resolve a sort by a connection's field: the live types it names, and kinds.
+    """Resolve a sort by connections: the live types it names, and their fields' kinds.
 
     Connection types are read only when the sort names one.
     """
-    named = {key.type for key in sort if key.by == "connection_field" and key.type}
+    named = {
+        slug
+        for key in sort
+        if (
+            slug := key.type
+            if key.by == "connection_field"
+            else key.relationship
+            if key.by == "linked_field"
+            else None
+        )
+    }
     if not named:
         return FieldResolution(kinds={}, warnings=[]), {}
     edge_types = await load_edge_types(repos, scope)

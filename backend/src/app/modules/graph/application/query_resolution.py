@@ -294,6 +294,10 @@ def _resolve_sort(
     wanted = {"location"} if sort.by == "distance" else SORTABLE_KINDS
     if kind is None or kind not in wanted:
         raise InvalidQueryError(f"The field '{key}' cannot be sorted on.", path=path)
+    # A computed value is worked out for the item being listed, not the one it links to.
+    if sort.by == "linked_field" and _meta(prop).get("kind") == COMPUTED:
+        msg = f"The computed field '{key}' of a connected item cannot be sorted on."
+        raise InvalidQueryError(msg, path=path)
     kinds[(type_slug, key, None)] = kind
 
 
@@ -374,7 +378,8 @@ def resolve_connection_sorts(
 
     `relationships` holds the live connection types the sort names and `schemas` the
     schema of each, its parent's fields included. A sort naming a type or field that
-    is gone warns and sorts nothing.
+    is gone warns and sorts nothing. A sort by a field of the item at the other end
+    only has its connection type checked here: the field is an item type's.
 
     Raises:
         InvalidQueryError: For a field whose values cannot be sorted.
@@ -382,17 +387,17 @@ def resolve_connection_sorts(
     kinds: dict[FieldKey, str] = {}
     warnings: list[QueryWarning] = []
     for index, key in enumerate(sort):
-        if key.by != "connection_field":
+        if key.by not in {"connection_field", "linked_field"}:
             continue
-        if key.type not in relationships:
+        slug = key.type if key.by == "connection_field" else key.relationship
+        if slug not in relationships:
             warnings.append(
                 QueryWarning(
-                    f"sort[{index}]",
-                    f"The connection type '{key.type}' no longer exists.",
+                    f"sort[{index}]", f"The connection type '{slug}' no longer exists."
                 )
             )
-            continue
-        _resolve_sort(schemas, kinds, warnings, index, key)
+        elif key.by == "connection_field":
+            _resolve_sort(schemas, kinds, warnings, index, key)
     return FieldResolution(kinds=kinds, warnings=warnings)
 
 

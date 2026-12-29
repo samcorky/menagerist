@@ -235,6 +235,22 @@
       }
     },
     {
+      "name": "sort by a field of the items at the other end of connections",
+      "query": {
+        "v": 1,
+        "where": null,
+        "sort": [
+          {
+            "by": "linked_field",
+            "relationship": "signed-by",
+            "type": "person",
+            "key": "born",
+            "dir": "asc"
+          }
+        ]
+      }
+    },
+    {
       "name": "sort by relevance",
       "query": {
         "v": 1,
@@ -3048,6 +3064,37 @@
             "key": "signed_on",
             "lat": 50.26,
             "lon": -5.05
+          }
+        ]
+      }
+    },
+    {
+      "name": "sort by a connected item's field naming no connection type",
+      "path": "sort[0]",
+      "query": {
+        "v": 1,
+        "where": null,
+        "sort": [
+          {
+            "by": "linked_field",
+            "type": "person",
+            "key": "born"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a connection type on a sort by an item's own field",
+      "path": "sort[0]",
+      "query": {
+        "v": 1,
+        "where": null,
+        "sort": [
+          {
+            "by": "field",
+            "relationship": "signed-by",
+            "type": "person",
+            "key": "born"
           }
         ]
       }

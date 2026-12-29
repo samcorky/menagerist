@@ -81,13 +81,39 @@ EDGES: list[tuple[str, str, str, dict[str, Any]]] = [
 ]
 SIGNATURES = ("alpha", "beta", "gamma", "delta", "eps")
 PEOPLE = ("ann", "bob")
+# Bob is an author, a kind of person; both have the person's fields.
+BORN = {"ann": "1960-02-02", "bob": "1950-03-03"}
+_PERSON = {
+    "type": "object",
+    "properties": {
+        "born": {"type": "string", "format": "date"},
+        "tally": {
+            "x-menagerist": {
+                "kind": "computed",
+                "result": "number",
+                "expression": {
+                    "v": 1,
+                    "expr": {"op": "literal", "type": "number", "value": 1},
+                },
+            }
+        },
+        "where": {"type": "object", "x-menagerist": {"kind": "location"}},
+    },
+}
 
 
 async def _seed(repos: GraphRepos) -> None:
-    for slug in ("signature", "person"):
-        await repos.node_types.add(
-            NodeType.create(owner_id=OWNER, slug=slug, label=slug.title())
+    await repos.node_types.add(
+        NodeType.create(owner_id=OWNER, slug="signature", label="Signature")
+    )
+    await repos.node_types.add(
+        NodeType.create(
+            owner_id=OWNER, slug="person", label="Person", attributes_schema=_PERSON
         )
+    )
+    await repos.node_types.add(
+        NodeType.create(owner_id=OWNER, slug="author", label="Author", parent="person")
+    )
     await repos.edge_types.add(
         EdgeType.create(
             owner_id=OWNER,
@@ -114,7 +140,8 @@ async def _seed(repos: GraphRepos) -> None:
         node = Node.create(
             owner_id=OWNER,
             name=name,
-            type="person" if name in PEOPLE else "signature",
+            type={"ann": "person", "bob": "author"}.get(name, "signature"),
+            attributes={"born": BORN[name]} if name in BORN else None,
         )
         await repos.nodes.add(node)
         ids[name] = node.id
@@ -193,6 +220,20 @@ def _sorted(
     }
 
 
+def _linked(
+    of: str = "person", key: str = "born", direction: str = "asc"
+) -> dict[str, Any]:
+    raw = _sorted("signature", direction=direction)
+    raw["sort"][0] = {
+        "by": "linked_field",
+        "relationship": "signed-by",
+        "type": of,
+        "key": key,
+        "dir": direction,
+    }
+    return raw
+
+
 async def _run(
     repos: GraphRepos, raw: dict[str, Any], *, limit: int = 100
 ) -> tuple[list[str], list[str]]:
@@ -245,6 +286,26 @@ CASES: list[tuple[str, dict[str, Any], list[str]]] = [
         "a subtype reads only its own connections",
         _sorted("signature", direction="desc", relationship="signed-again"),
         ["gamma", "alpha", "beta", "delta", "eps"],
+    ),
+    (
+        "the far item's field, earliest first",
+        _linked(),
+        ["alpha", "gamma", "beta", "delta", "eps"],
+    ),
+    (
+        "the far item's field, latest first",
+        _linked(direction="desc"),
+        ["alpha", "beta", "delta", "gamma", "eps"],
+    ),
+    (
+        "only far items of a subtype",
+        _linked("author"),
+        ["alpha", "gamma", "beta", "delta", "eps"],
+    ),
+    (
+        "only far items of a subtype, latest first",
+        _linked("author", direction="desc"),
+        ["alpha", "gamma", "beta", "delta", "eps"],
     ),
 ]
 
@@ -344,8 +405,49 @@ def test_it_names_the_connection_type_and_field() -> None:
 def test_renaming_a_connection_type_renames_it_in_a_saved_sort() -> None:
     """A saved search keeps the same order under the new name."""
     renamed = rename_relationship(_sorted("signature"), "signed-by", "autographed")
+    linked = rename_relationship(_linked(), "signed-by", "autographed")
 
     assert renamed == _sorted("signature", relationship="autographed")
+    assert linked["sort"][0]["relationship"] == "autographed"
+
+
+async def test_a_far_field_whose_connection_type_is_gone_sorts_nothing(
+    seed: Callable[[], Awaitable[GraphRepos]],
+) -> None:
+    """The item type is still there, the connection type is not."""
+    raw = _linked()
+    raw["sort"][0]["relationship"] = "sold"
+
+    names, warnings = await _run(await seed(), raw)
+
+    assert names == list(SIGNATURES)
+    assert warnings == ["The connection type 'sold' no longer exists."]
+
+
+@pytest.mark.parametrize(
+    ("key", "message"),
+    [
+        ("tally", "computed field 'tally' of a connected item"),
+        ("where", "cannot be sorted on"),
+    ],
+)
+async def test_far_fields_that_cannot_be_sorted_are_refused(
+    seed: Callable[[], Awaitable[GraphRepos]], key: str, message: str
+) -> None:
+    """A computed value belongs to the item listed; a place has no order."""
+    repos = await seed()
+
+    with pytest.raises(InvalidQueryError, match=message):
+        await prepare_query(repos, _linked(key=key), TODAY, scope=SCOPE)
+
+
+def test_a_far_field_names_its_connection_type() -> None:
+    """The connection type is needed as well as the item type and field."""
+    raw = _linked()
+    del raw["sort"][0]["relationship"]
+
+    with pytest.raises(InvalidQueryError, match="relationship"):
+        parse_query(raw)
 
 
 def test_a_cursor_is_checked_against_the_connection_field() -> None:
