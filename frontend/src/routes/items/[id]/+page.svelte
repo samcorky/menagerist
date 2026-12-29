@@ -130,6 +130,8 @@
 	import { preferences } from '$lib/preferences.svelte';
 	import CoverPlaceholder from '$lib/components/cover-placeholder.svelte';
 	import MediaGallery from '$lib/components/media-gallery.svelte';
+	import SaveLinkCopy from '$lib/components/save-link-copy.svelte';
+	import { looksLikeFile } from '$lib/linked-file';
 	import { mediaSetsOf } from '$lib/media-sets';
 	import SourceCover from '$lib/components/source-cover.svelte';
 	import NodeCover from '$lib/components/node-cover.svelte';
@@ -1183,7 +1185,13 @@
 				<span class="w-32 shrink-0 pt-0.5 text-sm text-muted-foreground">
 					{prop.title || key}
 				</span>
-				<div class="flex-1 text-sm">
+				{const offersCopy = $derived(desc?.kind === 'url' && looksLikeFile(rawValue))}
+				<!-- A copy is offered beside the link, or under it where the row is too narrow. -->
+				<div
+					class="min-w-0 flex-1 text-sm {offersCopy
+						? 'flex flex-wrap items-center gap-x-3 gap-y-2'
+						: ''}"
+				>
 					{#if progress}
 						<FieldProgress {progress} label={prop.title || key} />
 					{:else if ViewWidget}
@@ -1192,6 +1200,14 @@
 						<LinkedName name={String(rawValue)} />
 					{:else}
 						{String(rawValue)}
+					{/if}
+					{#if offersCopy}
+						<SaveLinkCopy
+							itemId={nodeId}
+							field={key}
+							label={prop.title || key}
+							onsaved={() => coverVersion++}
+						/>
 					{/if}
 				</div>
 			</div>
