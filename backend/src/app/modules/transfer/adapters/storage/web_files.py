@@ -8,7 +8,7 @@ from urllib.parse import unquote, urlsplit
 import structlog
 
 from app.modules.transfer.ports.web_files import WebFile
-from app.shared_kernel.outbound_http import OutboundFailure
+from app.shared_kernel.outbound_http import OutboundFailure, OutboundService
 from app.shared_kernel.outbound_reply import OutboundReplyError, checked_get
 
 if TYPE_CHECKING:
@@ -32,7 +32,7 @@ class OutboundWebFiles:
 
     def __init__(self, http: OutboundHttp, *, max_bytes: int) -> None:
         """Initialise with the outbound client and the largest file to fetch."""
-        self._http = http
+        self._http = http.for_service(OutboundService.IMPORT_FILE)
         self._max_bytes = max_bytes
 
     async def fetch(self, url: str) -> WebFile | str:

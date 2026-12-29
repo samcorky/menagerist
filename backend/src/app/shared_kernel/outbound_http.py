@@ -25,6 +25,32 @@ class OutboundFailure(StrEnum):
     NETWORK = "network"
 
 
+class OutboundService(StrEnum):
+    """Who an outbound request is for, as counted in the metrics.
+
+    A fixed name, never an address, host or query, so the number of series stays
+    small and nothing a person typed reaches a label.
+    """
+
+    TMDB = "tmdb"
+    DISCOGS = "discogs"
+    IGDB = "igdb"
+    DIGIKEY = "digikey"
+    MUSICBRAINZ = "musicbrainz"
+    OPEN_LIBRARY = "open_library"
+    TVMAZE = "tvmaze"
+    VIAF = "viaf"
+    WIKIDATA = "wikidata"
+    GITHUB_RELEASES = "github_releases"
+    GHCR = "ghcr"
+    NOMINATIM = "nominatim"
+    PHOTON = "photon"
+    CATAAS = "cataas"
+    # Addresses people give: a link field's file, and the files an import names.
+    LINKED_FILE = "linked_file"
+    IMPORT_FILE = "import_file"
+
+
 class OutboundHttpError(InfrastructureError):
     """A request was refused or failed before a usable response arrived."""
 
@@ -44,7 +70,15 @@ class OutboundResponse:
 
 
 class OutboundHttp(Protocol):
-    """Talks to the public internet and nowhere else."""
+    """Talks to the public internet and nowhere else.
+
+    Each adapter labels the client it is given with `for_service` before using it,
+    so the metrics say which service every request went to.
+    """
+
+    def for_service(self, service: OutboundService) -> OutboundHttp:
+        """This client, with its requests counted under `service`."""
+        ...
 
     async def get(
         self,
@@ -114,6 +148,13 @@ class InMemoryOutboundHttp:
     def __init__(self) -> None:
         self._replies: dict[str, OutboundResponse | OutboundHttpError] = {}
         self.requests: list[RecordedRequest] = []
+        # The service an adapter labelled this client with, if it has.
+        self.service: OutboundService | None = None
+
+    def for_service(self, service: OutboundService) -> InMemoryOutboundHttp:
+        """This same client, noting the service; replies and requests are shared."""
+        self.service = service
+        return self
 
     def reply(self, url: str, reply: OutboundResponse | OutboundHttpError) -> None:
         """Answer requests for `url` with `reply`."""

@@ -55,6 +55,7 @@ from app.modules.enrichment.domain.provider import (
 from app.modules.enrichment.domain.record_identifiers import identifiers
 from app.modules.enrichment.domain.source_health import SourceFailure
 from app.shared_kernel.errors import NotFoundError, noted
+from app.shared_kernel.outbound_http import OutboundService
 from app.shared_kernel.outbound_reply import (
     OutboundReplyError,
     ReplyProblem,
@@ -177,7 +178,7 @@ class IgdbProvider:
         self, http: OutboundHttp, client_id: str | None, client_secret: str | None
     ) -> None:
         """Initialise with the outbound client and the Twitch application, if set."""
-        self._http = http
+        self._http = http.for_service(OutboundService.IGDB)
         self._client_id = client_id
         self._client_secret = client_secret
         self._token: str | None = None

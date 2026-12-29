@@ -36,6 +36,7 @@ from app.modules.enrichment.domain.provider import (
 )
 from app.modules.enrichment.domain.record_identifiers import identifier, identifiers
 from app.shared_kernel.errors import NotFoundError, noted
+from app.shared_kernel.outbound_http import OutboundService
 from app.shared_kernel.outbound_reply import (
     OutboundReplyError,
     ReplyProblem,
@@ -113,7 +114,7 @@ class ViafProvider:
 
     def __init__(self, http: OutboundHttp) -> None:
         """Initialise with the outbound client every service call goes through."""
-        self._http = http
+        self._http = http.for_service(OutboundService.VIAF)
 
     @property
     def info(self) -> ProviderInfo:

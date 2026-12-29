@@ -23,6 +23,9 @@ from app.entrypoints.api.shared.bridges.sign_in_protection_check import (
 from app.entrypoints.api.shared.settings_reader import get_settings_reader
 from app.modules.system.adapters.api.area_lookup_dependencies import get_area_lookup
 from app.modules.system.adapters.api.geocoder_dependencies import get_geocoder
+from app.modules.system.adapters.persistence.process_metrics_store import (
+    SqlAlchemyProcessMetricsStore,
+)
 from app.modules.system.adapters.persistence.unit_of_work import create_system_uow
 from app.modules.system.adapters.persistence.update_check_store import (
     SqlAlchemyUpdateCheckStore,
@@ -85,7 +88,7 @@ from app.modules.system.domain.release import ReleaseChannel
 from app.modules.system.ports.area_lookup import AreaLookup
 from app.modules.system.ports.geocoder import Geocoder
 from app.platform.app_info import load_app_info
-from app.platform.config.api import get_api_settings, metrics_multiprocess_directory
+from app.platform.config.api import get_api_settings
 from app.platform.config.backup import get_backup_settings
 from app.platform.config.media import get_media_settings
 from app.platform.config.outbound_http import get_outbound_http_settings
@@ -107,9 +110,6 @@ def get_get_health_use_case(
     return GetHealth(guard)
 
 
-_METRICS_MIN_FREE_BYTES = 1024**2
-
-
 async def _storage_limits() -> dict[str, int]:
     """The free space each storage area must keep, in bytes, as last saved.
 
@@ -123,8 +123,6 @@ async def _storage_limits() -> dict[str, int]:
         "avatars": media,
         "backup": backup,
         "backupStaging": backup,
-        # Request counts are a few small files, so a small memory-backed mount is fine.
-        "metrics": _METRICS_MIN_FREE_BYTES,
     }
 
 
@@ -132,11 +130,7 @@ async def _storage_limits() -> dict[str, int]:
 def get_storage_check() -> StorageCheck:
     """Return the process-wide storage check and its cached probe results."""
     return StorageCheck(
-        storage_directories(
-            get_media_settings(),
-            get_backup_settings(),
-            metrics=metrics_multiprocess_directory(),
-        ),
+        storage_directories(get_media_settings(), get_backup_settings()),
         limits=_storage_limits,
     )
 
@@ -294,27 +288,27 @@ async def get_version_detail_sources(
         )
 
 
-def get_get_metrics_use_case(
+async def get_get_metrics_use_case(
     session_factory: Annotated[
         async_sessionmaker[AsyncSession], Depends(get_session_factory)
     ],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
-) -> GetMetrics:
-    return GetMetrics(
-        MetricsSources(
-            reader=SqlMetricsReader(
-                session_factory,
-                lambda: storage_directories(
-                    get_media_settings(),
-                    get_backup_settings(),
-                    metrics=metrics_multiprocess_directory(),
+) -> AsyncIterator[GetMetrics]:
+    async with session_factory() as session:
+        yield GetMetrics(
+            MetricsSources(
+                reader=SqlMetricsReader(
+                    session_factory,
+                    lambda: storage_directories(
+                        get_media_settings(), get_backup_settings()
+                    ),
                 ),
+                app_info=PackageAppInfoAdapter(),
+                process_metrics=SqlAlchemyProcessMetricsStore(session),
+                enabled=get_api_settings().metrics_enabled,
             ),
-            app_info=PackageAppInfoAdapter(),
-            enabled=get_api_settings().metrics_enabled,
-        ),
-        guard,
-    )
+            guard,
+        )
 
 
 async def get_release_channel() -> ReleaseChannel:

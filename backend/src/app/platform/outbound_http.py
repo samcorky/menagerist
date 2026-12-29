@@ -28,8 +28,10 @@ level with the host and address but never the query string or credentials.
 """
 
 import asyncio
+import copy
 import ipaddress
 import socket
+import time
 import uuid
 from typing import TYPE_CHECKING
 from urllib.parse import urljoin
@@ -39,11 +41,13 @@ import structlog
 
 from app.platform.app_info import load_app_info
 from app.platform.config.outbound_http import get_outbound_http_settings
+from app.platform.metrics import record_outbound
 from app.platform.units import duration_of
 from app.shared_kernel.outbound_http import (
     OutboundFailure,
     OutboundHttpError,
     OutboundResponse,
+    OutboundService,
 )
 
 if TYPE_CHECKING:
@@ -194,6 +198,7 @@ class HttpxOutboundHttp:
         settings: OutboundHttpSettings,
         *,
         version: str,
+        service: OutboundService | None = None,
         resolver: Resolver = resolve_host,
         transport: httpx2.AsyncBaseTransport | None = None,
         proxy_transport: ProxyTransportFactory = _proxy_transport,
@@ -204,6 +209,7 @@ class HttpxOutboundHttp:
         )
         self._resolver = resolver
         self._transport = transport
+        self._service = service
         logger.debug(
             "outbound_client_initialised",
             user_agent=self._user_agent,
@@ -212,6 +218,12 @@ class HttpxOutboundHttp:
             user_agent_note=settings.user_agent_note,
         )
         self._proxy_transport = proxy_transport
+
+    def for_service(self, service: OutboundService) -> HttpxOutboundHttp:
+        """A copy of this client whose requests count under `service`."""
+        labelled = copy.copy(self)
+        labelled._service = service
+        return labelled
 
     @property
     def user_agent(self) -> str:
@@ -248,7 +260,9 @@ class HttpxOutboundHttp:
         with structlog.contextvars.bound_contextvars(
             outbound_request_id=str(uuid.uuid7())
         ):
-            return await self._follow(target, sent, limit, admin_configured)
+            return await self._counted(
+                self._follow(target, sent, limit, admin_configured)
+            )
 
     async def post(
         self,
@@ -270,7 +284,25 @@ class HttpxOutboundHttp:
         with structlog.contextvars.bound_contextvars(
             outbound_request_id=str(uuid.uuid7())
         ):
-            return await self._follow(target, sent, limit, False, content=content)
+            return await self._counted(
+                self._follow(target, sent, limit, False, content=content)
+            )
+
+    async def _counted(self, call: Awaitable[OutboundResponse]) -> OutboundResponse:
+        """Await `call`, counting it once under this client's service."""
+        started = time.perf_counter()
+        outcome = "error"
+        try:
+            response = await call
+            outcome = f"{response.status // 100}xx"
+            return response
+        except OutboundHttpError as exc:
+            outcome = "timeout" if exc.failure is OutboundFailure.TIMEOUT else "error"
+            raise
+        finally:
+            # Every adapter labels its client; an architecture test checks it.
+            label = self._service.value if self._service else "unlabelled"
+            record_outbound(label, outcome, time.perf_counter() - started)
 
     async def _follow(
         self,

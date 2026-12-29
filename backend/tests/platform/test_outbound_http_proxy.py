@@ -10,7 +10,11 @@ from app.platform.outbound_http import (
     _alternating_families,
     bypasses_proxy,
 )
-from app.shared_kernel.outbound_http import OutboundFailure, OutboundHttpError
+from app.shared_kernel.outbound_http import (
+    OutboundFailure,
+    OutboundHttpError,
+    OutboundService,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -66,6 +70,7 @@ def client(
     outbound = HttpxOutboundHttp(
         OutboundHttpSettings(),
         version="1.2.3",
+        service=OutboundService.TMDB,
         resolver=resolver,
         transport=httpx2.MockTransport(handler),
         proxy_transport=recorder.transport,
@@ -298,7 +303,11 @@ async def test_the_proxy_url_and_its_password_are_never_in_an_error() -> None:
 
     settings = OutboundHttpSettings(HTTPS_PROXY=PROXY)
     outbound = HttpxOutboundHttp(
-        settings, version="1", resolver=resolver, proxy_transport=broken
+        settings,
+        version="1",
+        service=OutboundService.TMDB,
+        resolver=resolver,
+        proxy_transport=broken,
     )
 
     with pytest.raises(OutboundHttpError) as caught:
@@ -441,6 +450,7 @@ def proxied(
     return HttpxOutboundHttp(
         OutboundHttpSettings(HTTPS_PROXY=PROXY),
         version="1",
+        service=OutboundService.TMDB,
         resolver=resolver,
         proxy_transport=lambda proxy: httpx2.MockTransport(handler),
     )

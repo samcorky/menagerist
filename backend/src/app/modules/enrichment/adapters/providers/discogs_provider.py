@@ -45,6 +45,7 @@ from app.modules.enrichment.domain.provider import (
 from app.modules.enrichment.domain.record_identifiers import identifiers
 from app.modules.enrichment.domain.source_health import SourceFailure
 from app.shared_kernel.errors import NotFoundError, noted
+from app.shared_kernel.outbound_http import OutboundService
 from app.shared_kernel.outbound_reply import (
     OutboundReplyError,
     ReplyProblem,
@@ -129,7 +130,7 @@ class DiscogsProvider:
 
     def __init__(self, http: OutboundHttp, token: str | None) -> None:
         """Initialise with the outbound client and the owner's access token, if set."""
-        self._http = http
+        self._http = http.for_service(OutboundService.DISCOGS)
         self._token = token
         self._wait: int | None = None
 

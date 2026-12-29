@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from app.modules.system.adapters.platform.release_failures import check_failure
 from app.modules.system.domain.release import CheckFailure, ImageRef, ReleaseCheckError
+from app.shared_kernel.outbound_http import OutboundService
 from app.shared_kernel.outbound_reply import (
     OutboundReplyError,
     checked_get,
@@ -60,7 +61,7 @@ class GhcrPublishedImageProvider:
     """Reads one image's revision label; sends no credentials of its own."""
 
     def __init__(self, http: OutboundHttp, *, architecture: str | None = None) -> None:
-        self._http = http
+        self._http = http.for_service(OutboundService.GHCR)
         self._architecture = architecture or running_architecture()
 
     async def revision(self, image: ImageRef) -> str | None:

@@ -8,7 +8,11 @@ from structlog.testing import capture_logs
 
 from app.platform.config.outbound_http import OutboundHttpSettings
 from app.platform.outbound_http import HttpxOutboundHttp, refusal_rule
-from app.shared_kernel.outbound_http import OutboundFailure, OutboundHttpError
+from app.shared_kernel.outbound_http import (
+    OutboundFailure,
+    OutboundHttpError,
+    OutboundService,
+)
 
 if TYPE_CHECKING:
     from collections.abc import MutableMapping
@@ -33,6 +37,7 @@ def client(
     return HttpxOutboundHttp(
         OutboundHttpSettings(total_timeout=total_timeout),
         version="1.2.3",
+        service=OutboundService.TMDB,
         resolver=resolver,
         transport=transport,
     )

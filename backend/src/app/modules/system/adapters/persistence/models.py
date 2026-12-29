@@ -1,8 +1,10 @@
 """The stored result of the latest release check for each source and channel."""
 
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import DateTime
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.platform.database import Base
@@ -30,3 +32,16 @@ class UpdateCheckModel(Base):
     # The revision the published edge image was built from; null when it was not
     # read, which is every build that is not a development one.
     edge_revision: Mapped[str | None]
+
+
+class ProcessMetricsModel(Base):
+    """What one web or scheduler process has counted, saved by it every minute.
+
+    Rows of processes that stop are removed once they fall out of date.
+    """
+
+    __tablename__ = "process_metrics"
+
+    process_id: Mapped[str] = mapped_column(primary_key=True)
+    written_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    samples: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)

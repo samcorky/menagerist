@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
@@ -12,7 +13,11 @@ from app.entrypoints.api.shared.access_guard import RoleAccessGuard
 from app.entrypoints.api.shared.access_policy import OwnerAccessPolicy
 from app.entrypoints.api.shared.authorisation import RoleAuthorisationAdapter
 from app.entrypoints.api.shared.dependencies import get_current_actor
+from app.entrypoints.api.shared.process_metrics import _samples
 from app.modules.system.adapters.api.dependencies import get_get_metrics_use_case
+from app.modules.system.adapters.persistence.in_memory_process_metrics_store import (
+    InMemoryProcessMetricsStore,
+)
 from app.modules.system.adapters.platform.in_memory_app_info_adapter import (
     InMemoryAppInfoAdapter,
 )
@@ -46,15 +51,22 @@ PATH = "/api/v1/system/metrics"
 def _metrics_state(monkeypatch: pytest.MonkeyPatch) -> None:
     """Each test counts into its own registry with the deployment's setting unset."""
     monkeypatch.delenv("MENAGERIST_API_METRICS_ENABLED", raising=False)
-    monkeypatch.delenv("PROMETHEUS_MULTIPROC_DIR", raising=False)
     get_api_settings.cache_clear()
-    metrics._requests.cache_clear()
-    metrics._durations.cache_clear()
+    for made in (
+        metrics._requests,
+        metrics._durations,
+        metrics._outbound,
+        metrics._outbound_durations,
+    ):
+        made.cache_clear()
     monkeypatch.setattr(metrics, "_REGISTRY", CollectorRegistry())
 
 
-def _app(role: str, *, enabled: bool) -> FastAPI:
+def _app(
+    role: str, *, enabled: bool, store: InMemoryProcessMetricsStore | None = None
+) -> FastAPI:
     app = create_app()
+    kept = store or InMemoryProcessMetricsStore()
     actor = Actor(id=uuid.UUID(int=7), roles=frozenset({role}))
     app.dependency_overrides[get_current_actor] = lambda: actor
     guard = RoleAccessGuard(RoleAuthorisationAdapter(), OwnerAccessPolicy())
@@ -64,11 +76,17 @@ def _app(role: str, *, enabled: bool) -> FastAPI:
             app_info=InMemoryAppInfoAdapter(
                 AppInfo(name="menagerist", version="1.2.3", migration_head=("abc",))
             ),
+            process_metrics=kept,
             enabled=enabled,
         ),
         guard,
     )
     return app
+
+
+def _save(store: InMemoryProcessMetricsStore) -> None:
+    """Save this process's counts, as its once-a-minute save would."""
+    asyncio.run(store.save("web-test", _samples(), datetime.now(UTC)))
 
 
 def test_an_administrator_reads_prometheus_text() -> None:
@@ -120,11 +138,14 @@ def test_requests_are_counted_but_the_scrape_is_not(
     """A scrape shows earlier traffic by route pattern and does not count itself."""
     monkeypatch.setenv("MENAGERIST_API_METRICS_ENABLED", "true")
     get_api_settings.cache_clear()
-    client = TestClient(_app("admin", enabled=True))
+    store = InMemoryProcessMetricsStore()
+    client = TestClient(_app("admin", enabled=True, store=store))
 
     client.get("/api/v1/system/version")
     client.get("/api/v1/does-not-exist/" + uuid.uuid4().hex)
+    _save(store)
     first = client.get(PATH).text
+    _save(store)
     second = client.get(PATH).text
 
     expected = 'route="/api/v1/system/version",status_class="2xx"} 1.0'
@@ -140,8 +161,11 @@ def test_the_documented_example_has_the_families_the_real_output_has(
     """Swagger's example must not drift: same metrics, types, help and label names."""
     monkeypatch.setenv("MENAGERIST_API_METRICS_ENABLED", "true")
     get_api_settings.cache_clear()
-    client = TestClient(_app("admin", enabled=True))
+    store = InMemoryProcessMetricsStore()
+    client = TestClient(_app("admin", enabled=True, store=store))
     client.get("/api/v1/system/version")
+    metrics.record_outbound("tmdb", "2xx", 0.3)
+    _save(store)
     real = client.get(PATH).text
     documented = create_app().openapi()["paths"][PATH]["get"]["responses"]["200"][
         "content"
@@ -174,3 +198,20 @@ def test_the_documented_example_has_the_families_the_real_output_has(
         real_shape[name] = (*real_shape[name][:2], documented_shape[name][2])
 
     assert documented_shape == real_shape
+
+
+def test_the_counts_of_other_processes_are_added_to_this_ones(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A scheduler worker's requests out show beside the web server's, summed."""
+    monkeypatch.setenv("MENAGERIST_API_METRICS_ENABLED", "true")
+    get_api_settings.cache_clear()
+    store = InMemoryProcessMetricsStore()
+    metrics.record_outbound("tmdb", "2xx", 0.3)
+    _save(store)
+    asyncio.run(store.save("worker-1", _samples(), datetime.now(UTC)))
+
+    text = TestClient(_app("admin", enabled=True, store=store)).get(PATH).text
+
+    total = 'menagerist_outbound_requests_total{service="tmdb",status_class="2xx"}'
+    assert f"{total} 2.0" in text

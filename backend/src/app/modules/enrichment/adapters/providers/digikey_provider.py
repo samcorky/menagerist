@@ -50,6 +50,7 @@ from app.modules.enrichment.domain.provider import (
 )
 from app.modules.enrichment.domain.source_health import SourceFailure
 from app.shared_kernel.errors import NotFoundError, noted
+from app.shared_kernel.outbound_http import OutboundService
 from app.shared_kernel.outbound_reply import (
     OutboundReplyError,
     ReplyProblem,
@@ -136,7 +137,7 @@ class DigiKeyProvider:
         language: str = "en",
     ) -> None:
         """Initialise with the outbound client, the application and the locale."""
-        self._http = http
+        self._http = http.for_service(OutboundService.DIGIKEY)
         self._client_id = client_id
         self._client_secret = client_secret
         self._site = site
