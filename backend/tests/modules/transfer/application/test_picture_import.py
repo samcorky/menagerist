@@ -27,8 +27,12 @@ from app.modules.transfer.adapters.persistence.unit_of_work import (
 from app.modules.transfer.adapters.storage.in_memory_import_files import (
     InMemoryImportFileStore,
 )
+from app.modules.transfer.adapters.storage.in_memory_web_files import InMemoryWebFiles
 from app.modules.transfer.adapters.storage.table_archives import InMemoryTableArchives
+from app.modules.transfer.application import picture_attacher
 from app.modules.transfer.application.item_import import (
+    IMPORT_PHASES,
+    LINK_IMPORT_PHASES,
     PICTURE_IMPORT_PHASES,
     ImportItems,
     InspectItemImport,
@@ -66,6 +70,7 @@ from app.modules.transfer.domain.tabular import (
     ExtraField,
     ExtraFieldKind,
 )
+from app.modules.transfer.ports.web_files import WebFile
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import SYSTEM_ACTOR, Actor
 from app.shared_kernel.content_filter import ContentFilter
@@ -168,6 +173,8 @@ class World:
         self.progress = RecordingProgress()
         self.max_file = 100
         self.removes_location = False
+        # Set to let the import fetch web addresses.
+        self.web: InMemoryWebFiles | None = None
 
     async def _removes_location(self) -> bool:
         return self.removes_location
@@ -182,7 +189,9 @@ class World:
         )
 
     def _uploads(self) -> TableUploads:
-        return TableUploads(self.store, self.archives, self.max_bytes)
+        return TableUploads(
+            self.store, self.archives, self.max_bytes, fetch_links=self.web is not None
+        )
 
     def _source(self) -> MediaPackSource:
         return MediaPackSource(self.stores, ALICE, storage=self.storage, access=GUARD)
@@ -253,7 +262,7 @@ class World:
             self.targets.presets,
             self.targets.graph,
             progress,
-            attacher=PictureAttacher(target, self._source()),
+            attacher=PictureAttacher(target, self._source(), self.web),
         )
 
     async def run(self, item: ItemImport, **changes: Any) -> ItemImport:  # noqa: ANN401
@@ -632,3 +641,284 @@ async def test_a_zip_that_is_gone_says_so(world: World) -> None:
     world.store.files.clear()
     with pytest.raises(InvalidImportStateError):
         await world.plan(item)
+
+
+LINKED_CSV = """title,cover,scans
+Alien,https://example.com/a/alien.jpg?key=secret,https://example.com/a/back.pdf
+Brazil,https://example.com/a/alien.jpg?key=secret,
+Dune,https://example.com/gone.jpg,https://example.com/page
+"""
+LINKED_MAPPING = (TITLE, COVER, ColumnMapping(column="scans", target="scans"))
+
+
+def _linked(world: World) -> InMemoryWebFiles:
+    web = InMemoryWebFiles()
+    web.serve(
+        "https://example.com/a/alien.jpg?key=secret",
+        WebFile(content_type="image/jpeg", filename="alien.jpg", body=b"alien cover"),
+    )
+    web.serve(
+        "https://example.com/a/back.pdf",
+        WebFile(content_type="application/pdf", filename="back.pdf", body=b"%PDF-1"),
+    )
+    web.serve("https://example.com/page", "that address is a web page, not a file")
+    world.web = web
+    return web
+
+
+async def test_a_csv_on_its_own_takes_files_at_web_addresses(world: World) -> None:
+    """Counted in the preview, fetched once each, and what fails is listed."""
+    web = _linked(world)
+    item = await world.upload(LINKED_CSV, data=LINKED_CSV.encode(), kind=ImportKind.CSV)
+    found = await world.inspect(item)
+    assert next(f for f in found.fields if f.key == "scans").importable
+    assert found.fetches_links
+    options: dict[str, Any] = {"mapping": LINKED_MAPPING, "key_field": None}
+    plan = await world.plan(item, **options)
+    assert plan.ready
+    assert plan.pictures is not None
+    assert (plan.pictures.files, plan.pictures.links) == (0, 5)
+    assert web.asked == []
+
+    outcome = await world.outcome(item, **options)
+
+    assert (outcome.items_added, outcome.files_added) == (3, 3)
+    assert await world.files() == {
+        "Alien": [("alien.jpg", True, None), ("back.pdf", False, "scans")],
+        "Brazil": [("alien.jpg", True, None)],
+        "Dune": [],
+    }
+    assert web.asked.count("https://example.com/a/alien.jpg?key=secret") == 1
+    assert [(r.filename, r.reason) for r in outcome.refused] == [
+        (
+            "example.com/gone.jpg",
+            "Row 4, Cover: that address couldn't be read just now.",
+        ),
+        (
+            "example.com/page",
+            "Row 4, Scans: that address is a web page, not a file.",
+        ),
+    ]
+    assert world.progress.calls[0] == ("begin", LINK_IMPORT_PHASES)
+
+
+async def test_a_cover_at_a_web_address_has_to_be_a_picture(world: World) -> None:
+    """Known only once it is fetched, so it is refused then."""
+    web = _linked(world)
+    table = "title,cover\nAlien,https://example.com/a/back.pdf\n"
+    item = await world.upload(table, data=table.encode(), kind=ImportKind.CSV)
+
+    outcome = await world.outcome(item, mapping=(TITLE, COVER), key_field=None)
+
+    assert outcome.files_added == 0
+    assert [r.reason for r in outcome.refused] == [
+        "Row 2, Cover: a cover has to be a picture."
+    ]
+    assert web.asked == ["https://example.com/a/back.pdf"]
+
+
+async def test_importing_again_fetches_but_adds_nothing_new(world: World) -> None:
+    """The item has the file already, so it is not given a second copy."""
+    _linked(world)
+    table = "title,cover\nAlien,https://example.com/a/alien.jpg?key=secret\n"
+    options: dict[str, Any] = {"mapping": (TITLE, COVER), "key_field": "name"}
+    first = await world.upload(table, data=table.encode(), kind=ImportKind.CSV)
+    assert (await world.outcome(first, **options)).files_added == 1
+    again = await world.upload(table, data=table.encode(), kind=ImportKind.CSV)
+
+    outcome = await world.outcome(again, **options)
+
+    assert outcome.files_added == 0
+    assert outcome.refused == ()
+    assert await world.files() == {"Alien": [("alien.jpg", True, None)]}
+
+
+async def test_zipped_names_and_web_addresses_mix(world: World) -> None:
+    """One cell may name a file in the zip and give an address."""
+    _linked(world)
+    table = "title,scans\nAlien,photos/back.txt;https://example.com/a/back.pdf\n"
+    item = await world.upload(table, PICTURES)
+
+    outcome = await world.outcome(
+        item,
+        mapping=(TITLE, ColumnMapping(column="scans", target="scans")),
+        key_field=None,
+        list_separator=";",
+    )
+
+    assert outcome.files_added == 2
+    assert await world.files() == {
+        "Alien": [("back.txt", False, "scans"), ("back.pdf", False, "scans")]
+    }
+
+
+async def test_with_fetching_off_a_web_address_is_not_usable(world: World) -> None:
+    """The instance does not connect out, so the address is listed, as before."""
+    item = await world.upload(LINKED_CSV, PICTURES)
+    plan = await world.plan(item, mapping=LINKED_MAPPING, key_field=None)
+    assert plan.pictures is not None
+    assert plan.pictures.links == 0
+    assert {p.message for p in plan.pictures.problems} == {
+        "this is a web address; put the picture in the zip"
+    }
+
+
+async def test_without_a_zip_a_plain_name_says_what_is_missing(world: World) -> None:
+    """A name that is not an address has nowhere to be found."""
+    _linked(world)
+    table = "title,cover\nAlien,alien.jpg\n"
+    item = await world.upload(table, data=table.encode(), kind=ImportKind.CSV)
+    plan = await world.plan(item, mapping=(TITLE, COVER), key_field=None)
+    assert plan.pictures is not None
+    assert [p.message for p in plan.pictures.problems] == [
+        "it is not a web address, and no files were zipped with the CSV"
+    ]
+
+
+async def test_a_csv_with_no_file_columns_shows_no_fetching(world: World) -> None:
+    """Fetching on, but no column names files: no step for them is shown."""
+    _linked(world)
+    table = "title\nAlien\n"
+    item = await world.upload(table, data=table.encode(), kind=ImportKind.CSV)
+
+    outcome = await world.outcome(item, mapping=(TITLE,), key_field=None)
+
+    assert outcome.items_added == 1
+    assert world.progress.calls[0] == ("begin", IMPORT_PHASES)
+
+
+async def test_an_address_may_hold_the_list_separator(world: World) -> None:
+    """A comma in an address keeps the cell one address; two addresses are two."""
+    web = _linked(world)
+    url = "https://example.com/a/b,c.jpg"
+    web.serve(url, WebFile(content_type="image/jpeg", filename="b,c.jpg", body=b"bc"))
+    table = (
+        f'title,cover,scans\nAlien,"{url}",'
+        + '"https://example.com/a/back.pdf,https://example.com/a/alien.jpg?key=secret"\n'
+    )
+    item = await world.upload(table, data=table.encode(), kind=ImportKind.CSV)
+
+    plan = await world.plan(
+        item, mapping=LINKED_MAPPING, key_field=None, list_separator=","
+    )
+
+    assert plan.pictures is not None
+    assert (plan.pictures.links, plan.pictures.problems) == (3, ())
+
+
+async def test_a_cover_is_one_address(world: World) -> None:
+    """Two addresses in a cover cell are refused, as two names are."""
+    _linked(world)
+    table = (
+        "title,cover\nAlien,https://example.com/a/back.pdf;"
+        + "https://example.com/gone.jpg\n"
+    )
+    item = await world.upload(table, data=table.encode(), kind=ImportKind.CSV)
+
+    plan = await world.plan(
+        item, mapping=(TITLE, COVER), key_field=None, list_separator=";"
+    )
+
+    assert plan.pictures is not None
+    assert [p.message for p in plan.pictures.problems] == ["a cover is one picture"]
+
+
+async def test_a_fetch_that_breaks_loses_only_its_file(world: World) -> None:
+    """The rest are still fetched and the row is still added."""
+    web = _linked(world)
+    broken = AsyncMock(
+        side_effect=[
+            RuntimeError("boom"),
+            await web.fetch("https://example.com/a/back.pdf"),
+        ]
+    )
+    web.fetch = broken  # type: ignore[method-assign]
+    table = (
+        "title,scans\nAlien,https://example.com/gone.jpg\n"
+        + "Brazil,https://example.com/a/back.pdf\n"
+    )
+    item = await world.upload(table, data=table.encode(), kind=ImportKind.CSV)
+
+    outcome = await world.outcome(
+        item,
+        mapping=(TITLE, ColumnMapping(column="scans", target="scans")),
+        key_field=None,
+    )
+
+    assert (outcome.items_added, outcome.files_added) == (2, 1)
+    assert [r.reason for r in outcome.refused] == [
+        "Row 2, Scans: it could not be saved."
+    ]
+
+
+async def test_large_fetched_files_are_fetched_again_not_held(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Past what may be held, an address named twice is asked twice."""
+    monkeypatch.setattr(picture_attacher, "_KEEP_FETCHED", 5)
+    web = _linked(world)
+    table = (
+        "title,cover\nAlien,https://example.com/a/alien.jpg?key=secret\n"
+        + "Brazil,https://example.com/a/alien.jpg?key=secret\n"
+    )
+    item = await world.upload(table, data=table.encode(), kind=ImportKind.CSV)
+
+    outcome = await world.outcome(item, mapping=(TITLE, COVER), key_field=None)
+
+    assert outcome.files_added == 2
+    assert web.asked.count("https://example.com/a/alien.jpg?key=secret") == 2
+
+
+async def test_a_fetched_photo_stored_without_its_position_is_known(
+    world: World,
+) -> None:
+    """Imported again, the same photo is not added twice once its position is out."""
+    world.max_file = 10_000
+    world.removes_location = True
+    web = _linked(world)
+    photo = _photo()
+    url = "https://example.com/photo.jpg"
+    web.serve(url, WebFile(content_type="image/jpeg", filename="photo.jpg", body=photo))
+    table = f"title,cover\nAlien,{url}\n"
+    options: dict[str, Any] = {"mapping": (TITLE, COVER), "key_field": "name"}
+    first = await world.upload(table, data=table.encode(), kind=ImportKind.CSV)
+    assert (await world.outcome(first, **options)).files_added == 1
+    again = await world.upload(table, data=table.encode(), kind=ImportKind.CSV)
+
+    outcome = await world.outcome(again, **options)
+
+    assert outcome.files_added == 0
+
+
+async def test_an_address_in_the_cover_and_a_set_is_one_file(world: World) -> None:
+    """As a zipped file named twice is: the cover, and in the set."""
+    web = _linked(world)
+    url = "https://example.com/a/alien.jpg?key=secret"
+    table = f"title,cover,scans\nAlien,{url},{url}\n"
+    item = await world.upload(table, data=table.encode(), kind=ImportKind.CSV)
+
+    outcome = await world.outcome(item, mapping=LINKED_MAPPING, key_field=None)
+
+    assert outcome.files_added == 1
+    assert await world.files() == {"Alien": [("alien.jpg", True, "scans")]}
+    assert web.asked == [url]
+
+
+async def test_addresses_are_not_fetched_when_files_cannot_be_read(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The item may hold the file already, so nothing is fetched or added."""
+    web = _linked(world)
+    monkeypatch.setattr(
+        MediaPackSource, "list_files", AsyncMock(side_effect=PermissionError)
+    )
+    table = "title,cover\nAlien,https://example.com/a/alien.jpg?key=secret\n"
+    item = await world.upload(table, data=table.encode(), kind=ImportKind.CSV)
+
+    outcome = await world.outcome(item, mapping=(TITLE, COVER), key_field=None)
+
+    assert (outcome.items_added, outcome.files_added) == (1, 0)
+    assert [r.reason for r in outcome.refused] == [
+        "Row 2, Cover: it could not be saved."
+    ]
+    assert web.asked == []

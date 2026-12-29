@@ -1,9 +1,9 @@
 <script lang="ts">
 	import type { PictureReportResponse } from '$lib/api/client';
-	import { filesText, pictureProblemsText, unusedText } from '$lib/csv-import';
+	import { filesText, linksText, pictureProblemsText, unusedText } from '$lib/csv-import';
 	import { formatSize } from '$lib/format-size';
 
-	// What the pictures zipped with a CSV come to, before anything is added.
+	// What the pictures zipped with a CSV, or at its web addresses, come to, before anything is added.
 	// `again` is when some of the items are there already, perhaps with the same files.
 	let { pictures, again = false }: { pictures: PictureReportResponse; again?: boolean } = $props();
 
@@ -15,12 +15,13 @@
 	<p class="text-sm">
 		{#if pictures.files > 0}
 			The rows name {filesText(pictures.files)} from the zip ({formatSize(pictures.files_size)}).
-		{:else}
+		{:else if !pictures.links}
 			No row names a file in the zip.
 		{/if}
+		{linksText(pictures.links ?? 0)}
 		{unusedText(pictures.unused)}
 	</p>
-	{#if again && pictures.files > 0}
+	{#if again && (pictures.files > 0 || (pictures.links ?? 0) > 0)}
 		<p class="text-xs text-muted-foreground">
 			A file an item already has is not added again, and a cover you have is kept.
 		</p>

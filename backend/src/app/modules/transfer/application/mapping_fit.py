@@ -128,6 +128,8 @@ class FitMappingsRequest:
     data: bytes
     mappings: tuple[SavedMapping, ...]
     zipped: ZippedFiles | None = None
+    # Whether a cell's web address is a file to fetch, as the instance allows.
+    fetch_links: bool = False
 
 
 class FitMappings(UseCase[FitMappingsRequest, tuple[MappingFit, ...]]):
@@ -151,7 +153,7 @@ class FitMappings(UseCase[FitMappingsRequest, tuple[MappingFit, ...]]):
     ) -> tuple[MappingFit, ...]:
         """Read the file's headers, then judge each mapping against its type."""
         headers = frozenset(read_csv(request.data).headers)
-        has_files = request.zipped is not None
+        has_files = request.zipped is not None or request.fetch_links
         fields: dict[str, list[FieldSpec] | None] = {}
         fits: list[MappingFit] = []
         for mapping in request.mappings:

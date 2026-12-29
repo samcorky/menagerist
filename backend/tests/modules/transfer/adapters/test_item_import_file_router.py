@@ -801,6 +801,7 @@ async def test_a_csv_zipped_with_its_pictures(instance: Instance) -> None:
         "files": 1,
         "files_size": 7,
         "unused": 0,
+        "links": 0,
         "problem_count": 1,
         "problems": [
             {

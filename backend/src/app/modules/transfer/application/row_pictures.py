@@ -12,7 +12,9 @@ from app.modules.transfer.domain.table_files import (
     PictureProblem,
     PictureReport,
     RowFile,
+    RowLink,
     TableFile,
+    is_web_address,
 )
 from app.shared_kernel.field_names import plain
 
@@ -23,6 +25,7 @@ if TYPE_CHECKING:
     from app.modules.transfer.domain.tabular import ColumnMapping, FieldSpec
 
 _NEEDS_ZIP = "Zip the CSV together with its pictures to use a column of file names."
+_NO_ZIP = "it is not a web address, and no files were zipped with the CSV"
 _ALIASES = {
     COVER_TARGET: frozenset({"cover", "picture", "photo", "image"}),
     FILES_TARGET: frozenset({"pictures", "photos", "images", "files", "attachments"}),
@@ -126,45 +129,86 @@ def split_mapping(
 def find_pictures(
     table: CsvTable,
     columns: Sequence[PictureColumn],
-    files: Sequence[TableFile],
+    files: Sequence[TableFile] | None,
     list_separator: str,
     skip: Collection[int] = (),
-) -> tuple[list[RowFile], PictureReport]:
+    *,
+    fetch_links: bool = False,
+) -> tuple[list[RowFile], list[RowLink], PictureReport]:
     """Find the file each cell names, and sum up what was found and what was not.
 
-    The rows numbered in `skip` are not imported, so what they name is not read.
+    `files` is None when nothing was zipped with the CSV. With `fetch_links` a cell's
+    web address is a file to fetch; otherwise it is reported as not usable. The rows
+    numbered in `skip` are not imported, so what they name is not read.
     """
-    index = FileIndex(files)
+    index = FileIndex(files or ())
     found: list[RowFile] = []
+    links: list[RowLink] = []
     problems: list[PictureProblem] = []
+
     for number, cells in zip(table.numbers, table.rows, strict=True):
         if number in skip:
             continue
         row = _Row(number)
         for column in columns:
-            named = _named(cells[column.index], index, list_separator)
-            if column.cover and len(named) > 1:
-                whole = cells[column.index].strip()
-                several = any(not isinstance(match, str) for _, match in named)
-                reason = "a cover is one picture" if several else index.find(whole)
-                row.problem(column, whole, str(reason))
-                continue
-            for name, match in named:
-                if isinstance(match, str):
-                    row.problem(column, name, match)
-                elif column.cover and not match.content_type.startswith("image/"):
-                    row.problem(column, name, "a cover has to be a picture")
-                else:
-                    row.add(match, column)
+            cell = cells[column.index]
+            _take(
+                row,
+                column,
+                cell,
+                _named(cell, index, list_separator),
+                index,
+                fetch_links=fetch_links,
+                zipped=files is not None,
+            )
         found.extend(row.files)
+        links.extend(row.links)
         problems.extend(row.problems)
     used = {row_file.file.name for row_file in found}
-    return found, PictureReport(
-        files=len(found),
-        files_size=sum(row_file.file.size for row_file in found),
-        unused=sum(1 for file in files if file.name not in used),
-        problems=tuple(problems),
+    return (
+        found,
+        links,
+        PictureReport(
+            files=len(found),
+            files_size=sum(row_file.file.size for row_file in found),
+            unused=sum(1 for file in files or () if file.name not in used),
+            problems=tuple(problems),
+            links=len(links),
+        ),
     )
+
+
+def _take(
+    row: _Row,
+    column: PictureColumn,
+    cell: str,
+    named: list[tuple[str, TableFile | str]],
+    index: FileIndex,
+    *,
+    fetch_links: bool,
+    zipped: bool,
+) -> None:
+    """Take what one cell names into its row, or note why it cannot be used."""
+
+    def usable(name: str, match: TableFile | str) -> bool:
+        return not isinstance(match, str) or (fetch_links and is_web_address(name))
+
+    if column.cover and len(named) > 1:
+        whole = cell.strip()
+        several = any(usable(name, match) for name, match in named)
+        reason = "a cover is one picture" if several else index.find(whole)
+        row.problem(column, whole, str(reason))
+        return
+    for name, match in named:
+        if not isinstance(match, str):
+            if column.cover and not match.content_type.startswith("image/"):
+                row.problem(column, name, "a cover has to be a picture")
+            else:
+                row.add(match, column)
+        elif usable(name, match):
+            row.link(name.strip(), column)
+        else:
+            row.problem(column, name, match if zipped else _NO_ZIP)
 
 
 class _Row:
@@ -173,6 +217,7 @@ class _Row:
     def __init__(self, number: int) -> None:
         self._number = number
         self.files: list[RowFile] = []
+        self.links: list[RowLink] = []
         self.problems: list[PictureProblem] = []
 
     def problem(self, column: PictureColumn, name: str, message: str) -> None:
@@ -210,6 +255,31 @@ class _Row:
             )
         )
 
+    def link(self, url: str, column: PictureColumn) -> None:
+        """Take a web address, merged as `add` merges a file named twice."""
+        for n, held in enumerate(self.links):
+            if held.url == url and (
+                held.field_key == column.field_key
+                or held.field_key is None
+                or column.field_key is None
+            ):
+                self.links[n] = replace(
+                    held,
+                    cover=held.cover or column.cover,
+                    field_key=held.field_key or column.field_key,
+                )
+                return
+        self.links.append(
+            RowLink(
+                ref=f"row-{self._number}",
+                row=self._number,
+                column=column.title,
+                url=url,
+                cover=column.cover,
+                field_key=column.field_key,
+            )
+        )
+
 
 def _named(
     cell: str, index: FileIndex, separator: str
@@ -225,4 +295,11 @@ def _named(
     if not isinstance(match, str):
         return [(whole, match)]
     names = [part.strip() for part in whole.split(separator) if part.strip()]
-    return [(name, index.find(name)) for name in names]
+    found = [(name, index.find(name)) for name in names]
+    # A web address may hold the separator: unless every part is a name of its own,
+    # the whole cell is the one address.
+    if is_web_address(whole) and any(
+        isinstance(part, str) and not is_web_address(name) for name, part in found
+    ):
+        return [(whole, match)]
+    return found

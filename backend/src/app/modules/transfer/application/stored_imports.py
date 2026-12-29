@@ -104,7 +104,11 @@ _ACCESS = Requires(TransferPermission.BUNDLE_IMPORT)
 
 
 def import_request(
-    options: ImportOptions, data: bytes, zipped: ZippedFiles | None = None
+    options: ImportOptions,
+    data: bytes,
+    zipped: ZippedFiles | None = None,
+    *,
+    fetch_links: bool = False,
 ) -> ItemImportRequest:
     """The request the CSV import reads, for a stored file and its options."""
     return ItemImportRequest(
@@ -120,6 +124,7 @@ def import_request(
         delete_missing=options.delete_missing,
         leave_out=options.leave_out,
         zipped=zipped,
+        fetch_links=fetch_links,
     )
 
 
@@ -367,12 +372,21 @@ class TableUploads:
     """Opens an uploaded CSV, on its own or zipped with its pictures."""
 
     def __init__(
-        self, store: ImportFileStore, archives: TableArchives, max_bytes: int
+        self,
+        store: ImportFileStore,
+        archives: TableArchives,
+        max_bytes: int,
+        *,
+        fetch_links: bool = False,
     ) -> None:
-        """Initialise with where uploads wait and how much one import may store."""
+        """Initialise with where uploads wait and how much one import may store.
+
+        With `fetch_links` a cell's web address is a file the import fetches.
+        """
         self._store = store
         self._archives = archives
         self._max_bytes = max_bytes
+        self.fetch_links = fetch_links
 
     @asynccontextmanager
     async def open(
@@ -455,7 +469,10 @@ class InspectStoredItemImport(
         async with self._uploads.open(item, actor.id) as (data, zipped):
             return await self._inspect.handle(
                 ItemImportRequest(
-                    data=data, item_type=request.item_type, zipped=zipped
+                    data=data,
+                    item_type=request.item_type,
+                    zipped=zipped,
+                    fetch_links=self._uploads.fetch_links,
                 ),
                 actor,
             )
@@ -506,7 +523,12 @@ class FitStoredMappings(
             return ()
         async with self._uploads.open(item, actor.id) as (data, zipped):
             return await self._fit.handle(
-                FitMappingsRequest(data=data, mappings=tuple(mappings), zipped=zipped),
+                FitMappingsRequest(
+                    data=data,
+                    mappings=tuple(mappings),
+                    zipped=zipped,
+                    fetch_links=self._uploads.fetch_links,
+                ),
                 actor,
             )
 
@@ -547,7 +569,13 @@ class PlanStoredItemImport(QueryHandler[TransferRepos, StoredImportCommand, "Pla
         item = await _stored_table(self._repos, request.import_id, actor)
         async with self._uploads.open(item, actor.id) as (data, zipped):
             return await self._plan.handle(
-                import_request(request.options, data, zipped), actor
+                import_request(
+                    request.options,
+                    data,
+                    zipped,
+                    fetch_links=self._uploads.fetch_links,
+                ),
+                actor,
             )
 
 
@@ -859,7 +887,10 @@ class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
             )
         async with self._uploads.open(item, owner.id) as (data, zipped):
             applied = await self._importer(owner, reporter, item.id).handle(
-                import_request(item.options, data, zipped), owner
+                import_request(
+                    item.options, data, zipped, fetch_links=self._uploads.fetch_links
+                ),
+                owner,
             )
         return ImportOutcome(
             items_added=applied.created.get(EntityKind.ITEM, 0),

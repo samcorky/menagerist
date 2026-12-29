@@ -37,6 +37,7 @@ from app.modules.transfer.adapters.scheduling.import_progress import (
 from app.modules.transfer.adapters.storage.bundle_archives import LocalBundleArchives
 from app.modules.transfer.adapters.storage.local_import_files import import_file_store
 from app.modules.transfer.adapters.storage.table_archives import LocalTableArchives
+from app.modules.transfer.adapters.storage.web_files import OutboundWebFiles
 from app.modules.transfer.application.bundle_archives import (
     BundleTargets,
     ImportStoredBundle,
@@ -56,6 +57,7 @@ from app.platform.config.media import get_media_settings
 from app.platform.config.retention import get_retention_settings
 from app.platform.config.transfer import get_transfer_settings
 from app.platform.database import get_session_factory
+from app.platform.outbound_http import outbound_http
 from app.platform.units import duration_of
 from app.shared_kernel.jobs import JobContribution, JobDefinition, Lane, job
 from app.shared_kernel.progress import NULL_PROGRESS
@@ -76,6 +78,13 @@ def build_run_queued_imports(
 ) -> RunQueuedImports:
     """The drain, with each import, or undo of one, built over its owner's targets."""
     guard = get_access_guard()
+    web_files = (
+        OutboundWebFiles(
+            outbound_http(), max_bytes=get_media_settings().max_upload_size
+        )
+        if get_transfer_settings().fetch_linked_files
+        else None
+    )
 
     def importer(
         actor: Actor, progress: ProgressReporter, run_id: uuid.UUID
@@ -90,14 +99,19 @@ def build_run_queued_imports(
             attacher=PictureAttacher(
                 build_media_pack_target(session_factory, actor, run_id),
                 build_media_pack_source(session_factory, actor),
+                web_files,
             ),
         )
 
     codecs = CodecRegistry([MenageristBundleCodec()])
-    local, max_bytes = import_file_store(), get_transfer_settings().max_file_size
+    settings = get_transfer_settings()
+    local, max_bytes = import_file_store(), settings.max_file_size
     archives = LocalBundleArchives(local, max_bytes=max_bytes)
     uploads = TableUploads(
-        store, LocalTableArchives(local, max_bytes=max_bytes), max_bytes
+        store,
+        LocalTableArchives(local, max_bytes=max_bytes),
+        max_bytes,
+        fetch_links=settings.fetch_linked_files,
     )
 
     def bundle_importer(

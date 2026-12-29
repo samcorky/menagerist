@@ -43222,6 +43222,7 @@
                   "pictures": {
                     "files": 1204,
                     "files_size": 398458880,
+                    "links": 12,
                     "problem_count": 1,
                     "problems": [
                       {
@@ -68200,6 +68201,12 @@
             ],
             "title": "Files",
             "description": "How many pictures and files were zipped with the CSV; null for a CSV on its own."
+          },
+          "fetches_links": {
+            "type": "boolean",
+            "title": "Fetches Links",
+            "description": "Whether a column of web addresses brings in the pictures and files they point to, fetched when the import runs.",
+            "default": false
           }
         },
         "type": "object",
@@ -68353,6 +68360,7 @@
             "pictures": {
               "files": 1204,
               "files_size": 398458880,
+              "links": 12,
               "problem_count": 1,
               "problems": [
                 {
@@ -73636,6 +73644,12 @@
             "title": "Unused",
             "description": "How many files in the zip no row names."
           },
+          "links": {
+            "type": "integer",
+            "title": "Links",
+            "description": "How many web addresses the rows give, fetched when the import runs. Their size is not known until then, so it is not in `files_size`.",
+            "default": 0
+          },
           "problem_count": {
             "type": "integer",
             "title": "Problem Count",
@@ -73659,11 +73673,12 @@
           "problems"
         ],
         "title": "PictureReportResponse",
-        "description": "What the pictures and files zipped with a CSV come to.",
+        "description": "What the files zipped with a CSV, or at its web addresses, come to.",
         "examples": [
           {
             "files": 1204,
             "files_size": 398458880,
+            "links": 12,
             "problem_count": 1,
             "problems": [
               {

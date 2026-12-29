@@ -189,7 +189,9 @@
 	void addressLookup().then((on) => (lookupOn = on));
 
 	const options = $derived(
-		inspection ? targetOptions(inspection.fields, lookupOn, !!inspection.files) : []
+		inspection
+			? targetOptions(inspection.fields, lookupOn, !!inspection.files || !!inspection.fetches_links)
+			: []
 	);
 	const kept = $derived(keptDetails(choices));
 	// Every kept detail needs a name, as every item does.
@@ -710,6 +712,9 @@
 					{:else if inspection.files != null}
 						The zip has {filesText(inspection.files)}. A column can name them, such as
 						<span class="font-mono">sleeve.jpg</span>.
+					{:else if inspection.fetches_links}
+						A column of web addresses can bring in the pictures and files they point to, fetched
+						when the import runs.
 					{/if}
 				{/if}
 			</Card.Description>
