@@ -316,8 +316,12 @@ async def test_the_token_host_being_down_is_unreachable() -> None:
     http = InMemoryOutboundHttp()
     http.reply(TOKEN_URL, OutboundHttpError(OutboundFailure.NETWORK))
 
-    with pytest.raises(ProviderUnavailableError, match="could not be reached"):
+    with pytest.raises(
+        ProviderUnavailableError, match="could not be reached"
+    ) as raised:
         await digikey(http).search("part", "LM317T")
+
+    assert raised.value.__notes__ == ["get an access token"]
 
 
 async def test_too_many_lookups_asks_to_wait() -> None:
@@ -328,6 +332,7 @@ async def test_too_many_lookups_asks_to_wait() -> None:
         await digikey(http).search("part", "LM317T")
 
     assert raised.value.retry_after == 60
+    assert raised.value.__notes__ == ["post /products/v4/search/keyword"]
 
 
 async def test_a_search_reply_that_is_not_json_is_unreadable() -> None:

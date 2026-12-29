@@ -48,7 +48,7 @@ from app.modules.enrichment.domain.provider import (
     SourceRecord,
 )
 from app.modules.enrichment.domain.source_health import SourceFailure
-from app.shared_kernel.errors import NotFoundError
+from app.shared_kernel.errors import NotFoundError, noted
 from app.shared_kernel.outbound_reply import (
     OutboundReplyError,
     ReplyProblem,
@@ -233,7 +233,7 @@ class DigiKeyProvider:
                 also_return=(HTTPStatus.NOT_FOUND,),
             )
         except OutboundReplyError as exc:
-            raise _unavailable(exc) from exc
+            raise noted(_unavailable(exc), f"picture {path}") from exc
         if response.status == HTTPStatus.NOT_FOUND:
             raise NotFoundError("DigiKey has no such picture.")
         content_type = picture_type(response)
@@ -330,7 +330,7 @@ class DigiKeyProvider:
                     also_return=also,
                 )
         except OutboundReplyError as exc:
-            raise _unavailable(exc) from exc
+            raise noted(_unavailable(exc), f"{method.lower()} {path}") from exc
         return self._note_allowance(response)
 
     def _note_allowance(self, response: OutboundResponse) -> OutboundResponse:
@@ -373,7 +373,7 @@ class DigiKeyProvider:
                 raise ProviderUnavailableError(
                     _BAD_KEY, failure=SourceFailure.KEY_REJECTED
                 ) from exc
-            raise _unavailable(exc) from exc
+            raise noted(_unavailable(exc), "get an access token") from exc
         token = string_or_none(body.get("access_token"))
         lasts = whole_number(body.get("expires_in"))
         if token is None or lasts is None:
