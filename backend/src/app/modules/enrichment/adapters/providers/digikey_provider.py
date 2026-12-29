@@ -45,6 +45,7 @@ from app.modules.enrichment.domain.provider import (
     ProviderImage,
     ProviderInfo,
     RecordKind,
+    RelatedRecords,
     SourceRecord,
 )
 from app.modules.enrichment.domain.source_health import SourceFailure
@@ -212,7 +213,34 @@ class DigiKeyProvider:
         found = _candidate(row, external_id)
         if found is None:
             raise _unreadable("part has no number")
-        return SourceRecord(record=found, summary=_description(row, "Detailed"))
+        return SourceRecord(
+            record=found,
+            summary=_description(row, "Detailed"),
+            related=await self._related(external_id),
+        )
+
+    async def _related(self, number: str) -> tuple[RelatedRecords, ...]:
+        """The parts DigiKey lists with this one; none when it cannot say just now.
+
+        The part's page is still worth showing without them, so a failure here is
+        logged and the groups left out.
+        """
+        path = f"/products/v4/search/{quote(number, safe='')}/associations"
+        try:
+            response = await self._ask("GET", path, missing_ok=True)
+            if response.status == HTTPStatus.NOT_FOUND:
+                return ()
+            associations = _object(response).get("ProductAssociations")
+        except ProviderUnavailableError as error:
+            logger.info("digikey associations unread", failure=error.failure)
+            return ()
+        if not isinstance(associations, dict):
+            return ()
+        groups = (
+            _group(key, label, associations.get(source))
+            for key, label, source in _ASSOCIATIONS
+        )
+        return tuple(group for group in groups if group is not None)
 
     async def image(self, ref: str) -> ProviderImage:
         """Return the photo `ref` names, never sending the token.
@@ -444,6 +472,48 @@ def _candidate(row: dict[str, object], number: str | None = None) -> Candidate |
         image=_picture_ref(row.get("PhotoUrl")),
         url=_product_page(row),
         link_detail=f"DigiKey {number}",
+    )
+
+
+# DigiKey's lists of parts linked to a part, in the words shown for each. Its
+# recommendations are left out: they are suggestions, not links it states.
+_ASSOCIATIONS: Final = (
+    ("used_with", "Used with", "ForUseWithProducts"),
+    ("kits", "In kits", "Kits"),
+    ("mates_with", "Mates with", "MatingProducts"),
+    ("goes_with", "Goes with", "AssociatedProducts"),
+)
+_MAX_RELATED: Final = 50
+
+
+def _group(key: str, label: str, rows: object) -> RelatedRecords | None:
+    """One of DigiKey's lists as a group of related parts; None when it is empty."""
+    if not isinstance(rows, list):
+        return None
+    found = _unique(_associated(row) for row in rows if isinstance(row, dict))
+    if not found:
+        return None
+    return RelatedRecords(
+        key=key,
+        label=label,
+        kind="part",
+        records=tuple(found[:_MAX_RELATED]),
+        total=len(found) if len(found) > _MAX_RELATED else None,
+    )
+
+
+def _associated(row: dict[str, object]) -> Candidate | None:
+    """A linked part as DigiKey lists it: shorter than a search result, no photo."""
+    number = _text(row.get("DigiKeyProductNumber"))
+    mpn = _text(row.get("ManufacturerProductNumber"))
+    if number is None or mpn is None or not _PART_NUMBER.fullmatch(number):
+        return None
+    details = (_manufacturer(row), _text(row.get("Description")))
+    return Candidate(
+        external_id=number,
+        title=mpn,
+        details=tuple(detail for detail in details if detail),
+        url=_product_page(row),
     )
 
 

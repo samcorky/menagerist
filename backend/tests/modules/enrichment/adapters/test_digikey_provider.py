@@ -400,6 +400,113 @@ async def test_a_part_is_read_as_its_page_shows_it() -> None:
     assert page.summary == DETAILED
 
 
+def associations_url(number: str) -> str:
+    """The address of the parts DigiKey lists with a part."""
+    return f"{BASE_URL}/products/v4/search/{number}/associations"
+
+
+# Trimmed from DigiKey's answer for the BME280 on 29 December 2026.
+ASSOCIATIONS = {
+    "ProductAssociations": {
+        "Kits": [],
+        "MatingProducts": [],
+        "AssociatedProducts": [],
+        "ForUseWithProducts": [
+            {
+                "ProductUrl": "https://www.digikey.co.uk/en/products/detail/sparkfun-electronics/13676/5762409",
+                "Description": "BME280 ATMOSPHERIC SENSOR NO HDR",
+                "Manufacturer": {"Id": 1568, "Name": "SparkFun Electronics"},
+                "ManufacturerProductNumber": "13676",
+                "UnitPrice": "25.5",
+                "QuantityAvailable": 122,
+                "DigiKeyProductNumber": "1568-13676-ND",
+            },
+            {
+                "ProductUrl": "https://www.digikey.co.uk/en/products/detail/adafruit-industries-llc/2652/5604372",
+                "Description": "SENSOR HUM/PRESS I2C/SPI BME280",
+                "Manufacturer": {"Id": 1528, "Name": "Adafruit Industries LLC"},
+                "ManufacturerProductNumber": "2652",
+                "DigiKeyProductNumber": "1528-2652-ND",
+            },
+            {"Description": "no numbers", "Manufacturer": {"Name": "Nobody"}},
+        ],
+    }
+}
+
+
+async def test_a_part_s_page_lists_the_parts_digikey_says_go_with_it() -> None:
+    """Each list DigiKey gives is a group; empty ones and rows without numbers go."""
+    http = DigiKey()
+    url = details_url("497-1575-5-ND")
+    http.reply(url, served(url, {"Product": PART}))
+    linked = associations_url("497-1575-5-ND")
+    http.reply(linked, served(linked, ASSOCIATIONS))
+
+    page = await digikey(http).record("part", "497-1575-5-ND")
+
+    [group] = page.related
+    assert (group.key, group.label, group.kind, group.total) == (
+        "used_with",
+        "Used with",
+        "part",
+        None,
+    )
+    first, second = group.records
+    assert (first.external_id, first.title, first.details) == (
+        "1568-13676-ND",
+        "13676",
+        ("SparkFun Electronics", "BME280 ATMOSPHERIC SENSOR NO HDR"),
+    )
+    assert first.url is not None
+    assert first.url.startswith("https://www.digikey.co.uk/")
+    assert first.image is None
+    assert second.external_id == "1528-2652-ND"
+
+
+async def test_a_part_s_page_shows_without_its_links_when_they_cannot_be_read() -> None:
+    """Busy, missing or odd: the part is still shown, with no groups."""
+    for reply in (
+        OutboundHttpError(OutboundFailure.NETWORK),
+        {"title": "Not Found"},
+        {"ProductAssociations": None},
+    ):
+        http = DigiKey()
+        url = details_url("497-1575-5-ND")
+        http.reply(url, served(url, {"Product": PART}))
+        linked = associations_url("497-1575-5-ND")
+        http.reply(
+            linked,
+            reply
+            if isinstance(reply, OutboundHttpError)
+            else served(linked, reply, 404 if "title" in reply else 200),
+        )
+
+        page = await digikey(http).record("part", "497-1575-5-ND")
+
+        assert page.record.external_id == "497-1575-5-ND"
+        assert page.related == ()
+
+
+async def test_a_long_list_keeps_the_first_and_says_how_many() -> None:
+    """A part used with hundreds of boards shows fifty and the count."""
+    http = DigiKey()
+    url = details_url("497-1575-5-ND")
+    http.reply(url, served(url, {"Product": PART}))
+    rows = [
+        {"ManufacturerProductNumber": f"B{n}", "DigiKeyProductNumber": f"B{n}-ND"}
+        for n in range(60)
+    ]
+    linked = associations_url("497-1575-5-ND")
+    http.reply(
+        linked,
+        served(linked, {"ProductAssociations": {"Kits": rows}}),
+    )
+
+    [group] = (await digikey(http).record("part", "497-1575-5-ND")).related
+
+    assert (group.key, len(group.records), group.total) == ("kits", 50, 60)
+
+
 async def test_a_part_with_no_part_number_cannot_be_shown() -> None:
     """A product with no maker's number is no record to show."""
     http = DigiKey()
