@@ -10,7 +10,10 @@ import {
 	addFieldBody,
 	agreementWords,
 	hasSources,
+	matchingWords,
+	moreWords,
 	newFacts,
+	panelGroups,
 	panelRows,
 	sourceCard
 } from '../src/lib/sources-panel';
@@ -233,5 +236,58 @@ describe('showing the panel', () => {
 	it('shows for a type with a source that is on', () => {
 		expect(hasSources(review())).toBe(true);
 		expect(hasSources(review({ sources: [source({ status: 'off', read_at: null })] }))).toBe(false);
+	});
+});
+
+describe('grouping', () => {
+	const fact = (provider: string, source_field: string) => ({
+		provider,
+		source_field,
+		value: 'x',
+		target: null,
+		options: [],
+		new_kinds: ['text' as const],
+		needs_lookup: false,
+		basis: null
+	});
+
+	it('puts each row in the group a person acts on it in', () => {
+		const groups = panelGroups(
+			review({
+				rows: [
+					row({ target: 'year' }),
+					row({ target: 'title', status: 'same', current: 'The Matrix' }),
+					row({
+						target: 'length',
+						outcome: 'differ',
+						offers: [
+							{ provider: 'tmdb', source_field: 'runtime', value: 136 },
+							{ provider: 'wikidata', source_field: 'duration', value: 138 }
+						]
+					})
+				],
+				unmapped: [fact('tmdb', 'budget'), fact('wikidata', 'genre'), fact('tmdb', 'tagline')]
+			})
+		);
+
+		expect(groups.toAdd.map((r) => r.target)).toEqual(['year']);
+		expect(groups.disagree.map((r) => r.target)).toEqual(['length']);
+		expect(groups.matching.map((r) => r.target)).toEqual(['title']);
+		expect(groups.newFields.map((g) => [g.source, g.facts.map((f) => f.sourceField)])).toEqual([
+			['TMDB', ['budget', 'tagline']],
+			['Wikidata', ['genre']]
+		]);
+	});
+
+	it('says how many a collapsed group holds', () => {
+		const groups = panelGroups(
+			review({
+				rows: [row({ target: 'title', status: 'same', current: 'The Matrix' })],
+				unmapped: [fact('tmdb', 'budget'), fact('tmdb', 'tagline')]
+			})
+		);
+
+		expect(moreWords(groups.newFields[0])).toBe('2 more from TMDB');
+		expect(matchingWords(groups.matching)).toBe('Matches 1 of your fields');
 	});
 });

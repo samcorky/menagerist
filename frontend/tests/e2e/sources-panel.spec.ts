@@ -146,8 +146,18 @@ test('what each source last said shows with when it was read, asking no source',
 	await expect(cards.nth(2)).toContainText('Nothing kept from it yet');
 	const facts = shown.getByTestId('sources-panel-facts');
 	await expect(facts).toContainText('TMDB and Wikidata agree');
-	await expect(facts).toContainText('Already on this item');
-	await expect(facts).toContainText('(no field yet)');
+	await expect(facts.getByRole('heading', { name: /To add/ })).toBeVisible();
+	await expect(facts.getByRole('heading', { name: /Sources disagree/ })).toBeVisible();
+	// Facts with no field yet, and what the item already holds, wait behind a count.
+	const more = facts.getByRole('button', { name: '1 more from TMDB' });
+	const matching = facts.getByRole('button', { name: /^Matches \d+ of your fields$/ });
+	await expect(more).toHaveAttribute('aria-expanded', 'false');
+	await expect(matching).toHaveAttribute('aria-expanded', 'false');
+	await expect(facts.getByText('(no field yet)')).toBeHidden();
+	await more.click();
+	await matching.click();
+	await expect(facts.getByText('(no field yet)')).toBeVisible();
+	await expect(facts.getByText('Already on this item').first()).toBeVisible();
 	expect(calls.compared).toEqual([{ kept: true }]);
 	expect(calls.refreshed.filter((body) => (body as { fresh?: boolean }).fresh)).toEqual([]);
 
@@ -173,6 +183,7 @@ test('adding a value writes what the panel showed, and can be undone', async ({
 	await shown.getByRole('button', { name: 'Add Release date' }).click();
 	await expect(page.getByText('Filled in 1 field')).toBeVisible();
 	await shown.getByRole('button', { name: 'Use 150 from Wikidata for Running time' }).click();
+	await shown.getByRole('button', { name: '1 more from TMDB' }).click();
 	await shown.getByRole('button', { name: 'Add Budget as a field' }).click();
 
 	expect(calls.applied[0]).toEqual({
