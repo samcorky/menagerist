@@ -74,7 +74,11 @@ ITEM = uuid.uuid4()
 
 
 def source(
-    key: str, records: dict[str, tuple[str, ...]], *, keepable: bool = True
+    key: str,
+    records: dict[str, tuple[str, ...]],
+    *,
+    keepable: bool = True,
+    certain: bool = True,
 ) -> InMemoryEnrichmentProvider:
     """A people source holding records, each known by its ids."""
     info = ProviderInfo(
@@ -82,6 +86,7 @@ def source(
         label=key.title(),
         kinds=(RecordKind(key="person", label="People"),),
         storage_allowed=keepable,
+        finds_for_certain=certain,
     )
     provider = InMemoryEnrichmentProvider(
         info, {"person": {record: (f"{record} name", {}) for record in records}}
@@ -215,6 +220,23 @@ async def test_several_records_are_left_for_the_person_to_pick() -> None:
     outcome = await world.run()
 
     assert outcome.choose == ("books",)
+    assert outcome.linked == ()
+    assert list(await world.links()) == ["films"]
+
+
+async def test_one_record_from_a_source_not_certain_of_its_finds_is_left_to_pick() -> (
+    None
+):
+    """A source whose id belongs to more than one thing never links on its own."""
+    world = _World(
+        source("films", {"p1": ("imdb:nm1",)}),
+        source("parts", {"A1": ("imdb:nm1",)}, certain=False),
+    )
+    await world.match("films", "p1", "imdb:nm1")
+
+    outcome = await world.run()
+
+    assert outcome.choose == ("parts",)
     assert outcome.linked == ()
     assert list(await world.links()) == ["films"]
 

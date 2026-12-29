@@ -166,6 +166,8 @@ class _World:
         mappings: dict[str, dict[str, str]] | None = None,
         providers: tuple[str, ...] | None = None,
         new_choices: list[NewChoice] | None = None,
+        *,
+        kept: bool = False,
     ) -> AllSourcesReview:
         return await self.use_case.handle(
             ReviewAllSourcesQuery(
@@ -174,6 +176,7 @@ class _World:
                 records=records or {},
                 mappings=mappings or {},
                 new_choices=new_choices or [],
+                kept=kept,
             ),
             actor,
         )
@@ -297,20 +300,18 @@ async def test_a_source_that_cannot_be_read_is_skipped_and_says_why() -> None:
     world = _World(
         _provider("down", {}, cls=_Down),
         _provider("off", {"length": 1}),
-        _provider("viewonly", {"length": 2}, storage_allowed=False),
         _provider("gone", {"length": 3}),
         _provider("wiki", {"length": 136}),
-        enabled=("down", "viewonly", "gone", "wiki"),
-        used=("down", "off", "viewonly", "gone", "wiki", "removed"),
+        enabled=("down", "gone", "wiki"),
+        used=("down", "off", "gone", "wiki", "removed"),
     )
-    await world.set_up("down", "off", "viewonly", "wiki")
+    await world.set_up("down", "off", "wiki")
 
     review = await world.review(records={"gone": "nothing-here"})
 
     assert {s.provider: s.status for s in review.sources} == {
         "down": SourceStatus.UNAVAILABLE,
         "off": SourceStatus.OFF,
-        "viewonly": SourceStatus.NOT_KEPT,
         "gone": SourceStatus.UNAVAILABLE,
         "wiki": SourceStatus.READ,
         "removed": SourceStatus.OFF,
@@ -319,6 +320,31 @@ async def test_a_source_that_cannot_be_read_is_skipped_and_says_why() -> None:
     assert _state(review, "wiki").message is None
     (row,) = review.rows
     assert (row.proposed, row.chosen_from) == (136, ("wiki",))
+
+
+async def test_a_source_that_keeps_nothing_is_still_read_for_a_person_to_apply() -> (
+    None
+):
+    """Its terms limit what Menagerist keeps by itself, not what a person copies in."""
+    world = _World(_provider("parts", {"length": 2}, storage_allowed=False))
+    await world.set_up("parts")
+
+    review = await world.review()
+
+    assert _state(review, "parts").status == SourceStatus.READ
+    (row,) = review.rows
+    assert (row.proposed, row.chosen_from) == (2, ("parts",))
+
+
+async def test_what_is_kept_of_a_source_that_keeps_nothing_is_nothing() -> None:
+    """Asked for kept copies alone, such a source has none to give."""
+    world = _World(_provider("parts", {"length": 2}, storage_allowed=False))
+    await world.set_up("parts")
+
+    review = await world.review(kept=True)
+
+    assert _state(review, "parts").status == SourceStatus.NOT_KEPT
+    assert review.rows == []
 
 
 async def test_a_record_for_a_source_the_type_does_not_use_is_refused() -> None:

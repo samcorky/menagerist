@@ -45,6 +45,8 @@ def item(**fields: tuple[str, Any]) -> ItemSnapshot:
             {"isbns": ("ISBNs", ["9780441172719", "not one", 5])},
             ("isbn:9780441172719",),
         ),
+        ({"part_number": ("Part number", "lm317t")}, ("mpn:LM317T",)),
+        ({"code": ("MPN", "RC0603FR-0710KL")}, ("mpn:RC0603FR-0710KL",)),
     ],
 )
 def test_an_id_in_a_field_that_names_it_or_a_link_to_it_counts(

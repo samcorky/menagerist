@@ -67,13 +67,19 @@ describe('creditsFor', () => {
 		expect(credits[1].logo).toBeNull();
 	});
 
-	it.each(['open_library', 'wikidata', 'musicbrainz', 'viaf', 'discogs', 'tvmaze', 'igdb'])(
-		'picks the logo of %s by its name',
-		(key) => {
-			const [credit] = creditsFor([provider({ key, attribution: 'O' })]);
-			expect(credit.logo).toBeTruthy();
-		}
-	);
+	it.each([
+		'open_library',
+		'wikidata',
+		'musicbrainz',
+		'viaf',
+		'discogs',
+		'tvmaze',
+		'igdb',
+		'digikey'
+	])('picks the logo of %s by its name', (key) => {
+		const [credit] = creditsFor([provider({ key, attribution: 'O' })]);
+		expect(credit.logo).toBeTruthy();
+	});
 
 	it('leaves out a source that asks for no credit, and keeps the order of the rest', () => {
 		const credits = creditsFor([

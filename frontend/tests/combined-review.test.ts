@@ -168,7 +168,7 @@ describe('words', () => {
 		expect(sourceNote({ ...state, status: 'not_matched' })).toBe('TMDB: not linked to a record');
 		expect(sourceNote({ ...state, status: 'off' })).toBe('TMDB: turned off');
 		expect(sourceNote({ ...state, status: 'not_kept' })).toBe(
-			'TMDB: its terms do not let values be kept'
+			'TMDB: its terms let nothing of it be kept'
 		);
 		expect(sourceNote({ ...state, status: 'unavailable', message: 'It did not answer.' })).toBe(
 			'TMDB: It did not answer.'

@@ -38,7 +38,9 @@ const parts = (key: string) => {
 describe('every known check can be shown', () => {
 	it.each(KNOWN_CHECKS)('$key has a readable label', ({ key }) => {
 		const label = formatLabel(parts(key).metric);
-		expect(label).toMatch(/^[A-Z][a-z]+( [A-Z][A-Za-z]*)* ?$|^CORS |^TMDB$|^VIAF$|^MusicBrainz$/);
+		expect(label).toMatch(
+			/^[A-Z][a-z]+( [A-Z][A-Za-z]*)* ?$|^CORS |^TMDB$|^VIAF$|^MusicBrainz$|^DigiKey$/
+		);
 	});
 
 	it.each(KNOWN_CHECKS)('$key has its own metric icon', ({ key }) => {
@@ -104,6 +106,7 @@ describe('the enrichment source labels', () => {
 		['wikidata', 'Wikidata'],
 		['musicbrainz', 'MusicBrainz'],
 		['viaf', 'VIAF'],
+		['digikey', 'DigiKey'],
 		['enrichmentSources', 'Enrichment Sources']
 	])('%s reads as "%s"', (metric, label) => {
 		expect(formatLabel(metric)).toBe(label);

@@ -66,7 +66,7 @@
 			{/if}
 		</div>
 		<div class="min-w-0 text-sm">
-			<p class="text-xs text-muted-foreground">Now</p>
+			<p class="text-xs text-muted-foreground">Current</p>
 			{#if now}
 				<p class="max-h-40 overflow-y-auto break-words whitespace-pre-line">{now}</p>
 			{:else}

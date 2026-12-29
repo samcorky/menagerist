@@ -34188,7 +34188,7 @@
             }
           },
           "409": {
-            "description": "Returned when a source's terms do not let its pictures be kept.",
+            "description": "Returned when a provider exists but an administrator has not turned it on.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -34196,9 +34196,9 @@
                 },
                 "example": {
                   "type": "about:blank",
-                  "title": "PicturesNotSavableError",
+                  "title": "ProviderDisabledError",
                   "status": 409,
-                  "detail": "TMDB's terms do not allow saving its pictures.",
+                  "detail": "The enrichment source 'tmdb' is not turned on.",
                   "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/pictures"
                 }
               }
@@ -77536,7 +77536,7 @@
           },
           "status": {
             "$ref": "#/components/schemas/SourceStatus",
-            "description": "`read`, `not_matched` (no record chosen), `off`, `unavailable` (it could not be read), `not_kept` (its terms do not let values be kept) or `not_yet_read` (asked for what is kept, and nothing is kept yet, or what was is past its source's terms)."
+            "description": "`read`, `not_matched` (no record chosen), `off`, `unavailable` (it could not be read), `not_kept` (asked for what is kept, and its terms let none be kept) or `not_yet_read` (asked for what is kept, and nothing is kept yet, or what was is past its source's terms)."
           },
           "message": {
             "anyOf": [

@@ -106,7 +106,7 @@ async function withItem(request: APIRequestContext) {
 
 const section = (page: Page) => page.getByTestId('source-pictures');
 
-test('each matched source offers its pictures, with a badge, and a locked one only shows', async ({
+test('each matched source offers its pictures, with a badge, and a locked one warns first', async ({
 	page,
 	request
 }) => {
@@ -119,8 +119,15 @@ test('each matched source offers its pictures, with a badge, and a locked one on
 	const tmdb = page.getByTestId('source-picture-card').filter({ hasText: 'TMDB' });
 	await expect(tmdb.getByRole('button', { name: 'Use as cover' })).toBeVisible();
 	const locked = page.getByTestId('source-picture-card').filter({ hasText: 'Locked' });
-	await expect(locked.getByText('Can only be shown live.')).toBeVisible();
-	await expect(locked.getByRole('button', { name: 'Use as cover' })).toHaveCount(0);
+	await expect(locked.getByText("Its terms don't allow saving")).toBeVisible();
+	await locked.getByRole('button', { name: 'Use as cover' }).click();
+	const warning = page.getByRole('alertdialog').or(page.getByRole('dialog'));
+	await expect(warning).toContainText("Locked's terms don't allow saving its pictures");
+	if (process.env.SHOTS_DIR) {
+		await page.screenshot({ path: `${process.env.SHOTS_DIR}/source-pictures-warning.png` });
+	}
+	await warning.getByRole('button', { name: 'Cancel' }).click();
+	await expect(warning).toHaveCount(0);
 	if (process.env.SHOTS_DIR) {
 		await section(page).scrollIntoViewIfNeeded();
 		await page.screenshot({ path: `${process.env.SHOTS_DIR}/source-pictures-desktop.png` });
@@ -225,4 +232,22 @@ test('a picture the item already holds a copy of is marked saved, and its file s
 	await page.getByTestId('source-pictures-toggle').click();
 	await expect(tmdb.getByText('Saved')).toBeVisible();
 	await expect(tmdb.getByRole('button', { name: 'Use as cover' })).toHaveCount(0);
+});
+
+test("a locked source's picture is kept once the warning is accepted", async ({
+	page,
+	request
+}) => {
+	const saved = await mockSources(page);
+	const item = await withItem(request);
+	await page.goto(`/items/${item.id}`);
+	const locked = page.getByTestId('source-picture-card').filter({ hasText: 'Locked' });
+
+	await locked.getByRole('button', { name: 'Use as cover' }).click();
+	await page.getByRole('button', { name: 'Keep a copy' }).click();
+
+	await expect(page.getByText('Kept as the cover')).toBeVisible();
+	expect(saved).toEqual([
+		{ provider: 'locked', ref: 'other.jpg', field_key: null, as_cover: true }
+	]);
 });

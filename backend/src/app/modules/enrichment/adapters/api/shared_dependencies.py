@@ -9,6 +9,7 @@ from functools import lru_cache
 from typing import Annotated
 
 from fastapi import Depends
+from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.entrypoints.api.shared.settings_reader import get_settings_reader
@@ -22,6 +23,7 @@ from app.modules.enrichment.adapters.platform.reader_provider_settings import (
     ReaderProviderSettings,
 )
 from app.modules.enrichment.adapters.providers.cached_provider import CachedProvider
+from app.modules.enrichment.adapters.providers.digikey_provider import DigiKeyProvider
 from app.modules.enrichment.adapters.providers.discogs_provider import DiscogsProvider
 from app.modules.enrichment.adapters.providers.igdb_provider import IgdbProvider
 from app.modules.enrichment.adapters.providers.musicbrainz_provider import (
@@ -40,6 +42,7 @@ from app.modules.enrichment.ports.source_health_log import SourceHealthLog
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
 from app.platform.app_info import load_app_info
 from app.platform.config import (
+    get_digikey_settings,
     get_discogs_settings,
     get_igdb_settings,
     get_tmdb_settings,
@@ -55,9 +58,9 @@ def get_provider_registry() -> ProviderRegistry:
 
     Each takes the shared outbound client and stays off until an administrator turns it
     on. Each is wrapped in the cache and the throttle, so no source is asked faster
-    than its setting or asked the same thing twice. TMDB, Discogs and IGDB need the
-    owner's own credentials from the deployment settings, and say so when a lookup is
-    asked for without them.
+    than its setting or asked the same thing twice. TMDB, Discogs, IGDB and DigiKey
+    need the owner's own credentials from the deployment settings, and say so when a
+    lookup is asked for without them.
     MusicBrainz is held to one request a second, so each of its lookups is one request.
     """
     store = get_short_lived_store()
@@ -66,6 +69,7 @@ def get_provider_registry() -> ProviderRegistry:
     token = get_tmdb_settings().read_token
     discogs = get_discogs_settings().personal_access_token
     igdb = get_igdb_settings()
+    digikey = get_digikey_settings()
     twitch_id, secret = igdb.client_id, igdb.client_secret
     health = get_source_health_log()
     version = load_app_info().version
@@ -111,8 +115,25 @@ def get_provider_registry() -> ProviderRegistry:
                 health,
                 version=version,
             ),
+            CachedProvider(
+                DigiKeyProvider(
+                    http,
+                    _revealed(digikey.client_id),
+                    _revealed(digikey.client_secret),
+                    site=digikey.site,
+                    language=digikey.language,
+                ),
+                store,
+                settings,
+                health,
+                version=version,
+            ),
         ]
     )
+
+
+def _revealed(secret: SecretStr | None) -> str | None:
+    return secret.get_secret_value() if secret else None
 
 
 def get_source_health_log() -> SourceHealthLog:

@@ -210,6 +210,21 @@ IGDB, a database of video games, which needs a Twitch application.
 | `MENAGERIST_ENRICHMENT_IGDB_CLIENT_ID` | secret | none (sensitive) | any | Deployment only | The client ID of your Twitch application. It is sent only to Twitch and IGDB, and kept out of logs. Sensitive: best given as a secrets file. |
 | `MENAGERIST_ENRICHMENT_IGDB_CLIENT_SECRET` | secret | none (sensitive) | any | Deployment only | The client secret of your Twitch application. It is sent only to Twitch and never shown, so prefer its Docker secret file. Sensitive: best given as a secrets file. |
 
+### DigiKey
+
+DigiKey, an electronic parts distributor, which needs a DigiKey application.
+
+| Variable | Type | Default | Allowed values | In the app | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `MENAGERIST_ENRICHMENT_DIGIKEY_ENABLED` | true or false | `false` | any | Admin setting | Whether DigiKey may be searched to fill in a part. It is off until turned on, and needs the client ID and secret set first. DigiKey's API terms apply to what you do with what it returns: they cover a public website or a tool for buying from DigiKey, and forbid building your own database from it. |
+| `MENAGERIST_ENRICHMENT_DIGIKEY_CACHE_TTL` | time (s, min, h, days) | `24 h` | a number and a unit, such as `2 days`, at most `30 days` | Admin setting | How long a search or a fetched record is remembered, so the same lookup does not contact the source again, written as a time such as 24 h. 0 h turns the cache off. |
+| `MENAGERIST_ENRICHMENT_DIGIKEY_FORGET_ON_UPGRADE` | true or false | `true` | any | Admin setting | Ask the source again once this Menagerist has been upgraded, rather than use what an earlier version remembered, which may lack something the new one reads. |
+| `MENAGERIST_ENRICHMENT_DIGIKEY_LOOKUPS_PER_SECOND` | whole number | `1` | 1 to 2 | Admin setting | How many lookups this server makes to DigiKey each second, across all workers. DigiKey allows 120 requests a minute and 1,000 a day, and once a reply says either is used up the source is left alone until it renews. |
+| `MENAGERIST_ENRICHMENT_DIGIKEY_SITE` | text | `US` | matching `^[A-Z]{2}$` | Deployment only | Which of DigiKey's country sites answers, as its two-letter code (US, UK, DE and so on). It sets the product links and which parts show. |
+| `MENAGERIST_ENRICHMENT_DIGIKEY_LANGUAGE` | text | `en` | matching `^[a-z]{2}$` | Deployment only | The language DigiKey describes parts in, as its two-letter code (en, de, fr and so on), where the site offers it. |
+| `MENAGERIST_ENRICHMENT_DIGIKEY_CLIENT_ID` | secret | none (sensitive) | any | Deployment only | The client ID of your DigiKey application. It is sent only to DigiKey, and kept out of logs. Sensitive: best given as a secrets file. |
+| `MENAGERIST_ENRICHMENT_DIGIKEY_CLIENT_SECRET` | secret | none (sensitive) | any | Deployment only | The client secret of your DigiKey application. It is sent only to DigiKey and never shown, so prefer its Docker secret file. Sensitive: best given as a secrets file. |
+
 ### TMDB
 
 TMDB, a film, TV and people source that needs its own access token.

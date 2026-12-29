@@ -5,10 +5,7 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.enrichment.application.permissions import EnrichmentPermission
-from app.modules.enrichment.domain.errors import (
-    ItemNotFoundError,
-    PicturesNotSavableError,
-)
+from app.modules.enrichment.domain.errors import ItemNotFoundError
 from app.modules.enrichment.ports.item_pictures import SavedPicture
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import UseCase
@@ -47,9 +44,11 @@ class SaveSourcePictureCommand:
 class SaveSourcePicture(UseCase[SaveSourcePictureCommand, uuid.UUID]):
     """Fetch a source's picture at the size worth keeping and attach it to an item.
 
-    Only where the source's terms allow it (`ProviderInfo.pictures_saveable`), and the
-    source must be turned on. Whether the item may be changed, and the file's size and
-    type, are checked as for any upload when it is attached.
+    It is the person's own choice, as downloading and uploading the picture would be,
+    so a source whose terms do not allow saving (`ProviderInfo.pictures_saveable`) is
+    not refused: the app warns first. The source must be turned on. Whether the item
+    may be changed, and the file's size and type, are checked as for any upload when
+    it is attached.
     """
 
     access: ClassVar[Access] = Content(EnrichmentPermission.SOURCE_WRITE)
@@ -80,9 +79,6 @@ class SaveSourcePicture(UseCase[SaveSourcePictureCommand, uuid.UUID]):
         provider = await self._registry.require_enabled(
             self._settings, command.provider
         )
-        if not provider.info.pictures_saveable:
-            msg = f"{provider.info.label}'s terms do not allow saving its pictures."
-            raise PicturesNotSavableError(msg)
         image = await provider.large_image(command.ref)
         extension = _EXTENSIONS.get(image.content_type, "jpg")
         file_id = await self._pictures.save(
