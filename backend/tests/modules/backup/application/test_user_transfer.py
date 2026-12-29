@@ -264,8 +264,18 @@ async def test_duplicate_media_record_rejected() -> None:
         ).encode()
         + b"\n"
     )
-    with pytest.raises(CorruptBackupError):
+    with pytest.raises(CorruptBackupError) as raised:
         await _media_records(chunks(row + row))
+    assert raised.value.__notes__ == ["media row 2"]
+
+
+async def test_a_bad_media_record_notes_which_row_it_was() -> None:
+    """For operators: the note says how far into the records it was."""
+    from app.modules.backup.application.import_user_data import _media_records
+
+    with pytest.raises(CorruptBackupError) as raised:
+        await _media_records(chunks(b"not-json\n"))
+    assert raised.value.__notes__ == ["media row 1"]
 
 
 async def test_export_verification_failure_deletes_archive(

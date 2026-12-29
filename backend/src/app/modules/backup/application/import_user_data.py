@@ -21,6 +21,7 @@ from app.modules.backup.domain.errors import CorruptBackupError, IncompatibleBac
 from app.modules.backup.ports.user_database_restorer import UserDatabaseRestorer
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
+from app.shared_kernel.errors import noted
 from app.shared_kernel.progress import NULL_PROGRESS, Phase
 
 if TYPE_CHECKING:
@@ -64,14 +65,23 @@ async def _media_records(
 ) -> dict[UUID, tuple[object, object, object]]:
     assets: dict[UUID, tuple[object, object, object]] = {}
     pending = bytearray()
+    row = 0
     async for chunk in chunks:
         pending.extend(chunk)
         while (end := pending.find(b"\n")) != -1:
+            row += 1
             line = bytes(pending[:end])
             del pending[: end + 1]
-            asset_id, record = _media_record(line)
+            try:
+                asset_id, record = _media_record(line)
+            except CorruptBackupError as error:
+                error.add_note(f"media row {row}")
+                raise
             if asset_id in assets:
-                raise CorruptBackupError("Duplicate user media asset record.")
+                raise noted(
+                    CorruptBackupError("Duplicate user media asset record."),
+                    f"media row {row}",
+                )
             assets[asset_id] = record
         if len(pending) > _MAX_ROW_BYTES:
             raise CorruptBackupError("User media asset row exceeds the size limit.")

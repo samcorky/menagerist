@@ -4,6 +4,7 @@ import json
 from typing import TYPE_CHECKING
 
 from app.modules.backup.domain.errors import CorruptBackupError
+from app.shared_kernel.errors import noted
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -128,19 +129,29 @@ def require_all_tables(seen: set[str]) -> None:
 async def read_rows(chunks: AsyncIterator[bytes]) -> AsyncIterator[dict[str, object]]:
     """Decode one bounded row at a time without buffering a table."""
     pending = bytearray()
+    row = 0
     async for chunk in chunks:
         pending.extend(chunk)
         while (end := pending.find(b"\n")) != -1:
+            row += 1
             if end > MAX_ROW_BYTES:
-                raise CorruptBackupError("User archive row exceeds the size limit.")
+                raise noted(
+                    CorruptBackupError("User archive row exceeds the size limit."),
+                    f"row {row}",
+                )
             line = bytes(pending[:end])
             del pending[: end + 1]
             try:
                 value: object = json.loads(line)
             except (ValueError, UnicodeError) as exc:
-                raise CorruptBackupError("Invalid user archive row.") from exc
+                raise noted(
+                    CorruptBackupError("Invalid user archive row."), f"row {row}"
+                ) from exc
             if not isinstance(value, dict):
-                raise CorruptBackupError("User archive rows must be objects.")
+                raise noted(
+                    CorruptBackupError("User archive rows must be objects."),
+                    f"row {row}",
+                )
             yield value
         if len(pending) > MAX_ROW_BYTES:
             raise CorruptBackupError("User archive row exceeds the size limit.")

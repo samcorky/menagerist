@@ -40,6 +40,13 @@ async def test_rows_reject_malformed_or_oversized_input(
         _ = [row async for row in read_rows(_chunks(data))]
 
 
+async def test_a_bad_row_notes_which_row_it_was() -> None:
+    """For operators: the note says how far into the table it was."""
+    with pytest.raises(CorruptBackupError) as raised:
+        _ = [row async for row in read_rows(_chunks(b'{"a": 1}\nnot-json\n'))]
+    assert raised.value.__notes__ == ["row 2"]
+
+
 async def _export(
     snapshot: InMemoryUserDatabaseSnapshot, owner: UUID
 ) -> dict[str, bytes]:

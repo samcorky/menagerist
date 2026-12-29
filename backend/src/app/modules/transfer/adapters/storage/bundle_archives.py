@@ -21,6 +21,7 @@ from app.modules.transfer.domain.bundle_archive import (
     manifest_from_data,
 )
 from app.modules.transfer.domain.errors import InvalidBundleError
+from app.shared_kernel.errors import noted
 
 if TYPE_CHECKING:
     import uuid
@@ -135,7 +136,7 @@ async def read_member(
         while chunk := await asyncio.to_thread(member.read, _CHUNK):
             yield chunk
     except _BROKEN as exc:
-        raise InvalidBundleError(_DAMAGED) from exc
+        raise noted(InvalidBundleError(_DAMAGED), f"read {info.filename}") from exc
     finally:
         if member is not None:
             member.close()
@@ -230,8 +231,12 @@ class ZipBundleArchive:
             with self._zip.open(info) as member:
                 data = b"".join(iter(lambda: member.read(_CHUNK), b""))
         except _BROKEN as exc:
-            raise InvalidBundleError(_DAMAGED) from exc
-        return _json(data)
+            raise noted(InvalidBundleError(_DAMAGED), f"read {name}") from exc
+        try:
+            return _json(data)
+        except InvalidBundleError as error:
+            error.add_note(f"read {name}")
+            raise
 
     async def read(self, file: ArchivedFile) -> AsyncGenerator[bytes]:
         """Stream a file and check it is the one listed."""

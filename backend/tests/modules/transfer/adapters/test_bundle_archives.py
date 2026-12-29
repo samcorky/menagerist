@@ -153,6 +153,14 @@ async def test_any_other_zip_is_not_ours(missing: str) -> None:
         await _open(data).bundle()
 
 
+async def test_a_description_that_is_not_json_notes_which_it_was() -> None:
+    """For operators: the note names the entry being read."""
+    data = _zip({**MEMBERS, "bundle.json": b"not json"})
+    with pytest.raises(InvalidBundleError) as raised:
+        await _open(data).bundle()
+    assert raised.value.__notes__ == ["read bundle.json"]
+
+
 def test_a_spreadsheet_that_is_not_a_csv_says_what_to_do() -> None:
     """A zip with neither a CSV nor a manifest is most likely this."""
     with pytest.raises(InvalidBundleError, match="save it as a CSV first"):
