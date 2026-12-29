@@ -62,7 +62,16 @@ _PLACE_OPERANDS: Final[Mapping[str, type]] = {
 }
 _GROUP_OPS: Final = ("and", "or", "not")
 _SORT_BYS: Final = frozenset(
-    {"name", "created", "updated", "edited", "field", "distance", "relevance"}
+    {
+        "name",
+        "created",
+        "updated",
+        "edited",
+        "field",
+        "connection_field",
+        "distance",
+        "relevance",
+    }
 )
 _MEDIA_TYPES: Final = frozenset({"image", "document"})
 # A set of an item's media is named by a media field's key, as the media module checks.
@@ -401,7 +410,14 @@ class Group:
 
 
 type _SortBy = Literal[
-    "name", "created", "updated", "edited", "field", "distance", "relevance"
+    "name",
+    "created",
+    "updated",
+    "edited",
+    "field",
+    "connection_field",
+    "distance",
+    "relevance",
 ]
 
 
@@ -409,6 +425,9 @@ type _SortBy = Literal[
 class SortKey:
     """One ordering key; nulls always sort last.
 
+    `connection_field` orders items by a field (`key`) of their connections of a
+    type (`type`, its subtypes included), at either end: the earliest value when
+    ascending, the latest when descending, and an item with none sorts last.
     `distance` orders by how far a location field is from `lat` and `lon`.
     `relevance` orders by how well an item's name and description match `q`, best
     first when descending (the direction it is given with unless said otherwise).
@@ -572,6 +591,10 @@ class ResolvedQuery:
     detail_kinds: Mapping[FieldKey, str] = field(default_factory=dict)
     stale_details: frozenset[FieldCondition] = frozenset()
     relationships: Mapping[str, RelationshipInfo] = field(default_factory=dict)
+    # The live connection types a sort by a connection's field names, kept apart from
+    # `relationships` so naming one in a sort changes no condition. A sort naming a
+    # type that is not here gives every item nothing to sort by.
+    sort_relationships: Mapping[str, RelationshipInfo] = field(default_factory=dict)
     visible_items: frozenset[uuid.UUID] = frozenset()
     families: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     # The sources that are turned on, read only when a source picture condition needs
@@ -1189,6 +1212,7 @@ _DISTANCE_SORT_KEYS: Final = _FIELD_SORT_KEYS | {"lat", "lon"}
 _RELEVANCE_SORT_KEYS: Final = _SORT_KEYS | {"q"}
 _SORT_KEYS_BY: Final = {
     "field": _FIELD_SORT_KEYS,
+    "connection_field": _FIELD_SORT_KEYS,
     "distance": _DISTANCE_SORT_KEYS,
     "relevance": _RELEVANCE_SORT_KEYS,
 }
@@ -1225,7 +1249,10 @@ _CONDITION_PARSERS: Final[
 def _sort_key(item: object, path: str) -> SortKey:
     by = item.get("by") if isinstance(item, Mapping) else None
     if not isinstance(item, Mapping) or not isinstance(by, str) or by not in _SORT_BYS:
-        msg = "Sort by name, created, updated, field, distance or relevance."
+        msg = (
+            "Sort by name, created, updated, field, connection_field, distance "
+            + "or relevance."
+        )
         raise InvalidQueryError(msg, path=path)
     # What matches best comes first unless asked otherwise.
     direction = item.get("dir", "desc" if by == "relevance" else "asc")
@@ -1245,7 +1272,7 @@ def _sort_key(item: object, path: str) -> SortKey:
         type=_string(item.get("type"), path, name="type"),
         key=_string(item.get("key"), path, name="key"),
     )
-    if by == "field":
+    if by in {"field", "connection_field"}:
         return field
     return replace(
         field,
@@ -1425,8 +1452,9 @@ def rename_connection_search(stored: Any, old: str, new: str) -> Any:  # noqa: A
 def rename_relationship(stored: Any, old: str, new: str) -> Any:  # noqa: ANN401
     """Return stored search JSON naming `new` wherever it followed `old`.
 
-    A connection condition, a grouping by related items and a total of connections'
-    fields name a relationship; everything else is left as it was.
+    A connection condition, a grouping by related items, a total of connections'
+    fields and a sort by a connection's field name a relationship; everything else
+    is left as it was.
     """
     if isinstance(stored, list):
         return [rename_relationship(part, old, new) for part in stored]
@@ -1435,6 +1463,8 @@ def rename_relationship(stored: Any, old: str, new: str) -> Any:  # noqa: ANN401
     copied = {k: rename_relationship(v, old, new) for k, v in stored.items()}
     if copied.get("on") == "connections":
         _retype_measure(copied, old, new)
+    if copied.get("by") == "connection_field" and copied.get("type") == old:
+        copied["type"] = new
     follows = copied.get("kind") == "connection" or copied.get("by") == "related"
     if follows and copied.get("relationship") == old:
         copied["relationship"] = new

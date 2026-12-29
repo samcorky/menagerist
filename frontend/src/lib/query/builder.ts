@@ -1046,11 +1046,30 @@ export function chipModels(
 
 export type SortChoice = { value: string; label: string };
 
+/** The sort choice for a field of a connection type, which items sort by at either end. */
+export function connectionFieldSubject(type: string, key: string): string {
+	return `connection:${JSON.stringify([type, key])}`;
+}
+
+export function parseConnectionFieldSubject(subject: string): { type: string; key: string } | null {
+	if (!subject.startsWith('connection:')) return null;
+	try {
+		const parsed: unknown = JSON.parse(subject.slice('connection:'.length));
+		if (!Array.isArray(parsed) || typeof parsed[0] !== 'string' || typeof parsed[1] !== 'string')
+			return null;
+		return { type: parsed[0], key: parsed[1] };
+	} catch {
+		return null;
+	}
+}
+
 export function sortValue(sort: SortKey[]): string {
 	const first = sort[0];
 	if (!first) return 'default';
 	if (first.by === 'field' || first.by === 'distance')
 		return fieldSubject(first.type ?? '', first.key ?? '');
+	if (first.by === 'connection_field')
+		return connectionFieldSubject(first.type ?? '', first.key ?? '');
 	return first.by;
 }
 
@@ -1065,6 +1084,8 @@ export function sortFromValue(
 ): SortKey[] {
 	if (value === 'name' || value === 'created' || value === 'updated' || value === 'edited')
 		return [{ by: value, dir }];
+	const connection = parseConnectionFieldSubject(value);
+	if (connection) return [{ by: 'connection_field', ...connection, dir }];
 	const field = parseFieldSubject(value);
 	if (!field) return [];
 	const key = { type: field.type, key: field.key, dir };

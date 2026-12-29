@@ -6,7 +6,7 @@ A wrong operator or value for a field that does exist is a 400.
 
 import re
 import uuid
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import Any, Final, cast
@@ -314,7 +314,7 @@ def resolve_fields(query: Query, schemas: _Schemas) -> FieldResolution:
         elif isinstance(condition, DateCondition):
             _check_date_condition(condition, path)
     for index, key in enumerate(query.sort):
-        if key.type and key.key:
+        if key.type and key.key and key.by != "connection_field":
             _resolve_sort(schemas, kinds, warnings, index, key)
     return FieldResolution(
         kinds=kinds,
@@ -363,6 +363,37 @@ def resolve_details(
             if _resolve_field(schemas, kinds, warnings, checked, inner):
                 stale.add(checked)
     return FieldResolution(kinds=kinds, warnings=warnings, stale=frozenset(stale))
+
+
+def resolve_connection_sorts(
+    sort: Sequence[SortKey],
+    schemas: _Schemas,
+    relationships: Mapping[str, RelationshipInfo],
+) -> FieldResolution:
+    """Resolve the connections' fields items are sorted by against their schemas.
+
+    `relationships` holds the live connection types the sort names and `schemas` the
+    schema of each, its parent's fields included. A sort naming a type or field that
+    is gone warns and sorts nothing.
+
+    Raises:
+        InvalidQueryError: For a field whose values cannot be sorted.
+    """
+    kinds: dict[FieldKey, str] = {}
+    warnings: list[QueryWarning] = []
+    for index, key in enumerate(sort):
+        if key.by != "connection_field":
+            continue
+        if key.type not in relationships:
+            warnings.append(
+                QueryWarning(
+                    f"sort[{index}]",
+                    f"The connection type '{key.type}' no longer exists.",
+                )
+            )
+            continue
+        _resolve_sort(schemas, kinds, warnings, index, key)
+    return FieldResolution(kinds=kinds, warnings=warnings)
 
 
 @dataclass(frozen=True)

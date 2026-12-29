@@ -774,6 +774,11 @@ def _field_sort_value(
         if point is None:
             return None
         return distance_m(key.lat or 0.0, key.lon or 0.0, *point)
+    return _sortable(value, kind)
+
+
+def _sortable(value: object, kind: str) -> SortValue:
+    """A field's value as it sorts: a number, a date as written, or folded text."""
     if kind in _NUMERIC:
         return _number(value)
     if kind == "money":
@@ -781,6 +786,30 @@ def _field_sort_value(
     if not isinstance(value, str):
         return None
     return value if kind in {"date", "partialdate"} else sort_key(value)
+
+
+def _connection_sort_value(
+    node: Node, key: SortKey, ctx: ResolvedQuery, env: QueryEnv | None
+) -> SortValue:
+    """The earliest (ascending) or latest (descending) value of a connection field.
+
+    Every live connection of the type or a subtype counts, at either end, to an item
+    in scope; an item with none that has the field set has nothing to sort by.
+    """
+    kind = ctx.detail_kinds.get((key.type or "", key.key or "", None))
+    if kind is None or key.type not in ctx.sort_relationships or env is None:
+        return None
+    family = edge_family(key.type or "", ctx.sort_relationships)
+    links = env.links.connected(node.id, env.scope) if env.links is not None else ()
+    values = [
+        value
+        for edge, _ in links
+        if edge.type in family
+        and (value := _sortable(edge.attributes.get(key.key or ""), kind)) is not None
+    ]
+    if not values:
+        return None
+    return cast("SortValue", (min if key.dir == "asc" else max)(values))
 
 
 def sort_values(
@@ -804,6 +833,8 @@ def sort_values(
             values.append(
                 score(key.q or "", node.name, node.description, fuzzy=True) or ELSEWHERE
             )
+        elif key.by == "connection_field":
+            values.append(_connection_sort_value(node, key, ctx, env))
         else:
             values.append(_field_sort_value(node, key, ctx, env=env))
     return tuple(values)

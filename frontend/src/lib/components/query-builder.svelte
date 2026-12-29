@@ -13,6 +13,7 @@
 	import {
 		applyDraft,
 		conditionNumbers,
+		connectionFieldSubject,
 		draftPathFor,
 		fieldSubject,
 		parseFieldSubject,
@@ -26,6 +27,7 @@
 	import { ConnectionLookups } from '$lib/query/connection-lookups.svelte';
 	import { canNestConnection } from '$lib/query/limits';
 	import {
+		buildCatalogue,
 		fieldReferenceLabel,
 		findField,
 		groupByType,
@@ -237,6 +239,31 @@
 			sortGroups.some((g) => g.fields.some((f) => fieldSubject(f.type, f.key) === sortChoice))
 	);
 	const staleSort = $derived(sortIsKnown ? null : parseFieldSubject(sortChoice));
+	// Items also sort by a field of their connections, read at either end.
+	const sortsByConnection = $derived(sortable && scope !== 'connections');
+	$effect(() => {
+		if (sortsByConnection && (open || inline)) void connections.loadRelationships();
+	});
+	const connectionCatalogue = $derived(
+		sortsByConnection && connections.relationships
+			? buildCatalogue(connections.relationships)
+			: null
+	);
+	const connectionSortGroups = $derived(
+		connectionCatalogue
+			? groupByType(
+					connectionCatalogue,
+					sortableFields(connectionCatalogue).filter((f) => f.kind !== 'location')
+				)
+			: []
+	);
+	const staleConnectionSort = $derived(
+		connectionCatalogue !== null &&
+			sortChoice.startsWith('connection:') &&
+			!connectionSortGroups.some((g) =>
+				g.fields.some((f) => connectionFieldSubject(f.type, f.key) === sortChoice)
+			)
+	);
 	// A location sorts by distance, so it also asks where to measure from.
 	const sortsByPlace = (value: string) => {
 		const subject = parseFieldSubject(value);
@@ -273,6 +300,20 @@
 					value: fieldSubject(f.type, f.key),
 					label: f.label,
 					group: group.label,
+					selectedLabel: `${group.label} › ${f.label}`
+				});
+			}
+		}
+		if (staleConnectionSort) {
+			items.push({ value: sortChoice, label: 'A connection field (no longer exists)' });
+		}
+		for (const group of connectionSortGroups) {
+			const connection = `Connections: ${group.label}`;
+			for (const f of group.fields) {
+				items.push({
+					value: connectionFieldSubject(f.type, f.key),
+					label: f.label,
+					group: connection,
 					selectedLabel: `${group.label} › ${f.label}`
 				});
 			}
@@ -357,7 +398,7 @@
 						<p class="text-sm text-muted-foreground">Add a position to sort by distance.</p>
 					{/if}
 				{/if}
-				{#if sortWarned || staleSort}
+				{#if sortWarned || staleSort || staleConnectionSort}
 					<p class="flex items-start gap-1.5 text-sm">
 						<TriangleAlert class="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
 						<span>{STALE_SORT_MESSAGE}</span>

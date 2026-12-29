@@ -77,9 +77,7 @@ export function nodeSortParams(sort: readonly SortKey[]): {
 	sort?: NodeSort[];
 	order?: SortOrder[];
 } {
-	const keys = sort.filter(
-		(key) => key.by !== 'field' && key.by !== 'distance' && key.by !== 'relevance'
-	);
+	const keys = sort.filter((key) => key.by in NODE_SORT);
 	if (keys.length === 0) return {};
 	return {
 		sort: keys.map((key) => NODE_SORT[key.by as keyof typeof NODE_SORT]),
