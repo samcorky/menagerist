@@ -98,7 +98,9 @@ async def test_warns_once_when_there_is_no_administrator(
     warnings = [entry for entry in logs if entry["log_level"] == "warning"]
     assert [entry["event"] for entry in warnings] == [startup.NO_ADMINISTRATOR_WARNING]
     assert "/setup" in startup.NO_ADMINISTRATOR_WARNING
-    assert "menagerist identity create-admin" in startup.NO_ADMINISTRATOR_WARNING
+    assert "menagerist identity account create --role admin" in (
+        startup.NO_ADMINISTRATOR_WARNING
+    )
 
 
 async def test_members_and_disabled_administrators_do_not_count(

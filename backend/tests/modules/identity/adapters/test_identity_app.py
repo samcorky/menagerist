@@ -17,11 +17,18 @@ from pydantic import SecretStr
 from app.entrypoints.api.shared.access_guard import get_access_guard
 from app.modules.identity.adapters.cli import identity_app
 from app.modules.identity.adapters.cli.identity_app import (
-    create_admin,
+    create_account,
+    disable,
+    enable,
     list_accounts,
     reset_password,
     set_display_name,
+    set_role,
     unlock,
+)
+from app.modules.identity.adapters.cli.session_app import (
+    end as end_session,
+    list_sessions,
 )
 from app.modules.identity.adapters.cli.token_app import (
     create as token_create,
@@ -43,7 +50,7 @@ from app.shared_kernel.access_guard import DenyAllAccessGuard
 
 if TYPE_CHECKING:
     import uuid
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
     from tests.modules.identity.conftest import MakeUser, World
 
@@ -137,7 +144,7 @@ def test_first_admin_goes_through_setup_and_claims_existing_data(
     """With no accounts it is first-run setup: an admin, and the claim runs."""
     asked = _prompts(monkeypatch, PASSWORD, PASSWORD)
 
-    result = create_admin(username="Sam")
+    result = create_account(username="Sam", role="admin")
 
     admin = next(iter(world.users._users.values()))
     assert (admin.username, admin.role, admin.password_expired) == (
@@ -162,7 +169,7 @@ def test_password_is_never_echoed_or_stored_in_clear(
     """Neither the password nor its hash appears in output or logs."""
     _prompts(monkeypatch, PASSWORD, PASSWORD)
 
-    result = create_admin(username="sam")
+    result = create_account(username="sam", role="admin")
 
     stored = next(iter(world.users._users.values())).password_hash
     out = capsys.readouterr()
@@ -182,7 +189,7 @@ def test_password_can_come_from_the_environment(
     monkeypatch.setenv(PASSWORD_ENV_VAR, PASSWORD)
     monkeypatch.setattr(getpass, "getpass", lambda _p="": pytest.fail("prompted"))
 
-    create_admin(username="sam", display_name="Sam C")
+    create_account(username="sam", role="admin", display_name="Sam C")
 
     admin = next(iter(world.users._users.values()))
     assert admin.display_name == "Sam C"
@@ -200,7 +207,7 @@ def test_mismatched_confirmation_creates_nothing(
     _prompts(monkeypatch, PASSWORD, "something else entirely")
 
     with pytest.raises(SystemExit) as stop:
-        create_admin(username="sam")
+        create_account(username="sam", role="admin")
 
     assert stop.value.code == 1
     assert "do not match" in capsys.readouterr().err
@@ -218,7 +225,7 @@ def test_a_weak_password_is_refused_with_a_message(
     monkeypatch.setenv(PASSWORD_ENV_VAR, "short")
 
     with pytest.raises(SystemExit) as stop:
-        create_admin(username="sam")
+        create_account(username="sam", role="admin")
 
     assert stop.value.code == 1
     assert "password" in capsys.readouterr().err.lower()
@@ -236,7 +243,7 @@ def test_a_further_admin_has_an_expired_password_and_claims_nothing(
     world.users._users[existing.id] = existing
     monkeypatch.setenv(PASSWORD_ENV_VAR, PASSWORD)
 
-    result = create_admin(username="bob")
+    result = create_account(username="bob", role="admin")
 
     bob = next(u for u in world.users._users.values() if u.username == "bob")
     assert (bob.role, bob.password_expired) == (Role.ADMIN, True)
@@ -257,7 +264,7 @@ def test_a_taken_username_is_refused(
     monkeypatch.setenv(PASSWORD_ENV_VAR, PASSWORD)
 
     with pytest.raises(SystemExit) as stop:
-        create_admin(username="Alice")
+        create_account(username="Alice", role="admin")
 
     assert stop.value.code == 1
     assert capsys.readouterr().err.strip()
@@ -353,7 +360,7 @@ def test_password_can_come_from_a_secret_file(
     monkeypatch.setattr("app.platform.config._base.SECRETS_DIR", tmp_path)
     monkeypatch.setattr(getpass, "getpass", lambda _p="": pytest.fail("prompted"))
 
-    create_admin(username="sam")
+    create_account(username="sam", role="admin")
 
     assert next(iter(world.users._users.values())).username == "sam"
     out = capsys.readouterr()
@@ -366,7 +373,7 @@ def test_the_prompt_is_the_fallback_without_env_or_secret_file(
     """With no env var or secret file the hidden, confirmed prompt is used."""
     asked = _prompts(monkeypatch, PASSWORD, PASSWORD)
 
-    create_admin(username="sam")
+    create_account(username="sam", role="admin")
 
     assert asked == ["Password: ", "Confirm password: "]
 
@@ -707,9 +714,11 @@ def test_token_list_shows_the_tokens_but_never_a_secret(
     assert row["name"] == "prometheus"
     assert row["grants"] == MEMBER_GRANT
     assert row["id"] == stored.id
+    capsys.readouterr()
     set_format(OutputFormat.JSON)
     emit_result(report)
     out = capsys.readouterr().out
+    assert out.lstrip().startswith("["), out
     assert json.loads(out)[0]["name"] == "prometheus"
     assert plaintext not in out
     assert stored.secret_hash not in out
@@ -758,3 +767,158 @@ def test_token_revoke_deletes_only_that_accounts_token(
 
     assert str(stored.id) in str(result["message"])
     assert world.tokens._tokens == {}
+
+
+# `identity account`: members, roles, disabling; `identity session`.
+
+
+def test_account_create_makes_a_member_by_default(
+    world: World, make_user: MakeUser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With accounts already there, `create` adds a member who must change it."""
+    admin = make_user("sam", role=Role.ADMIN)
+    world.users._users[admin.id] = admin
+    _prompts(monkeypatch, PASSWORD, PASSWORD)
+
+    result = create_account(username="mia")
+
+    assert "member 'mia'" in str(result["message"])
+    mia = next(u for u in world.users._users.values() if u.username == "mia")
+    assert mia.role is Role.MEMBER
+    assert mia.password_expired
+
+
+def test_account_create_refuses_a_first_account_that_is_not_an_admin(
+    world: World,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    claim: _SpyClaim,
+) -> None:
+    """First-run setup needs `--role admin`; nothing is created or claimed."""
+    _prompts(monkeypatch, PASSWORD, PASSWORD)
+
+    with pytest.raises(SystemExit) as stop:
+        create_account(username="mia")
+
+    assert stop.value.code == 1
+    assert "--role admin" in capsys.readouterr().err
+    assert world.users._users == {}
+    assert claim.owners == []
+
+
+def test_set_role_promotes_and_demotes(world: World, make_user: MakeUser) -> None:
+    """A member becomes an admin and back again."""
+    admin = make_user("sam", role=Role.ADMIN)
+    mia = make_user("mia")
+    world.users._users |= {admin.id: admin, mia.id: mia}
+
+    assert "now admin" in str(set_role(username="mia", role="admin")["message"])
+    assert world.users._users[mia.id].role is Role.ADMIN
+    set_role(username="mia", role="member")
+    assert world.users._users[mia.id].role is Role.MEMBER
+
+
+def test_the_last_administrator_cannot_be_demoted_or_disabled(
+    world: World, make_user: MakeUser, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """There must always be one active administrator."""
+    admin = make_user("sam", role=Role.ADMIN)
+    world.users._users[admin.id] = admin
+
+    runs: tuple[Callable[[], object], ...] = (
+        lambda: set_role(username="sam", role="member"),
+        lambda: disable(username="sam"),
+    )
+    for run in runs:
+        with pytest.raises(SystemExit) as stop:
+            run()
+        assert stop.value.code == 1
+        assert "at least one active administrator" in capsys.readouterr().err
+    assert world.users._users[admin.id].role is Role.ADMIN
+    assert not world.users._users[admin.id].disabled
+
+
+def test_disable_ends_the_sessions_and_enable_lets_the_account_back(
+    world: World, make_user: MakeUser
+) -> None:
+    """Disabling ends every session; enabling clears the flag."""
+    admin = make_user("sam", role=Role.ADMIN)
+    mia = make_user("mia")
+    world.users._users |= {admin.id: admin, mia.id: mia}
+    _add_session(world, mia)
+
+    assert "sessions ended" in str(disable(username="mia")["message"])
+    assert world.users._users[mia.id].disabled
+    assert world.sessions._sessions == {}
+    enable(username="mia")
+    assert not world.users._users[mia.id].disabled
+
+
+def _add_session(world: World, user: User) -> Session:
+    now = datetime.now(UTC)
+    session = Session.create(
+        user_id=user.id,
+        token_hash=f"hash-{uuid7()}",
+        now=now,
+        ttl=timedelta(days=1),
+        client_ip="192.0.2.7",
+    )
+    world.sessions._sessions[session.id] = session
+    return session
+
+
+def test_session_list_shows_sessions_but_never_a_token_hash(
+    world: World, make_user: MakeUser, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Every account's sessions, or one account's; `--json` parses."""
+    mia, otto = make_user("mia"), make_user("otto")
+    world.users._users |= {mia.id: mia, otto.id: otto}
+    mine = _add_session(world, mia)
+    _add_session(world, otto)
+
+    everyone = _token_rows(list_sessions())
+    only_mia = _token_rows(list_sessions(username="mia"))
+
+    assert {row["username"] for row in everyone} == {"mia", "otto"}
+    assert [(row["id"], row["address"]) for row in only_mia] == [(mine.id, "192.0.2.7")]
+    set_format(OutputFormat.JSON)
+    emit_result(list_sessions(username="mia"))
+    out = capsys.readouterr().out
+    assert json.loads(out)[0]["username"] == "mia"
+    assert mine.token_hash not in out
+
+
+def test_session_end_ends_one_or_all_of_an_accounts_sessions(
+    world: World, make_user: MakeUser, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`--id` ends one; without it all go; another account's id is not found."""
+    mia, otto = make_user("mia"), make_user("otto")
+    world.users._users |= {mia.id: mia, otto.id: otto}
+    first = _add_session(world, mia)
+    _add_session(world, mia)
+    _add_session(world, mia)
+    others = _add_session(world, otto)
+
+    with pytest.raises(SystemExit):
+        end_session(username="mia", id=others.id)
+    assert "not found" in capsys.readouterr().err
+
+    assert end_session(username="mia", id=first.id)["message"] == (
+        "Ended 1 session for 'mia'."
+    )
+    assert end_session(username="mia")["message"] == "Ended 2 sessions for 'mia'."
+    assert set(world.sessions._sessions) == {others.id}
+
+
+def test_session_commands_report_an_unknown_account(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A missing account is named plainly."""
+    for run in (
+        lambda: list_sessions(username="nobody"),
+        lambda: end_session(username="nobody"),
+    ):
+        with pytest.raises(SystemExit) as stop:
+            run()
+        assert stop.value.code == 1
+        assert "does not exist" in capsys.readouterr().err
