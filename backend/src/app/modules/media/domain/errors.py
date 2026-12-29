@@ -1,4 +1,9 @@
-from app.shared_kernel.errors import ConflictError, NotFoundError, ValidationError
+from app.shared_kernel.errors import (
+    ConflictError,
+    NotFoundError,
+    UnavailableError,
+    ValidationError,
+)
 
 
 class MediaAssetNotFoundError(NotFoundError):
@@ -37,3 +42,15 @@ class CoverAlreadySetError(ConflictError):
 
 class AttachTargetNotFoundError(NotFoundError):
     """Raised when the entity to attach media to is missing or not visible."""
+
+
+class LinkNotFoundError(NotFoundError):
+    """Raised when an item has no web address in the link field named."""
+
+
+class NotAFileError(ValidationError):
+    """Raised when a link leads to a web page or anything else that is no file."""
+
+
+class LinkUnreachableError(UnavailableError):
+    """Raised when the address a link holds cannot be read just now."""

@@ -9,6 +9,7 @@ from app.entrypoints.api.shared.bridges.attach_target_access import (
     get_attach_target_access,
 )
 from app.entrypoints.api.shared.bridges.media_history import build_item_history
+from app.entrypoints.api.shared.bridges.media_item_links import get_media_item_links
 from app.entrypoints.api.shared.dependencies import get_current_actor
 from app.entrypoints.api.shared.settings_reader import get_settings_reader
 from app.modules.media.adapters.imaging.pillow_processor import PillowImageProcessor
@@ -19,6 +20,7 @@ from app.modules.media.adapters.persistence.unit_of_work import (
 from app.modules.media.adapters.policy.content_type_attachment_policy import (
     ContentTypeAttachmentPolicy,
 )
+from app.modules.media.adapters.sniffing.filetype_sniffer import FiletypeSniffer
 from app.modules.media.adapters.storage.local_filesystem import (
     LocalFilesystemMediaStorage,
 )
@@ -26,6 +28,7 @@ from app.modules.media.application.attach_media import AttachMedia
 from app.modules.media.application.clear_media_cover import ClearMediaCover
 from app.modules.media.application.delete_media import DeleteMedia
 from app.modules.media.application.detach_media import DetachMedia
+from app.modules.media.application.fetch_and_attach_media import FetchAndAttachMedia
 from app.modules.media.application.get_media import GetMedia
 from app.modules.media.application.get_media_location import GetMediaLocation
 from app.modules.media.application.list_node_media import ListNodeMedia
@@ -40,12 +43,15 @@ from app.modules.media.application.upload_and_attach_media import UploadAndAttac
 from app.modules.media.ports.attach_target_access import AttachTargetAccess
 from app.modules.media.ports.attachment_policy import AttachmentPolicyPort
 from app.modules.media.ports.image_processor import ImageProcessorPort
+from app.modules.media.ports.item_links import ItemLinks
 from app.modules.media.ports.media_storage import MediaStoragePort
 from app.modules.media.ports.unit_of_work import MediaRepos, MediaUnitOfWork
 from app.platform.config.media import MediaSettings, get_media_settings
 from app.platform.database import get_session_factory
+from app.platform.outbound_http import outbound_http
 from app.shared_kernel.access_guard import AccessGuard
 from app.shared_kernel.actor import Actor
+from app.shared_kernel.outbound_http import OutboundHttp
 from app.shared_kernel.settings import SettingsReader
 
 
@@ -208,6 +214,20 @@ def get_upload_and_attach_use_case(
     return UploadAndAttachMedia(
         uow, guard, storage, attachment_policy, image_processor, targets
     )
+
+
+def get_link_fetcher() -> OutboundHttp:
+    """The outbound client a linked file is fetched through."""
+    return outbound_http()
+
+
+def get_fetch_and_attach_use_case(
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    links: Annotated[ItemLinks, Depends(get_media_item_links)],
+    http: Annotated[OutboundHttp, Depends(get_link_fetcher)],
+    upload: Annotated[UploadAndAttachMedia, Depends(get_upload_and_attach_use_case)],
+) -> FetchAndAttachMedia:
+    return FetchAndAttachMedia(guard, links, http, FiletypeSniffer(), upload)
 
 
 def get_list_node_media_use_case(

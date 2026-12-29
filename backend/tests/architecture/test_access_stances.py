@@ -293,6 +293,7 @@ EXPECTED_CONTENT: frozenset[str] = frozenset(
         "media.ClearMediaCover",
         "media.DeleteMedia",
         "media.DetachMedia",
+        "media.FetchAndAttachMedia",
         "media.GetMedia",
         "media.GetMediaLocation",
         "media.ListAttachedFiles",

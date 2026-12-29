@@ -32,6 +32,7 @@ from app.modules.media.adapters.api.dependencies import (
     get_clear_media_cover_use_case,
     get_delete_media_use_case,
     get_detach_media_use_case,
+    get_fetch_and_attach_use_case,
     get_get_media_use_case,
     get_list_node_media_use_case,
     get_media_location_use_case,
@@ -55,6 +56,7 @@ from app.modules.media.adapters.api.media.schemas import (
     AttachMediaRequest,
     CoverRequest,
     DetachMediaRequest,
+    FetchAndAttachMediaRequest,
     MediaAssetResponse,
     MediaAttachmentResponse,
     MediaLocationResponse,
@@ -66,6 +68,7 @@ from app.modules.media.application.attach_media import AttachMedia
 from app.modules.media.application.clear_media_cover import ClearMediaCover
 from app.modules.media.application.delete_media import DeleteMedia, DeleteMediaCommand
 from app.modules.media.application.detach_media import DetachMedia
+from app.modules.media.application.fetch_and_attach_media import FetchAndAttachMedia
 from app.modules.media.application.get_media import GetMedia, GetMediaQuery
 from app.modules.media.application.get_media_location import (
     GetMediaLocation,
@@ -92,9 +95,12 @@ from app.modules.media.domain.errors import (
     COVER_ALREADY_SET_MESSAGE,
     AttachTargetNotFoundError,
     CoverAlreadySetError,
+    LinkNotFoundError,
+    LinkUnreachableError,
     MediaAssetNotFoundError,
     MediaAttachmentNotFoundError,
     MediaFileTooLargeError,
+    NotAFileError,
     ThumbnailNotAvailableError,
     UnsupportedMediaTypeError,
 )
@@ -235,6 +241,44 @@ async def upload_and_attach_media(
         ),
         actor,
     )
+    return MediaAttachmentResponse.from_domain(attachment, uploaded=True)
+
+
+@router.post(
+    "/attachments/fetch",
+    response_model=MediaAttachmentResponse,
+    status_code=201,
+    operation_id="fetch_and_attach_media",
+    dependencies=[Depends(rate_limited(RateLimitBucket.UPLOADS))],
+    responses={
+        **RATE_LIMITED_RESPONSE,
+        **error_response(
+            LinkNotFoundError, detail="This item has no web address in that field."
+        ),
+        **error_response(
+            NotAFileError, detail="That address is a web page, not a file."
+        ),
+        **error_response(
+            LinkUnreachableError,
+            detail="That address couldn't be read just now. Try again later.",
+        ),
+        **error_response(
+            UnsupportedMediaTypeError, detail="content type not permitted"
+        ),
+    },
+)
+async def fetch_and_attach_media(
+    body: FetchAndAttachMediaRequest,
+    use_case: Annotated[FetchAndAttachMedia, Depends(get_fetch_and_attach_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+    settings: Annotated[MediaSettings, Depends(get_media_settings)],
+) -> MediaAttachmentResponse:
+    """Keep a copy of the file one of an item's link fields points to.
+
+    The address is read from the item itself. Its type is told from its first bytes,
+    and it is kept as an upload is, with the same size limit and allowed types.
+    """
+    attachment = await use_case.handle(body.to_command(settings.max_upload_size), actor)
     return MediaAttachmentResponse.from_domain(attachment, uploaded=True)
 
 

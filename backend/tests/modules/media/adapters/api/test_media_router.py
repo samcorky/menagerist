@@ -7,8 +7,10 @@ from app.entrypoints.api import create_app
 from app.entrypoints.api.shared.bridges.attach_target_access import (
     get_attach_target_access,
 )
+from app.entrypoints.api.shared.bridges.media_item_links import get_media_item_links
 from app.modules.media.adapters.api.dependencies import (
     get_image_processor,
+    get_link_fetcher,
     get_media_repos,
     get_media_storage,
     get_media_uow,
@@ -27,6 +29,8 @@ from app.modules.media.adapters.persistence.unit_of_work import (
 from app.modules.media.adapters.storage.in_memory_media_storage import (
     InMemoryMediaStorage,
 )
+from app.modules.media.ports.item_links import ItemLink
+from app.shared_kernel.outbound_http import InMemoryOutboundHttp, OutboundResponse
 
 if TYPE_CHECKING:
     import pytest
@@ -428,3 +432,64 @@ def test_an_upload_drops_its_location_for_someone_who_asked() -> None:
 
     content = client.get(f"/api/v1/media/{asset['id']}/content").content
     assert b"GPS" not in content
+
+
+LINKED_ITEM = uuid.UUID(int=7)
+LINK_URL = "https://www.ti.com/lit/ds/symlink/na555.pdf"
+LINKED_PDF = b"%PDF-1.7\n1 0 obj\n<<>>\nendobj\n"
+
+
+class _Links:
+    async def link(
+        self, item_id: uuid.UUID, field: str, *, scope: ContentFilter
+    ) -> ItemLink | None:
+        if (item_id, field) == (LINKED_ITEM, "datasheet"):
+            return ItemLink(url=LINK_URL, name="NE555P Datasheet")
+        return None
+
+
+def _link_client(body: bytes) -> tuple[TestClient, InMemoryMediaAssetRepository]:
+    app, assets, _ = _app_with_in_memory_media()
+    http = InMemoryOutboundHttp()
+    http.reply(
+        LINK_URL, OutboundResponse(url=LINK_URL, status=200, headers={}, body=body)
+    )
+    app.dependency_overrides[get_media_item_links] = lambda: _Links()
+    app.dependency_overrides[get_link_fetcher] = lambda: http
+    return TestClient(app), assets
+
+
+def test_a_linked_pdf_is_kept_as_one_of_the_item_s_files() -> None:
+    """Named by the item and field, typed by its bytes."""
+    client, assets = _link_client(LINKED_PDF)
+
+    response = client.post(
+        "/api/v1/media/attachments/fetch",
+        json={"target_id": str(LINKED_ITEM), "field": "datasheet"},
+    )
+
+    assert response.status_code == 201, response.text
+    assert response.json()["target_id"] == str(LINKED_ITEM)
+    asset = assets._assets[uuid.UUID(response.json()["asset_id"])]
+    assert (asset.filename, asset.content_type) == (
+        "NE555P Datasheet.pdf",
+        "application/pdf",
+    )
+
+
+def test_a_web_page_and_a_missing_link_are_refused() -> None:
+    """A page is a 400 and a field with no address a 404."""
+    client, _ = _link_client(b"<html><body>hello</body></html>")
+
+    page = client.post(
+        "/api/v1/media/attachments/fetch",
+        json={"target_id": str(LINKED_ITEM), "field": "datasheet"},
+    )
+    missing = client.post(
+        "/api/v1/media/attachments/fetch",
+        json={"target_id": str(LINKED_ITEM), "field": "manual"},
+    )
+
+    assert page.status_code == 400
+    assert page.json()["detail"] == "That address is a web page, not a file."
+    assert missing.status_code == 404

@@ -196,6 +196,7 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "media.ListAttachedFiles": "media:item:read",
     "media.ListNodeCovers": "media:item:read",
     "media.ListNodeMedia": "media:item:read",
+    "media.FetchAndAttachMedia": "media:item:write",
     "media.RemoveMediaLocation": "media:item:write",
     "media.SetMediaCover": "media:item:write",
     "media.SetMediaSet": "media:item:write",
