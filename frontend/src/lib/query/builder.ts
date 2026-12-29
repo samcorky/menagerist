@@ -429,6 +429,9 @@ export type RelationshipChoice = {
 	parent?: string | null;
 	attributes_schema?: Record<string, unknown> | null;
 	effective_schema?: Record<string, unknown> | null;
+	/** The item types allowed at each end, a parent's included; empty allows any. */
+	effective_source_types?: string[] | null;
+	effective_target_types?: string[] | null;
 };
 
 /** An item the "Is connected to" picker can offer. */
@@ -1063,6 +1066,26 @@ export function parseConnectionFieldSubject(subject: string): { type: string; ke
 	}
 }
 
+/** The sort choice for a field of the items at the other end of a connection type. */
+export function linkedFieldSubject(relationship: string, type: string, key: string): string {
+	return `linked:${JSON.stringify([relationship, type, key])}`;
+}
+
+export function parseLinkedFieldSubject(
+	subject: string
+): { relationship: string; type: string; key: string } | null {
+	if (!subject.startsWith('linked:')) return null;
+	try {
+		const parsed: unknown = JSON.parse(subject.slice('linked:'.length));
+		if (!Array.isArray(parsed) || !parsed.slice(0, 3).every((part) => typeof part === 'string'))
+			return null;
+		const [relationship, type, key] = parsed as string[];
+		return parsed.length === 3 ? { relationship, type, key } : null;
+	} catch {
+		return null;
+	}
+}
+
 export function sortValue(sort: SortKey[]): string {
 	const first = sort[0];
 	if (!first) return 'default';
@@ -1070,6 +1093,8 @@ export function sortValue(sort: SortKey[]): string {
 		return fieldSubject(first.type ?? '', first.key ?? '');
 	if (first.by === 'connection_field')
 		return connectionFieldSubject(first.type ?? '', first.key ?? '');
+	if (first.by === 'linked_field')
+		return linkedFieldSubject(first.relationship ?? '', first.type ?? '', first.key ?? '');
 	return first.by;
 }
 
@@ -1086,6 +1111,8 @@ export function sortFromValue(
 		return [{ by: value, dir }];
 	const connection = parseConnectionFieldSubject(value);
 	if (connection) return [{ by: 'connection_field', ...connection, dir }];
+	const linked = parseLinkedFieldSubject(value);
+	if (linked) return [{ by: 'linked_field', ...linked, dir }];
 	const field = parseFieldSubject(value);
 	if (!field) return [];
 	const key = { type: field.type, key: field.key, dir };

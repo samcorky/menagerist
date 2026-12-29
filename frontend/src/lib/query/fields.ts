@@ -51,6 +51,8 @@ export type FieldInfo = {
 	origin?: string;
 	/** A choice with no option list to offer, so its values are typed (R17). */
 	typedChoice?: boolean;
+	/** A worked-out field, filtered and sorted as the kind of value it gives. */
+	computed?: boolean;
 };
 
 /** A saved single field the builder can search by, from the presets listing. */
@@ -155,7 +157,15 @@ export function buildCatalogue(
 			if (!kind) continue;
 			const label = title(prop, key);
 			const archived = readPropMeta(field).archived === true;
-			const base = { type: t.slug, typeLabel: t.label, key, prop, archived };
+			const computed = readPropMeta(field).kind === 'computed';
+			const base = {
+				type: t.slug,
+				typeLabel: t.label,
+				key,
+				prop,
+				archived,
+				...(computed ? { computed } : {})
+			};
 			fields.push({ ...base, label, kind });
 			if (kind !== 'group' || prop.type !== 'array' || !isRec(prop.items)) continue;
 			for (const [subKey, sub] of propertiesOf(prop.items)) {

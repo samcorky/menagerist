@@ -142,16 +142,19 @@ export type SortKey = {
 		| 'edited'
 		| 'field'
 		| 'connection_field'
+		| 'linked_field'
 		| 'distance'
 		| 'relevance';
 	dir?: 'asc' | 'desc';
 	/**
-	 * The item type `field` and `distance` name, or the connection type `connection_field`
-	 * names: its connections at either end, the earliest value first when ascending and the
-	 * latest first when descending.
+	 * The item type `field`, `distance` and `linked_field` name, or the connection type
+	 * `connection_field` names: its connections at either end, the earliest value first when
+	 * ascending and the latest first when descending.
 	 */
 	type?: string;
 	key?: string;
+	/** The connection type whose far items `linked_field` reads `type`'s field `key` of. */
+	relationship?: string;
 	/** Where `distance` measures from; missing only while the row is being filled in. */
 	lat?: number;
 	lon?: number;

@@ -791,21 +791,33 @@ def _sortable(value: object, kind: str) -> SortValue:
 def _connection_sort_value(
     node: Node, key: SortKey, ctx: ResolvedQuery, env: QueryEnv | None
 ) -> SortValue:
-    """The earliest (ascending) or latest (descending) value of a connection field.
+    """The earliest (ascending) or latest (descending) value over an item's connections.
 
-    Every live connection of the type or a subtype counts, at either end, to an item
-    in scope; an item with none that has the field set has nothing to sort by.
+    The value is the connection's own field, or with `linked_field` the field of the
+    item at its other end. Every live connection of the type or a subtype counts, at
+    either end, to an item in scope; an item with none that has the field set has
+    nothing to sort by.
     """
-    kind = ctx.detail_kinds.get((key.type or "", key.key or "", None))
-    if kind is None or key.type not in ctx.sort_relationships or env is None:
+    linked = key.by == "linked_field"
+    kinds = ctx.field_kinds if linked else ctx.detail_kinds
+    kind = kinds.get((key.type or "", key.key or "", None))
+    slug = (key.relationship if linked else key.type) or ""
+    if kind is None or slug not in ctx.sort_relationships or env is None:
         return None
-    family = edge_family(key.type or "", ctx.sort_relationships)
+    family = edge_family(slug, ctx.sort_relationships)
+    types = (key.type, *ctx.families.get(key.type or "", ()))
     links = env.links.connected(node.id, env.scope) if env.links is not None else ()
     values = [
         value
-        for edge, _ in links
+        for edge, far in links
         if edge.type in family
-        and (value := _sortable(edge.attributes.get(key.key or ""), kind)) is not None
+        and (not linked or far.type in types)
+        and (
+            value := _sortable(
+                (far if linked else edge).attributes.get(key.key or ""), kind
+            )
+        )
+        is not None
     ]
     if not values:
         return None
@@ -833,7 +845,7 @@ def sort_values(
             values.append(
                 score(key.q or "", node.name, node.description, fuzzy=True) or ELSEWHERE
             )
-        elif key.by == "connection_field":
+        elif key.by in {"connection_field", "linked_field"}:
             values.append(_connection_sort_value(node, key, ctx, env))
         else:
             values.append(_field_sort_value(node, key, ctx, env=env))

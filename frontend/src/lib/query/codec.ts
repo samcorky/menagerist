@@ -396,6 +396,7 @@ function sortKey(data: unknown): SortKey | null {
 			'edited',
 			'field',
 			'connection_field',
+			'linked_field',
 			'distance',
 			'relevance'
 		].includes(by as string)
@@ -421,7 +422,14 @@ function sortKey(data: unknown): SortKey | null {
 	} else if ('q' in data) {
 		return null;
 	}
-	if (by === 'field' || by === 'connection_field' || by === 'distance') {
+	if (by === 'linked_field') {
+		const relationship = str(data.relationship);
+		if (relationship === null) return null;
+		out.relationship = relationship;
+	} else if ('relationship' in data) {
+		return null;
+	}
+	if (by === 'field' || by === 'connection_field' || by === 'linked_field' || by === 'distance') {
 		const type = str(data.type);
 		const key = str(data.key);
 		if (type === null || key === null) return null;
