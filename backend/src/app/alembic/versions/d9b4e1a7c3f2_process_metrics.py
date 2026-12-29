@@ -4,7 +4,7 @@ What each web worker and scheduler worker has counted since it started, saved by
 every minute, so a metrics scrape from any container adds every process up.
 
 Revision ID: d9b4e1a7c3f2
-Revises: f3a8c2e6b1d4
+Revises: c4e8a2f6d0b3
 Create Date: 2026-12-29 18:00:00.000000
 
 """
@@ -17,7 +17,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = "d9b4e1a7c3f2"
-down_revision: str | None = "f3a8c2e6b1d4"
+down_revision: str | None = "c4e8a2f6d0b3"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
