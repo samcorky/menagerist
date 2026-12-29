@@ -9,6 +9,7 @@ from app.shared_kernel.outbound_http import (
     OutboundFailure,
     OutboundHttpError,
     OutboundResponse,
+    OutboundService,
 )
 
 PUBLIC = "93.184.216.34"
@@ -29,6 +30,7 @@ def client(
     return HttpxOutboundHttp(
         OutboundHttpSettings(trusted_hosts=trusted_hosts),
         version="1.2.3",
+        service=OutboundService.TMDB,
         resolver=resolver,
         transport=handler
         or httpx2.MockTransport(lambda r: httpx2.Response(200, content=b"ok")),

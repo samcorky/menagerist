@@ -501,7 +501,6 @@ async def test_storage_limits_come_from_the_saved_settings(
         storage_directories(
             MediaSettings(storage_path=tmp_path),
             BackupSettings(path=tmp_path, staging_path=tmp_path),
-            metrics=tmp_path,
         )
     )
 

@@ -286,6 +286,7 @@ async def run_worker_cli(*, identity_file: Path | None = None) -> None:
         build_catalogue,
         build_schedule_source,
     )
+    from app.entrypoints.api.shared.process_metrics import saving_process_metrics
 
     stop = asyncio.Event()
     try:
@@ -306,9 +307,10 @@ async def run_worker_cli(*, identity_file: Path | None = None) -> None:
                     build_schedule_source(),
                 )
                 await log_job_schedules(factory, guard, catalogue, source)
-                await build_worker(
-                    factory, guard, catalogue, source, worker_id=worker_id
-                ).run(stop)
+                async with saving_process_metrics(f"worker-{worker_id}"):
+                    await build_worker(
+                        factory, guard, catalogue, source, worker_id=worker_id
+                    ).run(stop)
             logger.info("worker stopped")
     finally:
         await get_engine().dispose()

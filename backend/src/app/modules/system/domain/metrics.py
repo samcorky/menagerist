@@ -1,9 +1,14 @@
 """What an operator's monitoring reads from the instance, as plain numbers."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
+from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from app.shared_kernel.errors import NotFoundError
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 
 class MetricsDisabledError(NotFoundError):
@@ -46,6 +51,66 @@ class StorageFree:
 
     area: str
     free_bytes: int
+
+
+# How long until a process that stopped saving is taken to have stopped; a running
+# one saves far more often.
+PROCESS_COUNTS_FRESH_FOR = timedelta(minutes=10)
+
+# Where the counts of stopped processes are added together, so that the totals a
+# scrape reports only ever go up, as Prometheus expects of a counter.
+RETIRED_PROCESS = "retired"
+
+
+class SampleKind(StrEnum):
+    """The kinds of counted metric a process keeps; only these add up across them."""
+
+    COUNTER = "counter"
+    HISTOGRAM = "histogram"
+
+
+@dataclass(frozen=True, kw_only=True)
+class ProcessSample:
+    """One value a web or scheduler process has counted since it started.
+
+    `family` is the metric, such as `menagerist_outbound_requests`, and `name` the
+    series within it, such as `menagerist_outbound_requests_total` or a histogram's
+    `_bucket`. Labels are fixed names such as a route pattern or a service, never a
+    person, item or path.
+    """
+
+    family: str
+    kind: SampleKind
+    help: str
+    name: str
+    labels: tuple[tuple[str, str], ...]
+    value: float
+
+
+def add_up(processes: Iterable[Iterable[ProcessSample]]) -> tuple[ProcessSample, ...]:
+    """Each series once, with the values of every process added together.
+
+    Series keep the order they were first seen in, so a histogram's buckets stay in
+    order.
+    """
+    totals: dict[tuple[str, str, tuple[tuple[str, str], ...]], ProcessSample] = {}
+    for samples in processes:
+        for sample in samples:
+            key = (sample.family, sample.name, sample.labels)
+            seen = totals.get(key)
+            totals[key] = (
+                sample
+                if seen is None
+                else ProcessSample(
+                    family=seen.family,
+                    kind=seen.kind,
+                    help=seen.help,
+                    name=seen.name,
+                    labels=seen.labels,
+                    value=seen.value + sample.value,
+                )
+            )
+    return tuple(totals.values())
 
 
 @dataclass(frozen=True, kw_only=True)

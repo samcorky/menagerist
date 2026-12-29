@@ -1,11 +1,14 @@
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from app.entrypoints.api.shared.access_guard import RoleAccessGuard
 from app.entrypoints.api.shared.access_policy import OwnerAccessPolicy
 from app.entrypoints.api.shared.authorisation import RoleAuthorisationAdapter
+from app.modules.system.adapters.persistence.in_memory_process_metrics_store import (
+    InMemoryProcessMetricsStore,
+)
 from app.modules.system.adapters.platform.in_memory_app_info_adapter import (
     InMemoryAppInfoAdapter,
 )
@@ -19,10 +22,13 @@ from app.modules.system.application.get_metrics import (
 )
 from app.modules.system.domain.app_info import AppInfo
 from app.modules.system.domain.metrics import (
+    RETIRED_PROCESS,
     JobRunCount,
     JobSuccess,
     MetricsDisabledError,
     MetricsSnapshot,
+    ProcessSample,
+    SampleKind,
 )
 from app.shared_kernel.actor import SYSTEM_ACTOR, Actor
 from app.shared_kernel.errors import ForbiddenError, NotFoundError
@@ -42,17 +48,50 @@ SNAPSHOT = MetricsSnapshot(
 )
 
 
-def _use_case(*, enabled: bool) -> GetMetrics:
+def _use_case(
+    *, enabled: bool, store: InMemoryProcessMetricsStore | None = None
+) -> GetMetrics:
     return GetMetrics(
         MetricsSources(
             reader=InMemoryMetricsReader(SNAPSHOT),
             app_info=InMemoryAppInfoAdapter(
                 AppInfo(name="menagerist", version="1.2.3", migration_head=("abc",))
             ),
+            process_metrics=store or InMemoryProcessMetricsStore(),
             enabled=enabled,
         ),
         GUARD,
     )
+
+
+def _requests(count: float) -> tuple[ProcessSample, ...]:
+    return (
+        ProcessSample(
+            family="menagerist_outbound_requests",
+            kind=SampleKind.COUNTER,
+            help="Requests made to other services.",
+            name="menagerist_outbound_requests_total",
+            labels=(("service", "tmdb"), ("status_class", "2xx")),
+            value=count,
+        ),
+    )
+
+
+async def test_the_counts_of_every_running_and_retired_process_are_added_up() -> None:
+    """Running processes and the retired total count; a stopped one does not."""
+    store = InMemoryProcessMetricsStore()
+    now = datetime.now(UTC)
+    await store.save("web-a", _requests(3), now)
+    await store.save("worker-b", _requests(4), now - timedelta(minutes=1))
+    await store.save(RETIRED_PROCESS, _requests(10), now - timedelta(days=30))
+    # Stopped long ago and not yet folded in: left out rather than counted twice.
+    await store.save("web-gone", _requests(99), now - timedelta(hours=1))
+
+    metrics = await _use_case(enabled=True, store=store).handle(
+        GetMetricsQuery(), ADMIN
+    )
+
+    assert [sample.value for sample in metrics.counted] == [17.0]
 
 
 @pytest.mark.parametrize("actor", [ADMIN, SYSTEM_ACTOR])

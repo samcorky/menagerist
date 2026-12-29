@@ -17,6 +17,7 @@ from app.modules.system.domain.places import (
     AddressLookupUnavailableError,
     PlaceMatch,
 )
+from app.shared_kernel.outbound_http import OutboundService
 from app.shared_kernel.outbound_reply import (
     OutboundReplyError,
     ReplyProblem,
@@ -40,7 +41,7 @@ class PhotonGeocoder:
     """Asks the Photon instance an administrator chose."""
 
     def __init__(self, http: OutboundHttp, base_url: str) -> None:
-        self._http = http
+        self._http = http.for_service(OutboundService.PHOTON)
         self._base = base_url.rstrip("/")
 
     async def search(self, text: str) -> list[PlaceMatch]:

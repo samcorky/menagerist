@@ -1,10 +1,12 @@
 import asyncio
+import uuid
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
 import structlog
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
+from app.entrypoints.api.shared.process_metrics import saving_process_metrics
 from app.entrypoints.api.shared.settings_reader import get_settings_catalogue
 from app.modules.identity.adapters.persistence.unit_of_work import build_identity_repos
 from app.modules.identity.application.has_administrator import (
@@ -197,6 +199,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     await warn_if_cors_open()
     await warn_if_no_administrator()
     update_check = start_update_check()
-    yield
+    # Each web worker is its own process, so each saves its own counts.
+    async with saving_process_metrics(f"web-{uuid.uuid7()}"):
+        yield
     if update_check is not None:
         update_check.cancel()

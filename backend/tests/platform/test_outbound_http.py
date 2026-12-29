@@ -2,6 +2,7 @@ import httpx2
 import pytest
 from structlog.testing import capture_logs
 
+from app.platform import outbound_http as outbound_module
 from app.platform.config.outbound_http import OutboundHttpSettings
 from app.platform.outbound_http import (
     MAX_REDIRECTS,
@@ -10,7 +11,11 @@ from app.platform.outbound_http import (
     is_public_address,
     resolve_host,
 )
-from app.shared_kernel.outbound_http import OutboundFailure, OutboundHttpError
+from app.shared_kernel.outbound_http import (
+    OutboundFailure,
+    OutboundHttpError,
+    OutboundService,
+)
 
 PUBLIC = "93.184.216.34"
 PROJECT = "https://github.com/samcorky/menagerist"
@@ -33,6 +38,7 @@ def client(
     return HttpxOutboundHttp(
         OutboundHttpSettings(contact=contact, max_response_bytes=max_response_bytes),
         version="1.2.3",
+        service=OutboundService.TMDB,
         resolver=resolver,
         transport=handler or httpx2.MockTransport(lambda r: httpx2.Response(200)),
     )
@@ -370,6 +376,101 @@ async def test_a_transport_error_is_a_fixed_failure(
     assert await failure_of(outbound.get("https://a.example/")) is failure
 
 
+@pytest.fixture
+def counted(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
+    """What the client records, as (service, outcome) pairs, in order."""
+    calls: list[tuple[str, str]] = []
+
+    def record(service: str, outcome: str, seconds: float) -> None:
+        """Record."""
+        assert seconds >= 0
+        calls.append((service, outcome))
+
+    monkeypatch.setattr(outbound_module, "record_outbound", record)
+    return calls
+
+
+@pytest.mark.parametrize(("status", "outcome"), [(200, "2xx"), (404, "4xx")])
+async def test_a_reply_is_counted_once_by_its_status_class(
+    counted: list[tuple[str, str]], status: int, outcome: str
+) -> None:
+    """A reply of any status is one count under the client's service."""
+    outbound = client(httpx2.MockTransport(lambda r: httpx2.Response(status)))
+
+    await outbound.get("https://a.example/")
+
+    assert counted == [("tmdb", outcome)]
+
+
+async def test_a_redirect_followed_is_still_one_count(
+    counted: list[tuple[str, str]],
+) -> None:
+    """The hops of one call are one request, counted by where it ended."""
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        """Handler."""
+        if request.url.path == "/":
+            return httpx2.Response(302, headers={"location": "/moved"})
+        return httpx2.Response(200)
+
+    await client(httpx2.MockTransport(handler)).get("https://a.example/")
+
+    assert counted == [("tmdb", "2xx")]
+
+
+@pytest.mark.parametrize(
+    ("raised", "outcome"),
+    [(httpx2.ReadTimeout("slow"), "timeout"), (httpx2.ConnectError("down"), "error")],
+)
+async def test_a_call_with_no_reply_is_counted_as_a_timeout_or_an_error(
+    counted: list[tuple[str, str]], raised: Exception, outcome: str
+) -> None:
+    """A timeout is told apart; every other failure is an error."""
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        """Handler."""
+        raise raised
+
+    await failure_of(client(httpx2.MockTransport(handler)).get("https://a.example/"))
+
+    assert counted == [("tmdb", outcome)]
+
+
+async def test_a_refused_address_is_counted_as_an_error(
+    counted: list[tuple[str, str]],
+) -> None:
+    """A private address is refused before sending, and still counted."""
+    outbound = client(resolves={"a.example": ["10.0.0.1"]})
+
+    await failure_of(outbound.get("https://a.example/"))
+
+    assert counted == [("tmdb", "error")]
+
+
+async def test_a_post_is_counted_too(counted: list[tuple[str, str]]) -> None:
+    """A sign-in sent by `post` counts under the same service."""
+    outbound = client(httpx2.MockTransport(lambda r: httpx2.Response(201)))
+
+    await outbound.post("https://a.example/token", content=b"x")
+
+    assert counted == [("tmdb", "2xx")]
+
+
+async def test_a_labelled_copy_counts_under_its_service_and_leaves_the_original(
+    counted: list[tuple[str, str]],
+) -> None:
+    """An adapter's label is its own: the client it was given is unchanged."""
+    shared = client(httpx2.MockTransport(lambda r: httpx2.Response(200)))
+    shared._service = None
+    labelled = shared.for_service(OutboundService.WIKIDATA)
+
+    await labelled.get("https://a.example/")
+    await shared.get("https://a.example/")
+
+    assert counted == [("wikidata", "2xx"), ("unlabelled", "2xx")]
+    assert labelled.user_agent == shared.user_agent
+
+
 async def test_the_system_resolver_lists_each_address_once() -> None:
     """The system resolver lists each address once."""
     assert await resolve_host("127.0.0.1", 80) == ["127.0.0.1"]
@@ -390,6 +491,7 @@ def test_the_client_logs_its_user_agent_when_set_up() -> None:
         HttpxOutboundHttp(
             OutboundHttpSettings(contact="me@example.com", user_agent_note="home"),
             version="1.2.3",
+            service=OutboundService.TMDB,
         )
 
     assert logs == [

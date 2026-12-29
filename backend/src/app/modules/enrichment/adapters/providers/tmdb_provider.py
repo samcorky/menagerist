@@ -69,6 +69,7 @@ from app.modules.enrichment.domain.tmdb_identifiers import (
     parse_tmdb_reference,
 )
 from app.shared_kernel.errors import NotFoundError, noted
+from app.shared_kernel.outbound_http import OutboundService
 from app.shared_kernel.outbound_reply import (
     OutboundReplyError,
     ReplyProblem,
@@ -170,7 +171,7 @@ class TmdbProvider:
 
     def __init__(self, http: OutboundHttp, token: str | None) -> None:
         """Initialise with the outbound client and the owner's access token, if set."""
-        self._http = http
+        self._http = http.for_service(OutboundService.TMDB)
         self._token = token
 
     @property

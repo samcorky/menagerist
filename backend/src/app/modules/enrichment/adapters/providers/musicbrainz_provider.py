@@ -41,6 +41,7 @@ from app.modules.enrichment.domain.provider import (
 from app.modules.enrichment.domain.record_identifiers import identifiers
 from app.modules.enrichment.domain.source_health import SourceFailure
 from app.shared_kernel.errors import NotFoundError, noted
+from app.shared_kernel.outbound_http import OutboundService
 from app.shared_kernel.outbound_reply import (
     OutboundReplyError,
     ReplyProblem,
@@ -149,7 +150,7 @@ class MusicBrainzProvider:
 
     def __init__(self, http: OutboundHttp) -> None:
         """Initialise with the outbound client every service call goes through."""
-        self._http = http
+        self._http = http.for_service(OutboundService.MUSICBRAINZ)
 
     @property
     def info(self) -> ProviderInfo:

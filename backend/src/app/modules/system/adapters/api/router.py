@@ -1368,6 +1368,24 @@ menagerist_http_request_duration_seconds_bucket{le="30.0",method="GET",route="/a
 menagerist_http_request_duration_seconds_bucket{le="+Inf",method="GET",route="/api/v1/me"} 40.0
 menagerist_http_request_duration_seconds_count{method="GET",route="/api/v1/me"} 40.0
 menagerist_http_request_duration_seconds_sum{method="GET",route="/api/v1/me"} 1.37
+# HELP menagerist_outbound_requests_total Requests made to other services, by service and status class.
+# TYPE menagerist_outbound_requests_total counter
+menagerist_outbound_requests_total{service="tmdb",status_class="2xx"} 12.0
+# HELP menagerist_outbound_request_duration_seconds Time until a request to another service finished, redirects included.
+# TYPE menagerist_outbound_request_duration_seconds histogram
+menagerist_outbound_request_duration_seconds_bucket{le="0.05",service="tmdb"} 0.0
+menagerist_outbound_request_duration_seconds_bucket{le="0.1",service="tmdb"} 0.0
+menagerist_outbound_request_duration_seconds_bucket{le="0.25",service="tmdb"} 5.0
+menagerist_outbound_request_duration_seconds_bucket{le="0.5",service="tmdb"} 10.0
+menagerist_outbound_request_duration_seconds_bucket{le="1.0",service="tmdb"} 12.0
+menagerist_outbound_request_duration_seconds_bucket{le="2.5",service="tmdb"} 12.0
+menagerist_outbound_request_duration_seconds_bucket{le="5.0",service="tmdb"} 12.0
+menagerist_outbound_request_duration_seconds_bucket{le="10.0",service="tmdb"} 12.0
+menagerist_outbound_request_duration_seconds_bucket{le="30.0",service="tmdb"} 12.0
+menagerist_outbound_request_duration_seconds_bucket{le="60.0",service="tmdb"} 12.0
+menagerist_outbound_request_duration_seconds_bucket{le="+Inf",service="tmdb"} 12.0
+menagerist_outbound_request_duration_seconds_count{service="tmdb"} 12.0
+menagerist_outbound_request_duration_seconds_sum{service="tmdb"} 3.9
 """  # noqa: E501 - lines of the Prometheus text format cannot be wrapped
 
 

@@ -12,6 +12,7 @@ from app.modules.system.domain.release import (
     ReleaseCheckError,
     RepositoryRef,
 )
+from app.shared_kernel.outbound_http import OutboundService
 from app.shared_kernel.outbound_reply import OutboundReplyError, checked_get, json_array
 
 if TYPE_CHECKING:
@@ -31,7 +32,7 @@ class GitHubReleaseProvider:
     """Fetches one bounded page of releases; never sends a token or follows a host."""
 
     def __init__(self, http: OutboundHttp) -> None:
-        self._http = http
+        self._http = http.for_service(OutboundService.GITHUB_RELEASES)
 
     async def releases(self, repository: RepositoryRef) -> list[Release]:
         """Return the repository's published releases, drafts excluded."""

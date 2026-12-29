@@ -6,6 +6,7 @@ import structlog
 
 from app.modules.identity.domain.avatar import MAX_AVATAR_BYTES
 from app.modules.identity.domain.errors import CatServiceUnavailableError
+from app.shared_kernel.outbound_http import OutboundService
 from app.shared_kernel.outbound_reply import OutboundReplyError, checked_get
 
 if TYPE_CHECKING:
@@ -32,7 +33,7 @@ class CataasPictureSource:
         *,
         seed: Callable[[], str] = lambda: secrets.token_hex(8),
     ) -> None:
-        self._http = http
+        self._http = http.for_service(OutboundService.CATAAS)
         # A fresh random seed per press gives a new cat each time and sends nothing
         # that identifies the account.
         self._seed = seed

@@ -73,6 +73,7 @@ from app.modules.enrichment.domain.series_parts import parse_series_part
 from app.modules.enrichment.domain.source_health import SourceFailure
 from app.modules.enrichment.domain.tvmaze_identifiers import parse_tvmaze_reference
 from app.shared_kernel.errors import NotFoundError, noted
+from app.shared_kernel.outbound_http import OutboundService
 from app.shared_kernel.outbound_reply import (
     OutboundReplyError,
     ReplyProblem,
@@ -134,7 +135,7 @@ class TvmazeProvider:
 
     def __init__(self, http: OutboundHttp) -> None:
         """Initialise with the outbound client."""
-        self._http = http
+        self._http = http.for_service(OutboundService.TVMAZE)
 
     @property
     def info(self) -> ProviderInfo:

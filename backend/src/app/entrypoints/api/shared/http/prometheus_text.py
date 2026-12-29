@@ -3,14 +3,10 @@
 from typing import TYPE_CHECKING
 
 from prometheus_client import CollectorRegistry, generate_latest
-from prometheus_client.core import GaugeMetricFamily
-
-from app.platform.metrics import request_counts_text
+from prometheus_client.core import GaugeMetricFamily, Metric
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-
-    from prometheus_client.core import Metric
 
     from app.modules.system.application.get_metrics import Metrics
 
@@ -96,8 +92,27 @@ class _InstanceCollector:
             yield gauge
 
 
+class _CountedCollector:
+    """What every web and scheduler process counted, already added together."""
+
+    def __init__(self, metrics: Metrics) -> None:
+        self._metrics = metrics
+
+    def collect(self) -> Iterator[Metric]:
+        """Yield each counted metric with its series, in the order first seen."""
+        families: dict[str, Metric] = {}
+        for sample in self._metrics.counted:
+            family = families.get(sample.family)
+            if family is None:
+                family = Metric(sample.family, sample.help, sample.kind.value)
+                families[sample.family] = family
+            family.add_sample(sample.name, dict(sample.labels), sample.value)
+        yield from families.values()
+
+
 def render_metrics(metrics: Metrics) -> bytes:
-    """Return the instance gauges followed by the request counts of every worker."""
+    """Return the instance gauges followed by every process's counts."""
     registry = CollectorRegistry()
     registry.register(_InstanceCollector(metrics))
-    return generate_latest(registry) + request_counts_text()
+    registry.register(_CountedCollector(metrics))
+    return generate_latest(registry)

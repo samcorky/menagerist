@@ -6,6 +6,7 @@ all of them, so only the adapter in `platform/outbound_http.py` may.
 """
 
 import ast
+import re
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "app"
@@ -65,3 +66,52 @@ def test_the_check_sees_each_way_of_importing_a_client(tmp_path: Path) -> None:
     ]
     sample.write_text("\n".join(lines) + "\n")
     assert [line for line, _ in _imports(sample)] == [1, 2, 3, 4, 5, 6]
+
+
+def test_every_adapter_labels_the_client_it_is_given() -> None:
+    """A class that takes an `OutboundHttp` names its service before using it.
+
+    Otherwise its requests count as `unlabelled` in the metrics.
+    """
+    offenders = []
+    checked = 0
+    for path in SRC.rglob("*.py"):
+        if "__pycache__" in path.parts or path.parent.name == "shared_kernel":
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.FunctionDef) or node.name != "__init__":
+                continue
+            takes = [
+                arg.arg
+                for arg in node.args.args + node.args.kwonlyargs
+                if arg.annotation is not None
+                and re.search(r"\bOutboundHttp\b", ast.unparse(arg.annotation))
+            ]
+            text = ast.unparse(node)
+            checked += len(takes)
+            offenders += [
+                f"{path.relative_to(SRC)}:{node.lineno} {name}"
+                for name in takes
+                if f"{name}.for_service(" not in text
+            ]
+    # Guard the guard: the sources, the place lookups and the rest are all seen.
+    assert checked >= 16
+    assert not offenders, offenders
+
+
+def test_every_service_name_is_given_to_a_client() -> None:
+    """No name in the metrics' service list is left unused, so the list stays true."""
+    from app.shared_kernel.outbound_http import OutboundService
+
+    source = "\n".join(
+        path.read_text(encoding="utf-8")
+        for path in SRC.rglob("*.py")
+        if "__pycache__" not in path.parts
+    )
+    unused = sorted(
+        service.name
+        for service in OutboundService
+        if f"for_service(OutboundService.{service.name})" not in source
+    )
+    assert not unused, unused

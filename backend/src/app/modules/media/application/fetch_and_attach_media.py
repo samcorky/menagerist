@@ -20,7 +20,7 @@ from app.modules.media.domain.media_attachment import AttachmentTarget
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import UseCase
 from app.shared_kernel.errors import noted
-from app.shared_kernel.outbound_http import OutboundFailure
+from app.shared_kernel.outbound_http import OutboundFailure, OutboundService
 from app.shared_kernel.outbound_reply import OutboundReplyError, checked_get
 
 if TYPE_CHECKING:
@@ -72,7 +72,7 @@ class FetchAndAttachMedia(UseCase[FetchAndAttachMediaCommand, "MediaAttachment"]
         """Initialise with the guard, the item links, the client, sniffer and upload."""
         self._guard = guard
         self._links = links
-        self._http = http
+        self._http = http.for_service(OutboundService.LINKED_FILE)
         self._sniffer = sniffer
         self._upload = upload
 

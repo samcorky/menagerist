@@ -60,6 +60,8 @@ TABLE_RULES = {
     # Cached replies and counters: rebuilt on use, and unlogged.
     "short_lived_entries": TableRule.SKIP,
     "update_checks": TableRule.SKIP,
+    # Each process's counts since it started; meaningless in another instance.
+    "process_metrics": TableRule.SKIP,
     "worker_heartbeats": TableRule.SKIP,
     "alembic_version": TableRule.IGNORE,
 }
