@@ -127,6 +127,46 @@ function panelRow(
 }
 
 /** Where a value came from, in words: "TMDB and Wikidata agree", or the one source. */
+export type NewFactGroup = { source: string; facts: NewFact[] };
+
+/** The panel's rows in the order a person acts on them, each group shown only if it has any. */
+export type PanelGroups = {
+	/** Missing on the item, or one source's value to put in place of the item's. */
+	toAdd: PanelRow[];
+	/** The sources give different values: the person chooses. */
+	disagree: PanelRow[];
+	/** Facts with no field yet, by the source that gave them, in its own order. */
+	newFields: NewFactGroup[];
+	/** What the item already holds, as its sources say. */
+	matching: PanelRow[];
+};
+
+export function panelGroups(review: CombinedReviewResponse): PanelGroups {
+	const rows = panelRows(review);
+	const bySource = new Map<string, NewFact[]>();
+	for (const fact of newFacts(review)) {
+		const facts = bySource.get(fact.source) ?? [];
+		facts.push(fact);
+		bySource.set(fact.source, facts);
+	}
+	return {
+		toAdd: rows.filter((row) => row.action === 'add'),
+		disagree: rows.filter((row) => row.action === 'choose'),
+		newFields: [...bySource].map(([source, facts]) => ({ source, facts })),
+		matching: rows.filter((row) => row.action === 'have')
+	};
+}
+
+/** "21 more from DigiKey", or "1 more" when a source gives one fact with no field. */
+export function moreWords(group: NewFactGroup): string {
+	return `${group.facts.length} more from ${group.source}`;
+}
+
+/** "Matches 5 of your fields". */
+export function matchingWords(rows: PanelRow[]): string {
+	return `Matches ${rows.length} of your fields`;
+}
+
 export function agreementWords(row: PanelRow): string {
 	if (row.action === 'have') return 'Already on this item';
 	if (row.agreeing === null) return 'Sources differ';

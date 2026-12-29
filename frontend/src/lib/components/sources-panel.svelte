@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { RefreshCw } from '@lucide/svelte';
+	import { ChevronDown, RefreshCw } from '@lucide/svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -13,16 +13,19 @@
 	import CollapsibleSection from '$lib/components/collapsible-section.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Card from '$lib/components/ui/card/index.js';
+	import * as Collapsible from '$lib/components/ui/collapsible/index.js';
 	import { Spinner } from '$lib/components/ui/spinner/index.js';
 	import {
 		addBody,
 		addFieldBody,
 		agreementWords,
 		hasSources,
-		newFacts,
-		panelRows,
+		matchingWords,
+		moreWords,
+		panelGroups,
 		sourceCard,
-		type NewFact
+		type NewFact,
+		type PanelRow
 	} from '$lib/sources-panel';
 	import { announceApplied } from '$lib/undo-enrichment';
 
@@ -48,8 +51,11 @@
 	const unread = new SvelteMap<string, string>();
 
 	const cards = $derived(review ? review.sources.map((state) => sourceCard(state, now)) : []);
-	const rows = $derived(review ? panelRows(review) : []);
-	const facts = $derived(review ? newFacts(review) : []);
+	const groups = $derived(
+		review ? panelGroups(review) : { toAdd: [], disagree: [], newFields: [], matching: [] }
+	);
+	const TOGGLE =
+		'flex items-center gap-1.5 rounded-md py-1 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none pointer-coarse:min-h-11';
 	const shown = $derived(review !== null && hasSources(review));
 
 	$effect(() => {
@@ -209,82 +215,79 @@
 						{/each}
 					</ul>
 
-					{#if rows.length > 0 || facts.length > 0}
-						<ul class="divide-y" data-testid="sources-panel-facts">
-							{#each rows as row (row.target)}
-								<li
-									class={[
-										'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3 sm:grid-cols-[10rem_minmax(0,1fr)_auto]',
-										row.action === 'have' && 'text-muted-foreground'
-									]}
-								>
-									<span class="col-span-2 font-medium sm:col-span-1">{row.label}</span>
-									<div class="min-w-0 text-sm">
-										{#if row.action === 'choose'}
-											<ul class="space-y-1">
-												{#each row.values as value (value.provider)}
-													<li class="flex flex-wrap items-center gap-2">
-														<span class="break-words">{value.text}</span>
-														<span class="text-xs text-muted-foreground">· {value.label}</span>
-														<Button
-															variant="outline"
-															size="sm"
-															class="pointer-coarse:min-h-11"
-															aria-label="Use {value.text} from {value.label} for {row.label}"
-															aria-disabled={adding !== null}
-															onclick={() => addValue(row.target, value.provider)}
-														>
-															Use
-														</Button>
-													</li>
-												{/each}
-											</ul>
-										{:else}
-											<p class="break-words">{row.values[0]?.text}</p>
-											<p class="text-xs text-muted-foreground">{agreementWords(row)}</p>
-										{/if}
-									</div>
-									{#if row.action === 'add'}
-										<Button
-											size="sm"
-											class="justify-self-end pointer-coarse:min-h-11"
-											aria-label="{row.replaces ? 'Replace' : 'Add'} {row.label}"
-											aria-disabled={adding !== null}
-											onclick={() =>
-												addValue(row.target, row.merged ? null : row.values[0].provider)}
-										>
-											{row.replaces ? 'Replace' : 'Add'}
-										</Button>
-									{:else}
-										<span></span>
-									{/if}
-								</li>
-							{/each}
-							{#each facts as fact (`${fact.provider}:${fact.sourceField}`)}
-								<li
-									class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3 sm:grid-cols-[10rem_minmax(0,1fr)_auto]"
-								>
-									<span class="col-span-2 font-medium sm:col-span-1">
-										{fact.label}
-										<span class="text-xs font-normal text-muted-foreground">(no field yet)</span>
-									</span>
-									<div class="min-w-0 text-sm">
-										<p class="break-words">{fact.text}</p>
-										<p class="text-xs text-muted-foreground">{fact.source}</p>
-									</div>
-									<Button
-										variant="outline"
-										size="sm"
-										class="justify-self-end pointer-coarse:min-h-11"
-										aria-label="Add {fact.label} as a field"
-										aria-disabled={adding !== null}
-										onclick={() => addField(fact)}
-									>
-										Add as a field
-									</Button>
-								</li>
-							{/each}
-						</ul>
+					{#if groups.toAdd.length || groups.disagree.length || groups.newFields.length || groups.matching.length}
+						<div class="space-y-4" data-testid="sources-panel-facts">
+							{#if groups.toAdd.length}
+								<section aria-labelledby="sources-panel-add">
+									<h3 id="sources-panel-add" class="text-sm font-semibold">
+										To add <span class="font-normal text-muted-foreground">
+											({groups.toAdd.length})
+										</span>
+									</h3>
+									<ul class="divide-y">
+										{#each groups.toAdd as row (row.target)}
+											{@render factRow(row)}
+										{/each}
+									</ul>
+								</section>
+							{/if}
+							{#if groups.disagree.length}
+								<section aria-labelledby="sources-panel-disagree">
+									<h3 id="sources-panel-disagree" class="text-sm font-semibold">
+										Sources disagree
+										<span class="font-normal text-muted-foreground">
+											({groups.disagree.length})
+										</span>
+									</h3>
+									<ul class="divide-y">
+										{#each groups.disagree as row (row.target)}
+											{@render factRow(row)}
+										{/each}
+									</ul>
+								</section>
+							{/if}
+							{#if groups.newFields.length}
+								<section aria-labelledby="sources-panel-new" class="space-y-1">
+									<h3 id="sources-panel-new" class="text-sm font-semibold">Not a field yet</h3>
+									{#each groups.newFields as group (group.source)}
+										<Collapsible.Root>
+											<Collapsible.Trigger class={TOGGLE}>
+												<ChevronDown
+													class="size-4 transition-transform [[data-state=closed]_&]:-rotate-90"
+													aria-hidden="true"
+												/>
+												{moreWords(group)}
+											</Collapsible.Trigger>
+											<Collapsible.Content>
+												<ul class="divide-y">
+													{#each group.facts as fact (`${fact.provider}:${fact.sourceField}`)}
+														{@render newFactRow(fact)}
+													{/each}
+												</ul>
+											</Collapsible.Content>
+										</Collapsible.Root>
+									{/each}
+								</section>
+							{/if}
+							{#if groups.matching.length}
+								<Collapsible.Root>
+									<Collapsible.Trigger class={TOGGLE}>
+										<ChevronDown
+											class="size-4 transition-transform [[data-state=closed]_&]:-rotate-90"
+											aria-hidden="true"
+										/>
+										{matchingWords(groups.matching)}
+									</Collapsible.Trigger>
+									<Collapsible.Content>
+										<ul class="divide-y">
+											{#each groups.matching as row (row.target)}
+												{@render factRow(row)}
+											{/each}
+										</ul>
+									</Collapsible.Content>
+								</Collapsible.Root>
+							{/if}
+						</div>
 					{:else if cards.some((card) => card.when)}
 						<p class="text-sm text-muted-foreground">Nothing from your sources to add.</p>
 					{/if}
@@ -293,3 +296,77 @@
 		</Card.Content>
 	</Card.Root>
 {/if}
+
+{#snippet factRow(row: PanelRow)}
+	<li
+		class={[
+			'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3 sm:grid-cols-[10rem_minmax(0,1fr)_auto]',
+			row.action === 'have' && 'text-muted-foreground'
+		]}
+	>
+		<span class="col-span-2 font-medium sm:col-span-1">{row.label}</span>
+		<div class="min-w-0 text-sm">
+			{#if row.action === 'choose'}
+				<ul class="space-y-1">
+					{#each row.values as value (value.provider)}
+						<li class="flex flex-wrap items-center gap-2">
+							<span class="break-words">{value.text}</span>
+							<span class="text-xs text-muted-foreground">· {value.label}</span>
+							<Button
+								variant="outline"
+								size="sm"
+								class="pointer-coarse:min-h-11"
+								aria-label="Use {value.text} from {value.label} for {row.label}"
+								aria-disabled={adding !== null}
+								onclick={() => addValue(row.target, value.provider)}
+							>
+								Use
+							</Button>
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<p class="break-words">{row.values[0]?.text}</p>
+				<p class="text-xs text-muted-foreground">{agreementWords(row)}</p>
+			{/if}
+		</div>
+		{#if row.action === 'add'}
+			<Button
+				size="sm"
+				class="justify-self-end pointer-coarse:min-h-11"
+				aria-label="{row.replaces ? 'Replace' : 'Add'} {row.label}"
+				aria-disabled={adding !== null}
+				onclick={() => addValue(row.target, row.merged ? null : row.values[0].provider)}
+			>
+				{row.replaces ? 'Replace' : 'Add'}
+			</Button>
+		{:else}
+			<span></span>
+		{/if}
+	</li>
+{/snippet}
+
+{#snippet newFactRow(fact: NewFact)}
+	<li
+		class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3 sm:grid-cols-[10rem_minmax(0,1fr)_auto]"
+	>
+		<span class="col-span-2 font-medium sm:col-span-1">
+			{fact.label}
+			<span class="text-xs font-normal text-muted-foreground">(no field yet)</span>
+		</span>
+		<div class="min-w-0 text-sm">
+			<p class="break-words">{fact.text}</p>
+			<p class="text-xs text-muted-foreground">{fact.source}</p>
+		</div>
+		<Button
+			variant="outline"
+			size="sm"
+			class="justify-self-end pointer-coarse:min-h-11"
+			aria-label="Add {fact.label} as a field"
+			aria-disabled={adding !== null}
+			onclick={() => addField(fact)}
+		>
+			Add as a field
+		</Button>
+	</li>
+{/snippet}
