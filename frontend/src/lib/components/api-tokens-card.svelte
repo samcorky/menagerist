@@ -14,8 +14,10 @@
 	import { PagedList } from '$lib/paged-list.svelte';
 	import {
 		AREAS,
-		DEFAULT_EXPIRY_DAYS,
-		EXPIRY_OPTIONS,
+		defaultExpiry,
+		expiryRequest,
+		NEVER,
+		type TokenLifetimes,
 		TOKEN_PRESETS,
 		describeExpiry,
 		describeGrants,
@@ -34,6 +36,7 @@
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import HiddenUsername from '$lib/components/hidden-username.svelte';
 	import ListTable from '$lib/components/list-table.svelte';
+	import TokenExpiryField from '$lib/components/token-expiry-field.svelte';
 	import PasswordInput from '$lib/components/password-input.svelte';
 	import * as Alert from '$lib/components/ui/alert/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -65,7 +68,11 @@
 		now = new Date();
 	});
 
+	const LIMITED = 'Made to never expire; it now expires, as this server no longer allows that.';
+
 	let grantable = $state<string[]>([]);
+	// The lifetimes the server allows, read with what a token may be given.
+	let lifetimes = $state<TokenLifetimes | null>(null);
 	let grantableError = $state<string | null>(null);
 
 	// New token dialog
@@ -75,14 +82,14 @@
 	let preset = $state<TokenPreset | null>('read');
 	let selection = $state<Record<string, AreaAccess>>({});
 	let advancedOpen = $state(false);
-	let expiryDays = $state(DEFAULT_EXPIRY_DAYS);
+	let expiry = $state(defaultExpiry(null));
 	let creating = $state(false);
 	let createError = $state<string | null>(null);
 
 	// Regenerate dialog
 	let rotateTarget = $state<ApiTokenResponse | null>(null);
 	let rotatePassword = $state('');
-	let rotateExpiryDays = $state(DEFAULT_EXPIRY_DAYS);
+	let rotateExpiry = $state(defaultExpiry(null));
 	let rotating = $state(false);
 	let rotateError = $state<string | null>(null);
 
@@ -142,6 +149,8 @@
 				grantableError = 'Could not load what a token can be given access to.';
 			} else {
 				grantable = result.data.permissions;
+				const { default_days, max_days, never_expires_allowed } = result.data;
+				lifetimes = { default_days, max_days, never_expires_allowed };
 				if (preset) selection = selectionFor(grantsForPreset(preset, grantable));
 			}
 		} catch {
@@ -160,7 +169,7 @@
 	function openCreate() {
 		name = '';
 		password = '';
-		expiryDays = DEFAULT_EXPIRY_DAYS;
+		expiry = defaultExpiry(lifetimes);
 		advancedOpen = false;
 		createError = null;
 		preset = 'read';
@@ -197,7 +206,7 @@
 					name: name.trim(),
 					password,
 					grants,
-					expires_in_days: expiryDays
+					...expiryRequest(expiry)
 				}
 			});
 			if (result.error || !result.data) {
@@ -216,7 +225,11 @@
 
 	function openRotate(token: ApiTokenResponse) {
 		rotatePassword = '';
-		rotateExpiryDays = DEFAULT_EXPIRY_DAYS;
+		// A token that never expires stays so on regenerating, where the server still allows it.
+		rotateExpiry =
+			token.expires_at === null && lifetimes?.never_expires_allowed
+				? NEVER
+				: defaultExpiry(lifetimes);
 		rotateError = null;
 		rotateTarget = token;
 	}
@@ -234,7 +247,7 @@
 		try {
 			const result = await rotateApiToken({
 				path: { token_id: rotateTarget.id },
-				body: { password: rotatePassword, expires_in_days: rotateExpiryDays }
+				body: { password: rotatePassword, ...expiryRequest(rotateExpiry) }
 			});
 			if (result.error || !result.data) {
 				rotateError = tokenErrorMessage(result);
@@ -349,6 +362,9 @@
 					{:else}
 						<span class="text-muted-foreground">{describeExpiry(token.expires_at, now)}</span>
 					{/if}
+					{#if token.expiry_limited_at}
+						<p class="text-xs text-muted-foreground">{LIMITED}</p>
+					{/if}
 				</Table.Cell>
 				<Table.Cell class="text-muted-foreground">
 					{describeLastUsed(token.last_used_at, now)}
@@ -404,6 +420,9 @@
 									<span class="text-muted-foreground">{metaParts(token).join(' · ')}</span>
 								{/if}
 							</div>
+							{#if token.expiry_limited_at}
+								<p class="text-xs text-muted-foreground">{LIMITED}</p>
+							{/if}
 						</div>
 					</div>
 
@@ -555,19 +574,7 @@
 					</Collapsible.Content>
 				</Collapsible.Root>
 
-				<div class="space-y-1.5">
-					<Label for="token-expiry">Expires after</Label>
-					<NativeSelect
-						id="token-expiry"
-						class="w-full pointer-coarse:[&_select]:h-11"
-						disabled={creating}
-						bind:value={expiryDays}
-					>
-						{#each EXPIRY_OPTIONS as option (option.days)}
-							<NativeSelectOption value={option.days}>{option.label}</NativeSelectOption>
-						{/each}
-					</NativeSelect>
-				</div>
+				<TokenExpiryField id="token-expiry" {lifetimes} disabled={creating} bind:value={expiry} />
 
 				{#if grants.length === 0 && grantable.length > 0}
 					<p class="text-xs text-muted-foreground">Give the token access to at least one area.</p>
@@ -638,19 +645,18 @@
 					/>
 				</div>
 
-				<div class="space-y-1.5">
-					<Label for="rotate-expiry">Expires after</Label>
-					<NativeSelect
-						id="rotate-expiry"
-						class="w-full pointer-coarse:[&_select]:h-11"
-						disabled={rotating}
-						bind:value={rotateExpiryDays}
-					>
-						{#each EXPIRY_OPTIONS as option (option.days)}
-							<NativeSelectOption value={option.days}>{option.label}</NativeSelectOption>
-						{/each}
-					</NativeSelect>
-				</div>
+				{#if rotateTarget?.expires_at === null && lifetimes && !lifetimes.never_expires_allowed}
+					<p class="text-sm text-muted-foreground">
+						This token never expires, but this server no longer allows that, so the new one will
+						expire.
+					</p>
+				{/if}
+				<TokenExpiryField
+					id="rotate-expiry"
+					{lifetimes}
+					disabled={rotating}
+					bind:value={rotateExpiry}
+				/>
 			</ResponsiveDialog.Body>
 			<ResponsiveDialog.Footer>
 				<Button

@@ -58,7 +58,13 @@ NODE_TYPES = "/api/v1/node-types"
 class Api:
     """The real app over the in-memory identity world."""
 
-    def __init__(self, world: World, *, tokens_per_user: int | None = None) -> None:
+    def __init__(
+        self,
+        world: World,
+        *,
+        tokens_per_user: int | None = None,
+        never_allowed: bool = False,
+    ) -> None:
         self.world = world
         self.app = create_app()
         hasher = InMemoryPasswordHasher()
@@ -82,11 +88,11 @@ class Api:
         o[get_decoy_hash] = lambda: hasher.hash("decoy")
         o[get_graph_uow] = lambda: create_in_memory_graph_uow(graph)
         o[get_graph_repos] = lambda: graph
+        changes: dict[str, object] = {"api_token_never_expires_allowed": never_allowed}
         if tokens_per_user is not None:
-            settings = get_identity_settings().model_copy(
-                update={"api_tokens_per_user": tokens_per_user}
-            )
-            o[get_identity_settings_dep] = lambda: settings
+            changes["api_tokens_per_user"] = tokens_per_user
+        settings = get_identity_settings().model_copy(update=changes)
+        o[get_identity_settings_dep] = lambda: settings
 
     def anonymous(self) -> TestClient:
         """Return a client with no cookies."""
@@ -368,6 +374,34 @@ async def test_grants_lists_what_the_account_may_give(
     assert "graph:item:read" in permissions
     assert not [p for p in permissions if p.startswith(("backup:", "identity:"))]
     assert api.anonymous().get(f"{TOKENS}/grants").status_code == 401
+    lifetimes = {k: v for k, v in response.json().items() if k != "permissions"}
+    assert lifetimes == {
+        "default_days": 90,
+        "max_days": 365,
+        "never_expires_allowed": False,
+    }
+
+
+async def test_a_token_that_never_expires_is_made_where_allowed(
+    world: World, make_user: MakeUser
+) -> None:
+    """Its expiry is null, and it still works; the default server refuses it."""
+    refused = _create(await _alice(Api(world), make_user), never_expires=True)
+    assert refused.status_code == 400
+    api = Api(world, never_allowed=True)
+    client = api.sign_in("alice")
+    assert client.get(f"{TOKENS}/grants").json()["never_expires_allowed"] is True
+
+    created = _create(client, never_expires=True)
+
+    assert created.status_code == 201, created.text
+    assert created.json()["expires_at"] is None
+    token = created.json()["token"]
+    assert api.anonymous().get(NODE_TYPES, headers=_bearer(token)).status_code == 200
+    [listed] = client.get(TOKENS).json()
+    assert listed["expires_at"] is None
+    both = _create(client, name="Both", never_expires=True, expires_in_days=30)
+    assert both.status_code == 400
 
 
 def test_the_token_operations_carry_no_required_permission() -> None:

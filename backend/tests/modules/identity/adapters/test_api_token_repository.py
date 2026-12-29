@@ -172,8 +172,68 @@ async def test_expiry_instant_is_inactive(harness: Harness) -> None:
     token = _token(user_id, expires=NOW + timedelta(hours=1))
     await harness.repo.add(token)
     at_expiry = token.expires_at
+    assert at_expiry is not None
     assert await harness.repo.count_active(user_id, now=at_expiry) == 0
     assert await harness.repo.list_for_user(user_id, now=at_expiry) == []
+
+
+async def test_a_token_that_never_expires_stays_active_and_is_kept(
+    harness: Harness,
+) -> None:
+    """It is listed and counted however late it is, and the clean-up keeps it."""
+    user_id = await harness.new_user()
+    token = ApiToken.create(
+        token_id=uuid.uuid7(),
+        user_id=user_id,
+        name="Prometheus",
+        secret_hash=uuid.uuid4().hex * 2,
+        grants=("system:metrics:read",),
+        now=NOW,
+        expires_at=None,
+    )
+    await harness.repo.add(token)
+    later = NOW + timedelta(days=36500)
+
+    assert await harness.repo.delete_expired(later) == 0
+    assert await harness.repo.count_active(user_id, now=later) == 1
+    [listed] = await harness.repo.list_for_user(user_id, now=later)
+    assert listed.expires_at is None
+    stored = await harness.repo.get(token.id)
+    assert stored is not None
+    assert stored.expires_at is None
+
+
+async def test_limiting_dates_only_tokens_that_never_expire(harness: Harness) -> None:
+    """Each gets the expiry and when it was given; the rest are untouched."""
+    user_id = await harness.new_user()
+    never = ApiToken.create(
+        token_id=uuid.uuid7(),
+        user_id=user_id,
+        name="Prometheus",
+        secret_hash=uuid.uuid4().hex * 2,
+        grants=("system:metrics:read",),
+        now=NOW,
+        expires_at=None,
+    )
+    dated = _token(user_id)
+    await harness.repo.add(never)
+    await harness.repo.add(dated)
+
+    assert await harness.repo.limit_never_expiring(NOW, timedelta(days=7)) == 1
+
+    limited = await harness.repo.get(never.id)
+    assert limited is not None
+    assert (limited.expires_at, limited.expiry_limited_at) == (
+        NOW + timedelta(days=7),
+        NOW,
+    )
+    untouched = await harness.repo.get(dated.id)
+    assert untouched is not None
+    assert (untouched.expires_at, untouched.expiry_limited_at) == (
+        dated.expires_at,
+        None,
+    )
+    assert await harness.repo.limit_never_expiring(NOW, timedelta(days=7)) == 0
 
 
 async def test_delete_removes_one_and_ignores_unknown(harness: Harness) -> None:

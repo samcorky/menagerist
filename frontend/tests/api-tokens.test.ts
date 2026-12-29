@@ -3,11 +3,15 @@ import {
 	AREAS,
 	DEFAULT_EXPIRY_DAYS,
 	EXPIRY_OPTIONS,
+	NEVER,
 	TOKEN_PRESETS,
+	defaultExpiry,
 	describeExpiry,
 	describeGrants,
 	describeLastUsed,
 	expiresSoon,
+	expiryChoices,
+	expiryRequest,
 	grantsForPreset,
 	grantsForSelection,
 	presetsFor,
@@ -196,6 +200,42 @@ describe('expiry options', () => {
 		expect(EXPIRY_OPTIONS.map((o) => o.days)).toEqual([30, 90, 365]);
 		expect(DEFAULT_EXPIRY_DAYS).toBe(90);
 		expect(EXPIRY_OPTIONS.map((o) => o.label)).toEqual(['30 days', '90 days', '1 year']);
+	});
+
+	it('offers only what the server allows, with Never where it is on', () => {
+		const values = (l: Parameters<typeof expiryChoices>[0]) => expiryChoices(l).map((c) => c.value);
+		expect(values(null)).toEqual(['30', '90', '365']);
+		expect(values({ default_days: 90, max_days: 365, never_expires_allowed: false })).toEqual([
+			'30',
+			'90',
+			'365'
+		]);
+		expect(values({ default_days: 90, max_days: 365, never_expires_allowed: true })).toEqual([
+			'30',
+			'90',
+			'365',
+			NEVER
+		]);
+		// A shorter maximum drops the longer choices and is itself offered.
+		const short = { default_days: 7, max_days: 60, never_expires_allowed: false };
+		expect(expiryChoices(short)).toEqual([
+			{ value: '7', label: '7 days' },
+			{ value: '30', label: '30 days' },
+			{ value: '60', label: '60 days' }
+		]);
+		expect(defaultExpiry(short)).toBe('7');
+		expect(defaultExpiry(null)).toBe('90');
+	});
+
+	it('asks for days or for never', () => {
+		expect(expiryRequest('30')).toEqual({ expires_in_days: 30 });
+		expect(expiryRequest(NEVER)).toEqual({ never_expires: true });
+	});
+
+	it('says a token that never expires never does, and never soon', () => {
+		const now = new Date('2026-12-29T12:00:00Z');
+		expect(describeExpiry(null, now)).toBe('Never expires');
+		expect(expiresSoon(null, now)).toBe(false);
 	});
 });
 

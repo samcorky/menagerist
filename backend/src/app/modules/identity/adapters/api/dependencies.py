@@ -410,6 +410,7 @@ def get_create_api_token_use_case(
         grantable=_grantable(),
         default_days=duration_of(settings.api_token_default_ttl).days,
         max_days=duration_of(settings.api_token_max_ttl).days,
+        never_allowed=settings.api_token_never_expires_allowed,
         max_tokens=settings.api_tokens_per_user,
     )
 
@@ -431,6 +432,7 @@ def get_rotate_api_token_use_case(
         get_authorisation_port(),
         default_days=duration_of(settings.api_token_default_ttl).days,
         max_days=duration_of(settings.api_token_max_ttl).days,
+        never_allowed=settings.api_token_never_expires_allowed,
     )
 
 
@@ -450,10 +452,17 @@ def get_revoke_own_api_token_use_case(
 
 def get_list_grantable_permissions_use_case(
     repos: Annotated[IdentityRepos, Depends(get_identity_repos)],
+    settings: Annotated[IdentitySettings, Depends(get_identity_settings_dep)],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> ListGrantablePermissions:
     return ListGrantablePermissions(
-        repos, guard, get_authorisation_port(), grantable=_grantable()
+        repos,
+        guard,
+        get_authorisation_port(),
+        grantable=_grantable(),
+        default_days=duration_of(settings.api_token_default_ttl).days,
+        max_days=duration_of(settings.api_token_max_ttl).days,
+        never_allowed=settings.api_token_never_expires_allowed,
     )
 
 

@@ -127,6 +127,43 @@ async def test_rotate_defaults_the_lifetime_and_checks_the_limits(
 
 
 @time_machine.travel(NOW, tick=False)
+async def test_a_token_may_be_rotated_into_one_that_never_expires(
+    cases: Cases,
+    world: World,
+    make_user: MakeUser,
+    actor_for: ActorFor,
+    issue_token: IssueToken,
+) -> None:
+    """Where the server allows it; the default server refuses."""
+    user = make_user()
+    await world.users.add(user)
+    old = await issue_token(user)
+    allowing = RotateApiToken(
+        world.uow,
+        get_access_guard(),
+        InMemoryPasswordHasher(),
+        cases.api_tokens,
+        cases.throttle,
+        RoleAuthorisationAdapter(),
+        default_days=90,
+        max_days=365,
+        never_allowed=True,
+    )
+
+    with pytest.raises(InvalidApiTokenRequestError, match="does not allow"):
+        await cases.rotate_api_token.handle(
+            _rotate(old.token.id, expires_in_days=None, never_expires=True),
+            actor_for(user),
+        )
+    new = await allowing.handle(
+        _rotate(old.token.id, expires_in_days=None, never_expires=True),
+        actor_for(user),
+    )
+
+    assert new.token.expires_at is None
+
+
+@time_machine.travel(NOW, tick=False)
 async def test_rotate_with_a_wrong_password_is_refused_and_counted(
     cases: Cases,
     world: World,

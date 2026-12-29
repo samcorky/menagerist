@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
     import uuid
-    from datetime import datetime
+    from datetime import datetime, timedelta
 
     from app.modules.identity.domain.api_token import ApiToken
 
@@ -38,6 +38,13 @@ class ApiTokenRepository(Protocol):
 
     async def delete_for_user(self, user_id: uuid.UUID) -> int:
         """Remove every token belonging to `user_id`, returning how many went."""
+        ...
+
+    async def limit_never_expiring(self, now: datetime, lifetime: timedelta) -> int:
+        """Give every token that never expires an expiry `lifetime` from `now`.
+
+        Returns how many changed.
+        """
         ...
 
     async def delete_expired(self, now: datetime) -> int:

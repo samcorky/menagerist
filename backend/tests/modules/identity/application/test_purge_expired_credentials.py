@@ -23,7 +23,7 @@ NOW = datetime(2026, 10, 28, 12, 0, tzinfo=UTC)
 TTL = timedelta(hours=1)
 
 
-def _token(user_id: uuid.UUID, *, expires_at: datetime) -> ApiToken:
+def _token(user_id: uuid.UUID, *, expires_at: datetime | None) -> ApiToken:
     return ApiToken.create(
         token_id=uuid.uuid7(),
         user_id=user_id,
@@ -77,3 +77,41 @@ async def test_only_the_system_may_purge(world: World) -> None:
         await PurgeExpiredCredentials(world.uow, get_access_guard()).handle(
             PurgeExpiredCredentialsCommand(now=NOW), member
         )
+
+
+@pytest.mark.parametrize("allowed", [True, False])
+async def test_tokens_that_never_expire_are_dated_once_no_longer_allowed(
+    world: World, make_user: MakeUser, allowed: bool
+) -> None:
+    """They get the longest lifetime from now, so none stops at once; others stay."""
+    user = make_user("alice")
+    await world.users.add(user)
+    never = _token(user.id, expires_at=None)
+    dated = _token(user.id, expires_at=NOW + timedelta(days=1))
+    await world.tokens.add(never)
+    await world.tokens.add(dated)
+
+    result = await PurgeExpiredCredentials(world.uow, get_access_guard()).handle(
+        PurgeExpiredCredentialsCommand(
+            now=NOW,
+            never_expires_allowed=allowed,
+            token_max_lifetime=timedelta(days=30),
+        ),
+        SYSTEM_ACTOR,
+    )
+
+    kept = await world.tokens.get(never.id)
+    assert kept is not None
+    if allowed:
+        assert (kept.expires_at, kept.expiry_limited_at) == (None, None)
+        assert result.tokens_limited == 0
+    else:
+        assert kept.expires_at == NOW + timedelta(days=30)
+        assert kept.expiry_limited_at == NOW
+        assert result.tokens_limited == 1
+    other = await world.tokens.get(dated.id)
+    assert other is not None
+    assert (other.expires_at, other.expiry_limited_at) == (
+        NOW + timedelta(days=1),
+        None,
+    )

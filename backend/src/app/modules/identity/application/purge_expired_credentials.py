@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, ClassVar
 
 import structlog
@@ -16,9 +16,15 @@ logger = structlog.get_logger()
 
 @dataclass(kw_only=True, frozen=True)
 class PurgeExpiredCredentialsCommand:
-    """The instant to judge expiry against."""
+    """The instant to judge expiry against, and the server's token rules.
+
+    Where tokens may no longer never expire, each one that does is given the
+    longest lifetime from `now`, so it stops in good time rather than at once.
+    """
 
     now: datetime
+    never_expires_allowed: bool = True
+    token_max_lifetime: timedelta = timedelta(days=365)
 
 
 @dataclass(kw_only=True, frozen=True)
@@ -28,6 +34,7 @@ class PurgeExpiredCredentialsResult:
     sessions: int
     tokens: int
     devices: int
+    tokens_limited: int = 0
 
 
 class PurgeExpiredCredentials(
@@ -45,6 +52,13 @@ class PurgeExpiredCredentials(
         self, command: PurgeExpiredCredentialsCommand, actor: Actor
     ) -> PurgeExpiredCredentialsResult:
         async with self._uow as repos:
+            limited = (
+                0
+                if command.never_expires_allowed
+                else await repos.tokens.limit_never_expiring(
+                    command.now, command.token_max_lifetime
+                )
+            )
             sessions = await repos.sessions.delete_expired(command.now)
             tokens = await repos.tokens.delete_expired(command.now)
             devices = await repos.devices.delete_expired(command.now)
@@ -54,7 +68,8 @@ class PurgeExpiredCredentials(
             sessions=sessions,
             tokens=tokens,
             devices=devices,
+            tokens_limited=limited,
         )
         return PurgeExpiredCredentialsResult(
-            sessions=sessions, tokens=tokens, devices=devices
+            sessions=sessions, tokens=tokens, devices=devices, tokens_limited=limited
         )

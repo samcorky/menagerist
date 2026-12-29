@@ -120,6 +120,70 @@ async def test_create_accepts_the_longest_lifetime(
     assert created.token.expires_at == NOW + timedelta(days=365)
 
 
+def _allowing_never(world: World) -> CreateApiToken:
+    return CreateApiToken(
+        world.uow,
+        get_access_guard(),
+        InMemoryPasswordHasher(),
+        SecretsApiTokenGenerator(),
+        SignInThrottle(),
+        RoleAuthorisationAdapter(),
+        grantable=GRANTABLE,
+        default_days=90,
+        max_days=365,
+        never_allowed=True,
+        max_tokens=20,
+    )
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_a_token_may_never_expire_where_the_server_allows_it(
+    world: World, make_user: MakeUser, actor_for: ActorFor
+) -> None:
+    """It is stored with no expiry, and logged as such."""
+    user = make_user()
+    await world.users.add(user)
+
+    with capture_logs() as logs:
+        created = await _allowing_never(world).handle(
+            _command(expires_in_days=None, never_expires=True), actor_for(user)
+        )
+
+    stored = await world.tokens.get(created.token.id)
+    assert stored is not None
+    assert stored.expires_at is None
+    assert not stored.is_expired(NOW + timedelta(days=36500))
+    assert [e["expires_at"] for e in logs if e["event"] == "api token created"] == [
+        None
+    ]
+
+
+async def test_never_expiring_is_refused_unless_the_server_allows_it(
+    cases: Cases, world: World, make_user: MakeUser, actor_for: ActorFor
+) -> None:
+    """Off by default, so the default server refuses it."""
+    user = make_user()
+    await world.users.add(user)
+
+    with pytest.raises(InvalidApiTokenRequestError, match="does not allow"):
+        await cases.create_api_token.handle(
+            _command(expires_in_days=None, never_expires=True), actor_for(user)
+        )
+
+
+async def test_a_token_cannot_both_expire_and_never_expire(
+    world: World, make_user: MakeUser, actor_for: ActorFor
+) -> None:
+    """Days and never together are a mistake, not a choice between them."""
+    user = make_user()
+    await world.users.add(user)
+
+    with pytest.raises(InvalidApiTokenRequestError, match="both"):
+        await _allowing_never(world).handle(
+            _command(never_expires=True), actor_for(user)
+        )
+
+
 @pytest.mark.parametrize(
     "grants",
     [

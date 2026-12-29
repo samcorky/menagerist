@@ -116,6 +116,7 @@ Configuration for the identity module.
 | `MENAGERIST_IDENTITY_PASSWORD_HASH_CONCURRENCY` | whole number | `2` | 1 or more | Deployment only | Maximum number of simultaneous password-hash operations in this process. |
 | `MENAGERIST_IDENTITY_API_TOKEN_DEFAULT_TTL` | time (s, min, h, days) | `90 days` | a number and a unit, such as `2 days`, at least `1 day`, a multiple of `1 day` | Deployment only | Lifetime offered for a new API token, written as a time such as 90 days. |
 | `MENAGERIST_IDENTITY_API_TOKEN_MAX_TTL` | time (s, min, h, days) | `365 days` | a number and a unit, such as `2 days`, at least `1 day`, a multiple of `1 day` | Deployment only | Longest lifetime an API token may be given, written as a time such as 365 days. |
+| `MENAGERIST_IDENTITY_API_TOKEN_NEVER_EXPIRES_ALLOWED` | true or false | `false` | any | Deployment only | Let a personal access token be made that never expires, working until it is revoked. |
 | `MENAGERIST_IDENTITY_API_TOKENS_PER_USER` | whole number | `20` | 1 or more | Deployment only | Most active API tokens one person may hold. |
 | `MENAGERIST_IDENTITY_INITIAL_PASSWORD` | secret | none (sensitive) | any | Deployment only | Optional first-admin password; prefer its Docker secret file. Sensitive: best given as a secrets file. |
 

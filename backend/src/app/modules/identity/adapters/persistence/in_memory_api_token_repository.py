@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     import uuid
-    from datetime import datetime
+    from datetime import datetime, timedelta
 
     from app.modules.identity.domain.api_token import ApiToken
 
@@ -58,6 +58,10 @@ class InMemoryApiTokenRepository:
         removed = len(self._tokens) - len(kept)
         self._tokens = kept
         return removed
+
+    async def limit_never_expiring(self, now: datetime, lifetime: timedelta) -> int:
+        """Give every token that never expires an expiry `lifetime` from `now`."""
+        return sum(t.limit_expiry(now, lifetime) for t in self._tokens.values())
 
     async def delete_expired(self, now: datetime) -> int:
         """Remove tokens expired at `now`, returning how many went."""
