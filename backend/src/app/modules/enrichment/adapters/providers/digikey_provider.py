@@ -6,7 +6,10 @@ until it is about to run out, and gets another when it is refused. A part is kno
 DigiKey's own part number, as a manufacturer's part number can belong to more than
 one maker; a search for one puts its exact matches first. For the same reason a
 part's number is never a shared id that makes two records the same thing: an item's
-part number only finds DigiKey's exact matches (`find`), for the person to choose.
+part number only finds DigiKey's exact matches (`find`), for the person to choose
+(`finds_for_certain`). Each reply says how much of the minute's and the day's
+allowance is left, and once either is used up the source is left alone until it
+renews (`take_wait`).
 
 DigiKey's terms cover a public website or a tool for buying from DigiKey and forbid
 building your own database from its data, so nothing it gives is kept on a match
@@ -64,10 +67,12 @@ TOKEN_URL: Final = f"{BASE_URL}/v1/oauth2/token"
 SITE_URL: Final = "https://www.digikey.com"
 _HOST: Final = "api.digikey.com"
 _PICTURE_HOST: Final = "mm.digikey.com"
-_PICTURE_URL: Final = re.compile(
-    r"https://mm\.digikey\.com/(Volume\d+/[A-Za-z0-9._/%-]{1,300})"
-)
-_PICTURE_REF: Final = re.compile(r"Volume\d+/[A-Za-z0-9._/%-]{1,300}")
+# A photo's path on the picture host, as DigiKey writes it (`497%7ETO220-3%7E3.JPG`).
+_PICTURE_PATH: Final = r"Volume\d+/[A-Za-z0-9._/%()+~-]{1,300}"
+_PICTURE_URL: Final = re.compile(rf"https://mm\.digikey\.com/({_PICTURE_PATH})")
+_PICTURE_REF: Final = re.compile(_PICTURE_PATH)
+# A product page is on one of DigiKey's country sites.
+_PRODUCT_PAGE: Final = re.compile(r"https://(?:www\.)?digikey\.[a-z.]{2,8}/\S{1,500}")
 # DigiKey part numbers are letters, digits and a few marks (`497-1575-5-ND`).
 _PART_NUMBER: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ./#+,()-]{0,79}")
 MAX_BODY_BYTES: Final = 2_097_152
@@ -76,8 +81,12 @@ _MAX_LIMIT: Final = 50
 # A token is replaced this long before it runs out.
 _TOKEN_MARGIN: Final = timedelta(minutes=1)
 _RATE_WINDOW: Final = 60
-# How many of an item's part numbers are looked up by `find`.
-_MAX_FOUND: Final = 2
+# What DigiKey says is left of its per-minute and daily allowances.
+_BURST_LEFT: Final = "x-burstlimit-remaining"
+_DAY_LEFT: Final = "x-ratelimit-remaining"
+_DAY_RESETS: Final = "x-ratelimit-reset"
+# Without a reset time, the daily allowance is waited out an hour at a time.
+_DAY_WAIT: Final = 3600
 # DigiKey writes a value it does not have as a dash.
 _NO_VALUE: Final = frozenset({"", "-", "*"})
 _UNREACHABLE: Final = "DigiKey could not be reached just now. Try again later."
@@ -103,6 +112,8 @@ _INFO: Final = ProviderInfo(
     website=SITE_URL,
     search_hint="Search by part number, or by words describing the part.",
     field_names=FIELD_NAMES,
+    # Makers share part numbers, so one exact match is still for the person to choose.
+    finds_for_certain=False,
 )
 
 
@@ -126,6 +137,7 @@ class DigiKeyProvider:
         self._language = language
         self._token: str | None = None
         self._token_ends = datetime.min.replace(tzinfo=UTC)
+        self._wait: int | None = None
 
     @property
     def info(self) -> ProviderInfo:
@@ -140,7 +152,11 @@ class DigiKeyProvider:
     async def search(
         self, kind: str, text: str, *, limit: int = 10, offset: int = 0
     ) -> list[Candidate]:
-        """Return up to `limit` parts matching `text`, exact part numbers first."""
+        """Return up to `limit` parts matching `text`, exact part numbers first.
+
+        Each window is DigiKey's own, one part to each of its places, so a later
+        window neither skips nor repeats one; its exact matches lead it.
+        """
         _require_kind(kind)
         words = " ".join(text[:MAX_TEXT].split())
         if not words:
@@ -148,19 +164,22 @@ class DigiKeyProvider:
         body = await self._keyword(
             words, limit=min(max(limit, 1), _MAX_LIMIT), offset=max(offset, 0)
         )
-        # Exact matches lead only the first window, so a later one does not repeat them.
-        rows = [*(_rows(body, "ExactMatches") if offset <= 0 else []), *_rows(body)]
-        return _unique(_candidate(row) for row in rows)[: max(limit, 1)]
+        exact = {_part_number(row) for row in _rows(body, "ExactMatches")}
+        rows = sorted(_rows(body), key=lambda row: _part_number(row) not in exact)
+        return _unique(_candidate(row) for row in rows)
 
     async def find(self, kind: str, identifiers: Sequence[str]) -> list[Candidate]:
-        """Return the parts whose manufacturer's part number is one of `identifiers`."""
+        """Return the parts whose manufacturer's part number is the item's.
+
+        One lookup, for the first part number, so a lookup the throttle lets through
+        is one request.
+        """
         _require_kind(kind)
         numbers = [i.removeprefix("mpn:") for i in identifiers if i.startswith("mpn:")]
-        found: list[Candidate | None] = []
-        for number in numbers[:_MAX_FOUND]:
-            body = await self._keyword(number, limit=_MAX_LIMIT, offset=0)
-            found.extend(_candidate(row) for row in _rows(body, "ExactMatches"))
-        return _unique(found)
+        if not numbers:
+            return []
+        body = await self._keyword(numbers[0], limit=_MAX_LIMIT, offset=0)
+        return _unique(_candidate(row) for row in _rows(body, "ExactMatches"))
 
     async def fetch(self, kind: str, external_id: str) -> EnrichedRecord:
         """Return the part with DigiKey part number `external_id`.
@@ -219,6 +238,11 @@ class DigiKeyProvider:
     async def large_image(self, ref: str) -> ProviderImage:
         """The photo as DigiKey sends it; its pictures are never kept."""
         return await self.image(ref)
+
+    def take_wait(self) -> int | None:
+        """How long to send nothing once DigiKey says an allowance is used up."""
+        wait, self._wait = self._wait, None
+        return wait
 
     async def _part(self, kind: str, external_id: str) -> dict[str, object]:
         _require_kind(kind)
@@ -281,7 +305,7 @@ class DigiKeyProvider:
         )
         try:
             if method == "GET":
-                return await checked_get(
+                response = await checked_get(
                     self._http,
                     f"{BASE_URL}{path}",
                     host=_HOST,
@@ -289,17 +313,28 @@ class DigiKeyProvider:
                     max_bytes=MAX_BODY_BYTES,
                     also_return=also,
                 )
-            return await checked_post(
-                self._http,
-                f"{BASE_URL}{path}",
-                host=_HOST,
-                content=_json(body),
-                headers={**headers, "Content-Type": "application/json"},
-                max_bytes=MAX_BODY_BYTES,
-                also_return=also,
-            )
+            else:
+                response = await checked_post(
+                    self._http,
+                    f"{BASE_URL}{path}",
+                    host=_HOST,
+                    content=_json(body),
+                    headers={**headers, "Content-Type": "application/json"},
+                    max_bytes=MAX_BODY_BYTES,
+                    also_return=also,
+                )
         except OutboundReplyError as exc:
             raise _unavailable(exc) from exc
+        return self._note_allowance(response)
+
+    def _note_allowance(self, response: OutboundResponse) -> OutboundResponse:
+        """Remember to wait once a reply says the minute's or the day's is used up."""
+        headers = {key.lower(): value for key, value in response.headers.items()}
+        if headers.get(_DAY_LEFT) == "0":
+            self._wait = _number(headers.get(_DAY_RESETS)) or _DAY_WAIT
+        elif headers.get(_BURST_LEFT) == "0":
+            self._wait = _RATE_WINDOW
+        return response
 
     async def _access_token(self) -> str:
         """The token held, or a new one once it is missing or about to run out."""
@@ -401,7 +436,7 @@ def _candidate(row: dict[str, object], number: str | None = None) -> Candidate |
         title=mpn,
         details=tuple(detail for detail in details if detail),
         image=_picture_ref(row.get("PhotoUrl")),
-        url=_text(row.get("ProductUrl")),
+        url=_product_page(row),
         link_detail=f"DigiKey {number}",
     )
 
@@ -416,8 +451,8 @@ def _fields(row: dict[str, object]) -> dict[str, object]:
         "category": _category(row),
         "series": _named(row.get("Series")),
         "status": _status(row),
-        "datasheet": _text(row.get("DatasheetUrl")),
-        "product_url": _text(row.get("ProductUrl")),
+        "datasheet": _datasheet(row),
+        "product_url": _product_page(row),
     }
     for name, value in _parameters(row):
         fields.setdefault(name, value)
@@ -475,6 +510,27 @@ def _description(row: dict[str, object], which: str) -> str | None:
 
 def _named(value: object) -> str | None:
     return _text(value.get("Name")) if isinstance(value, dict) else None
+
+
+def _product_page(row: dict[str, object]) -> str | None:
+    """The part's page on a DigiKey site; any other address is not offered."""
+    text = _text(row.get("ProductUrl"))
+    return text if text and _PRODUCT_PAGE.fullmatch(text) else None
+
+
+def _datasheet(row: dict[str, object]) -> str | None:
+    """The datasheet's web address, a maker's or DigiKey's; nothing but http(s)."""
+    text = _text(row.get("DatasheetUrl"))
+    if text and text.startswith("//"):
+        text = f"https:{text}"
+    if text is None or " " in text or not text.startswith(("https://", "http://")):
+        return None
+    return text
+
+
+def _number(text: str | None) -> int | None:
+    """A whole number written as text, as headers carry them."""
+    return int(text) if text and text.isdigit() else None
 
 
 def _picture_ref(url: object) -> str | None:

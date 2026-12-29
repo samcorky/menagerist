@@ -186,6 +186,11 @@
       "sample": "on"
     },
     {
+      "key": "sources:digikey",
+      "unit": "source",
+      "sample": "on"
+    },
+    {
       "key": "sources:enrichmentSources",
       "unit": "source",
       "sample": "unknown"

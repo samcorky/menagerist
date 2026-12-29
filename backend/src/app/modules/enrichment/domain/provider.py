@@ -36,6 +36,9 @@ class ProviderInfo:
     # How long the source's terms let its values be kept, or None for no limit. Kept
     # values older than this are not shown, and are dropped.
     keep_values_for: timedelta | None = None
+    # Whether a record `find` gives alone may be linked without the person choosing.
+    # False where the id it finds by is not one thing's (a maker's part number).
+    finds_for_certain: bool = True
     attribution: str | None = None
     # Where the source lives on the web, so its credit can link to it.
     website: str | None = None

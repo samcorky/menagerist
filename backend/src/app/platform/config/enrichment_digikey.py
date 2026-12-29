@@ -16,8 +16,10 @@ class DigiKeySettings(
     V4, and give its client ID and client secret as
     `MENAGERIST_ENRICHMENT_DIGIKEY_CLIENT_ID` and `..._CLIENT_SECRET` (the secret
     preferably as a `menagerist_enrichment_digikey_client_secret` file in the secrets
-    directory). The server gets its own access token with them and renews it; there is
-    no sign-in screen. Without both the source cannot be searched, even when turned on.
+    directory), and DigiKey's country site and language as `..._SITE` and
+    `..._LANGUAGE`. The server gets its own access token with them and renews it;
+    there is no sign-in screen. Without the ID and secret the source cannot be
+    searched, even when turned on.
     """
 
     enabled: Annotated[
@@ -40,13 +42,15 @@ class DigiKeySettings(
             title="Lookups a second",
             description=(
                 "How many lookups this server makes to DigiKey each second, across "
-                + "all workers. DigiKey allows 120 requests a minute and 1,000 a day."
+                + "all workers. DigiKey allows 120 requests a minute and 1,000 a "
+                + "day, and once a reply says either is used up the source is left "
+                + "alone until it renews."
             ),
             ge=1,
             le=2,
         ),
         Tunable(),
-    ] = 2
+    ] = 1
     site: Annotated[
         str,
         Field(
@@ -58,7 +62,6 @@ class DigiKeySettings(
             ),
             pattern=r"^[A-Z]{2}$",
         ),
-        Tunable(),
     ] = "US"
     language: Annotated[
         str,
@@ -70,7 +73,6 @@ class DigiKeySettings(
             ),
             pattern=r"^[a-z]{2}$",
         ),
-        Tunable(),
     ] = "en"
     client_id: SecretStr | None = Field(
         default=None,

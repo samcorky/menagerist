@@ -100,7 +100,11 @@ def served(
 class DigiKey(InMemoryOutboundHttp):
     """DigiKey giving numbered tokens, and answering searches with `replies` in turn."""
 
-    def __init__(self, *replies: tuple[object, int], lasts: int = 599) -> None:
+    def __init__(
+        self,
+        *replies: tuple[object, int] | tuple[object, int, dict[str, str]],
+        lasts: int = 599,
+    ) -> None:
         super().__init__()
         self._left = list(replies) or [({"Products": [PART]}, 200)]
         self._lasts = lasts
@@ -120,8 +124,14 @@ class DigiKey(InMemoryOutboundHttp):
             token = {"access_token": f"token-{self.tokens}", "expires_in": self._lasts}
             self.reply(url, served(url, token))
         else:
-            body, status = self._left.pop(0) if len(self._left) > 1 else self._left[0]
-            self.reply(url, served(url, body, status))
+            reply = self._left.pop(0) if len(self._left) > 1 else self._left[0]
+            body, status, *extra = reply
+            response = served(url, body, status)
+            if extra:
+                response = OutboundResponse(
+                    url=url, status=status, body=response.body, headers=extra[0]
+                )
+            self.reply(url, response)
         return await super().post(
             url, content=content, headers=headers, max_bytes=max_bytes
         )
@@ -187,19 +197,30 @@ async def test_it_signs_in_with_the_secret_in_the_body_and_searches() -> None:
     assert found.identifiers == ()
 
 
-async def test_exact_part_numbers_lead_the_first_window_only() -> None:
-    """A part found both ways shows once, and a later window does not repeat them."""
+async def test_exact_part_numbers_lead_their_window_which_is_digikeys_own() -> None:
+    """One part to each of DigiKey's places, so paging neither skips nor repeats.
+
+    An exact match from outside the window is not added to it.
+    """
+    elsewhere = {**PART, "ProductVariations": [packaging("ELSEWHERE-ND")]}
     http = DigiKey(
-        ({"ExactMatches": [OTHER_MAKER], "Products": [PART, OTHER_MAKER]}, 200)
+        (
+            {"ExactMatches": [OTHER_MAKER, elsewhere], "Products": [PART, OTHER_MAKER]},
+            200,
+        )
     )
     provider = digikey(http)
 
-    first = await provider.search("part", "LM317", limit=5)
-    later = await provider.search("part", "LM317", limit=5, offset=5)
+    first = await provider.search("part", "LM317", limit=2)
+    later = await provider.search("part", "LM317", limit=2, offset=2)
 
     assert [c.external_id for c in first] == ["LM317TGOS-ND", "497-1575-5-ND"]
-    assert [c.external_id for c in later] == ["497-1575-5-ND", "LM317TGOS-ND"]
-    assert json.loads(http.requests[-1].content)["Offset"] == 5
+    assert [c.external_id for c in later] == ["LM317TGOS-ND", "497-1575-5-ND"]
+    assert json.loads(http.requests[-1].content) == {
+        "Keywords": "LM317",
+        "Limit": 2,
+        "Offset": 2,
+    }
 
 
 async def test_a_part_with_no_number_and_blank_words_are_left_out() -> None:
@@ -393,15 +414,75 @@ async def test_a_number_digikey_does_not_have_is_not_found() -> None:
 
 
 async def test_a_part_number_from_an_item_finds_its_exact_matches() -> None:
-    """Only `mpn` ids are asked about, and only DigiKey's exact matches count."""
+    """One lookup, for the first `mpn`; only DigiKey's exact matches count."""
     http = DigiKey(({"ExactMatches": [PART, OTHER_MAKER], "Products": [PART]}, 200))
     provider = digikey(http)
 
-    found = await provider.find("part", ["isbn:9780000000002", "mpn:LM317T"])
+    found = await provider.find(
+        "part", ["isbn:9780000000002", "mpn:LM317T", "mpn:LM7805"]
+    )
 
     assert [c.external_id for c in found] == ["497-1575-5-ND", "LM317TGOS-ND"]
-    assert json.loads(http.requests[-1].content)["Keywords"] == "LM317T"
+    searches = [r for r in http.requests if r.url == KEYWORD]
+    assert [json.loads(r.content)["Keywords"] for r in searches] == ["LM317T"]
     assert await provider.find("part", ["isbn:9780000000002"]) == []
+
+
+def test_one_exact_match_is_still_for_the_person_to_choose() -> None:
+    """Makers share part numbers, so auto-linking never takes DigiKey's one answer."""
+    assert digikey(InMemoryOutboundHttp()).info.finds_for_certain is False
+
+
+@pytest.mark.parametrize(
+    ("headers", "wait"),
+    [
+        ({"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "5400"}, 5400),
+        ({"x-ratelimit-remaining": "0"}, 3600),
+        ({"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "soon"}, 3600),
+        ({"X-RateLimit-Remaining": "12", "X-BurstLimit-Remaining": "0"}, 60),
+        ({"X-RateLimit-Remaining": "999", "X-BurstLimit-Remaining": "119"}, None),
+    ],
+)
+async def test_a_used_up_allowance_asks_to_be_left_alone_until_it_renews(
+    headers: dict[str, str], wait: int | None
+) -> None:
+    """The day's allowance waits for its reset; the minute's for a minute; once."""
+    http = DigiKey(({"Products": [PART]}, 200, headers))
+    provider = digikey(http)
+
+    await provider.search("part", "LM317T")
+
+    assert provider.take_wait() == wait
+    assert provider.take_wait() is None
+
+
+async def test_only_digikey_pages_and_web_datasheets_are_offered() -> None:
+    """A page off DigiKey, or a datasheet that is no web address, is left out."""
+    odd = {
+        **PART,
+        "ProductUrl": "javascript:alert(1)",
+        "DatasheetUrl": "javascript:alert(1)",
+    }
+    elsewhere = {
+        **PART,
+        "ProductUrl": "https://digikey.evil.test/x",
+        "DatasheetUrl": "//mm.digikey.com/Volume0/docus/LM317T.pdf",
+    }
+    http = DigiKey()
+    for number, row in (("ODD-ND", odd), ("ELSEWHERE-ND", elsewhere)):
+        url = details_url(number)
+        http.reply(url, served(url, {"Product": row}))
+    provider = digikey(http)
+
+    odd_record = await provider.fetch("part", "ODD-ND")
+    elsewhere_record = await provider.fetch("part", "ELSEWHERE-ND")
+
+    assert "product_url" not in odd_record.fields
+    assert "datasheet" not in odd_record.fields
+    assert "product_url" not in elsewhere_record.fields
+    assert elsewhere_record.fields["datasheet"] == (
+        "https://mm.digikey.com/Volume0/docus/LM317T.pdf"
+    )
 
 
 async def test_a_photo_is_fetched_from_digikeys_picture_host_without_the_token() -> (
@@ -443,6 +524,17 @@ async def test_a_photo_that_is_not_one_is_refused() -> None:
     for broken in (page, down):
         with pytest.raises(ProviderUnavailableError):
             await provider.image(broken)
+
+
+async def test_a_photo_named_with_marks_is_kept_on_digikeys_host() -> None:
+    """DigiKey escapes some marks and leaves others, such as brackets."""
+    path = "Volume0/opasdata/d220001/medias/images/1/MFG_LM317T_web(640x640).jpg"
+    row = {**PART, "PhotoUrl": f"https://mm.digikey.com/{path}"}
+    http = DigiKey(({"Products": [row]}, 200))
+
+    [found] = await digikey(http).search("part", "LM317T")
+
+    assert found.image == path
 
 
 async def test_a_photo_elsewhere_is_no_picture() -> None:

@@ -243,7 +243,7 @@ async def _read_certain(
             failed.append((key, str(answer)))
             if isinstance(answer, Busy):
                 waits.append(answer.retry_after or 1)
-        elif answer and len(answer) > 1:
+        elif answer and (len(answer) > 1 or not target.provider.info.finds_for_certain):
             choose.append(key)
         elif answer:
             record = await _fetch(target, answer[0].external_id)

@@ -96,6 +96,7 @@ const ENRICHMENT_SOURCES: Record<string, StatusIconName> = {
 	tmdb: 'film',
 	tvmaze: 'film',
 	igdb: 'game',
+	digikey: 'package',
 	wikidata: 'globe',
 	viaf: 'users'
 };
@@ -114,6 +115,7 @@ export function formatLabel(camel: string): string {
 		.replace(/^Tmdb$/, 'TMDB')
 		.replace(/^Musicbrainz$/, 'MusicBrainz')
 		.replace(/^Viaf$/, 'VIAF')
+		.replace(/^Digikey$/, 'DigiKey')
 		.replace(/\bHttps?\b/g, (word) => word.toUpperCase());
 }
 
