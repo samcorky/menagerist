@@ -66,6 +66,10 @@ from app.entrypoints.api.shared.bridges.item_companions import (
     get_item_companions,
 )
 from app.entrypoints.api.shared.bridges.job_queue import get_job_queue
+from app.entrypoints.api.shared.bridges.media_item_links import (
+    GraphItemLinks,
+    get_media_item_links,
+)
 from app.entrypoints.api.shared.bridges.transfer_media import (
     MediaPackSource,
     get_media_pack_source,
@@ -194,6 +198,7 @@ from app.modules.identity.domain.user import User
 from app.modules.identity.ports.unit_of_work import IdentityRepos
 from app.modules.media.adapters.api.dependencies import (
     get_image_processor,
+    get_link_fetcher,
     get_media_repos,
     get_media_storage,
     get_media_uow,
@@ -263,6 +268,7 @@ from app.modules.views.ports.unit_of_work import ViewsRepos
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.content_filter import ContentFilter
 from app.shared_kernel.job_queue import InMemoryJobQueue
+from app.shared_kernel.outbound_http import InMemoryOutboundHttp, OutboundResponse
 from app.shared_kernel.paging import Cursor, SortOrder
 from app.shared_kernel.unit_of_work import InMemoryUnitOfWork
 
@@ -282,6 +288,7 @@ ADMIN = uuid.UUID(int=100)
 ALICE = uuid.UUID(int=101)
 BOB = uuid.UUID(int=102)
 PACK_ID = "demo"
+LINKED_FILE = "https://example.com/manual.pdf"
 PASSWORD = "a-long-enough-password"
 TINY_JPEG = bytes.fromhex(
     "ffd8ffe000104a46494600010101004800480000ffdb004300080606070605080707070909080a0c140d0c0b0b0c1912130f141d1a1f1e1d1a1c1c20242e2720222c231c1c28372930313434341f27393d38323c2e333432ffc0000b080001000101011100ffc4001f0000010501010101010100000000000000000102030405060708090a0bffda0008010100003f00bf00ffd9"
@@ -796,6 +803,9 @@ BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
     "UpdateEdgeRequest": lambda s: {"json": {"attributes": {"k": "v"}}},
     "UpdatePresetRequest": lambda s: {"json": {"label": "Stolen"}},
     "UpdateMediaRequest": lambda s: {"json": {"filename": "mine.jpg"}},
+    "FetchAndAttachMediaRequest": lambda s: {
+        "json": {"target_id": s.item2, "field": "manual"}
+    },
     "AttachMediaRequest": lambda s: {
         "json": {"target_type": "node", "target_id": s.item2}
     },
@@ -1219,6 +1229,15 @@ class World:
         o[get_decoy_hash] = lambda: self.hasher.hash("decoy")
         # The bridges run over the same in-memory repositories.
         o[get_attach_target_access] = lambda: GraphAttachTargetAccess(graph)
+        o[get_media_item_links] = lambda: GraphItemLinks(graph)
+        linked = InMemoryOutboundHttp()
+        linked.reply(
+            LINKED_FILE,
+            OutboundResponse(
+                url=LINKED_FILE, status=200, headers={}, body=b"%PDF-1.7\n%%EOF\n"
+            ),
+        )
+        o[get_link_fetcher] = lambda: linked
         o[get_choice_list_source] = choice_source
         o[get_item_lookup] = lambda: GraphItemLookup(graph)
         o[get_collection_members] = lambda: CollectionsMembers(collections)
@@ -1317,7 +1336,25 @@ class World:
         assert patched.status_code == 200, patched.text
         item = patched.json()
         history_entry = a.get(f"/api/v1/nodes/{item['id']}/history").json()[0]["id"]
-        item2 = _created(a.post("/api/v1/nodes", json={"name": "Ripley Beta"}))
+        # With a link field, so a copy of the file it points to can be kept.
+        item2 = _created(
+            a.post(
+                "/api/v1/nodes",
+                json={
+                    "name": "Ripley Beta",
+                    "attributes": {"manual": LINKED_FILE},
+                    "extra_schema": {
+                        "type": "object",
+                        "properties": {
+                            "manual": {
+                                "type": "string",
+                                "x-menagerist": {"kind": "url"},
+                            }
+                        },
+                    },
+                },
+            )
+        )
         # A bulk action of A's, to be undone.
         bulk = a.post(
             "/api/v1/nodes/tags", json={"ids": [item2["id"]], "add": ["bulk"]}

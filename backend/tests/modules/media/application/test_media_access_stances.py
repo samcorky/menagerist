@@ -6,6 +6,7 @@ from app.modules.media.application.cleanup_expired_media import CleanupExpiredMe
 from app.modules.media.application.clear_media_cover import ClearMediaCover
 from app.modules.media.application.delete_media import DeleteMedia
 from app.modules.media.application.detach_media import DetachMedia
+from app.modules.media.application.fetch_and_attach_media import FetchAndAttachMedia
 from app.modules.media.application.get_media import GetMedia
 from app.modules.media.application.list_node_media import ListNodeMedia
 from app.modules.media.application.permissions import MediaPermission
@@ -30,6 +31,7 @@ STANCES: dict[type[UseCase[Any, Any]], Access] = {
     ClearMediaCover: WRITE,
     DeleteMedia: WRITE,
     DetachMedia: WRITE,
+    FetchAndAttachMedia: WRITE,
     SetMediaCover: WRITE,
     StageMedia: WRITE,
     UpdateMedia: WRITE,

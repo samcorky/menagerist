@@ -7,6 +7,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.modules.media.application.attach_media import AttachMediaCommand
 from app.modules.media.application.clear_media_cover import ClearMediaCoverCommand
 from app.modules.media.application.detach_media import DetachMediaCommand
+from app.modules.media.application.fetch_and_attach_media import (
+    FetchAndAttachMediaCommand,
+)
 from app.modules.media.application.set_media_cover import SetMediaCoverCommand
 from app.modules.media.application.set_media_set import SetMediaSetCommand
 from app.modules.media.application.update_media import UpdateMediaCommand
@@ -51,6 +54,35 @@ class AttachMediaRequest(RequestModel):
             target_id=self.target_id,
             attribute_key=self.attribute_key,
             field_key=self.field_key,
+        )
+
+
+class FetchAndAttachMediaRequest(RequestModel):
+    """Keep a copy of the file an item's link field points to, as one of its files."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "target_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                    "field": "datasheet",
+                }
+            ]
+        }
+    )
+
+    target_id: uuid.UUID = Field(description="The item whose link it is.")
+    field: str = Field(
+        min_length=1,
+        max_length=200,
+        description="The key of one of the item's link fields. The address is read "
+        + "from the item, never sent.",
+    )
+
+    def to_command(self, max_size: int) -> FetchAndAttachMediaCommand:
+        """Convert this request into a command, kept within `max_size` bytes."""
+        return FetchAndAttachMediaCommand(
+            target_id=self.target_id, field=self.field, max_size=max_size
         )
 
 
