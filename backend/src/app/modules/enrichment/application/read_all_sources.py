@@ -277,7 +277,8 @@ class SourceReader:
             )
         if not await self._settings.is_enabled(source.provider):
             return _state(source, provider, SourceStatus.OFF)
-        if not provider.info.storage_allowed:
+        if kept and not provider.info.storage_allowed:
+            # Nothing is kept of it to read; read live, a person may still apply it.
             return _state(source, provider, SourceStatus.NOT_KEPT)
         external_id = chosen or (link.external_id if link else None)
         if external_id is None:

@@ -140,7 +140,6 @@ from app.modules.enrichment.domain.errors import (
     ItemNotFoundError,
     LinkNotFoundError,
     NothingToTakeBackError,
-    PicturesNotSavableError,
     ProviderDisabledError,
     ProviderUnavailableError,
     SourceNotUsedError,
@@ -580,10 +579,6 @@ async def suggest_item_matches(
         **error_response(
             ProviderDisabledError,
             detail="The enrichment source 'tmdb' is not turned on.",
-        ),
-        **error_response(
-            PicturesNotSavableError,
-            detail="TMDB's terms do not allow saving its pictures.",
         ),
         **error_response(NotFoundError, detail="TMDB has no such picture."),
         **error_response(

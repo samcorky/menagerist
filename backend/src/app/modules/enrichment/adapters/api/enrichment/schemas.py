@@ -1294,9 +1294,9 @@ class SourceStateResponse(BaseModel):
     kind: str = Field(description="Key of the kind of record.")
     status: SourceStatus = Field(
         description="`read`, `not_matched` (no record chosen), `off`, `unavailable` "
-        + "(it could not be read), `not_kept` (its terms do not let values be "
-        + "kept) or `not_yet_read` (asked for what is kept, and nothing is kept yet, "
-        + "or what was is past its source's terms)."
+        + "(it could not be read), `not_kept` (asked for what is kept, and its "
+        + "terms let none be kept) or `not_yet_read` (asked for what is kept, and "
+        + "nothing is kept yet, or what was is past its source's terms)."
     )
     message: str | None = Field(
         description="Why the source could not be read, or null."

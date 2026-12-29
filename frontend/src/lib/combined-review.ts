@@ -220,7 +220,7 @@ export function sourceNote(state: SourceStateResponse): string | null {
 		case 'off':
 			return `${state.label}: turned off`;
 		case 'not_kept':
-			return `${state.label}: its terms do not let values be kept`;
+			return `${state.label}: its terms let nothing of it be kept`;
 		default:
 			return `${state.label}: ${state.message ?? 'could not be read'}`;
 	}

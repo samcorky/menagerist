@@ -27,11 +27,13 @@ class ProviderInfo:
     label: str
     kinds: tuple[RecordKind, ...]
     needs_api_key: bool = False
-    # Whether the source's terms let its values be kept, on an item or on its match.
-    # Every source so far allows it; one that does not says so here.
+    # Whether the source's terms let Menagerist keep its values by itself: the copy on
+    # a match. A person may always apply its values to their item, as they could copy
+    # them by hand.
     storage_allowed: bool = True
-    # Whether the source's terms let its pictures be saved as an item's own media.
-    # Opt-in: a source says yes explicitly, so one not yet checked is never offered.
+    # Whether the source's terms let its pictures be saved as an item's own media
+    # without asking. Opt-in: a source says yes explicitly. A person may still keep
+    # one of any other source's, warned first, as they could download and upload it.
     pictures_saveable: bool = False
     # How long the source's terms let its values be kept, or None for no limit. Kept
     # values older than this are not shown, and are dropped.

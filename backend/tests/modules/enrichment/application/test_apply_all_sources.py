@@ -127,12 +127,11 @@ def _provider(
         keep_values_for=keep_for,
     )
     provider = InMemoryEnrichmentProvider(info, {"movie": {f"{key}-1": ("M", record)}})
-    if saveable:
-        # The record's own id is its picture's reference.
-        provider.images[f"{key}-1"] = ProviderImage(content_type="image/png", data=b"s")
-        provider.large_images[f"{key}-1"] = ProviderImage(
-            content_type="image/png", data=b"large"
-        )
+    # The record's own id is its picture's reference, saveable by itself or not.
+    provider.images[f"{key}-1"] = ProviderImage(content_type="image/png", data=b"s")
+    provider.large_images[f"{key}-1"] = ProviderImage(
+        content_type="image/png", data=b"large"
+    )
     return provider
 
 
@@ -729,7 +728,10 @@ async def test_a_picture_already_held_is_not_kept_twice() -> None:
 async def test_a_picture_that_cannot_be_kept_is_told_without_stopping_the_rest() -> (
     None
 ):
-    """The fields are written; the picture's problem is said in words."""
+    """The fields are written; the picture's problem is said in words.
+
+    A picture from a source that does not save them itself is still kept when chosen.
+    """
     world = _World(saveable=("wiki",))
     await world.set_up()
 
@@ -741,10 +743,9 @@ async def test_a_picture_that_cannot_be_kept_is_told_without_stopping_the_rest()
         ],
     )
 
-    assert result.pictures == 0
-    assert len(result.problems) == 2
+    assert result.pictures == 1
+    assert len(result.problems) == 1
     assert result.problems[0].startswith("wiki: ")
-    assert "do not allow saving" in result.problems[1]
     assert (await world.item()).attributes == {"year": "1999"}
 
 

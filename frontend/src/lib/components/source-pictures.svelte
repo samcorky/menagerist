@@ -12,6 +12,7 @@
 		type SourceRecordResponse
 	} from '$lib/api/client';
 	import { errorMessage, networkAwareError } from '$lib/api/errors';
+	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Collapsible from '$lib/components/ui/collapsible/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
@@ -19,8 +20,9 @@
 	import { offersFrom, type SourcePictureOffer } from '$lib/source-pictures';
 
 	// What the sources an item is matched to have for it, shown live and credited, each with a way
-	// to keep it as the item's own (#1205). Where a source's terms do not allow keeping, the card
-	// says it can only be shown.
+	// to keep it as the item's own (#1205). Where a source's terms do not let its pictures be saved,
+	// keeping one is still the person's choice, as downloading and uploading it would be, and the
+	// app warns first.
 	let {
 		nodeId,
 		sets,
@@ -83,6 +85,18 @@
 		return () => (current = false);
 	});
 
+	// A keep waiting on the person's word, for a picture whose source does not let it be saved.
+	let pending = $state<{
+		offer: SourcePictureOffer;
+		fieldKey: string | null;
+		asCover: boolean;
+	} | null>(null);
+
+	function ask(offer: SourcePictureOffer, fieldKey: string | null, asCover: boolean) {
+		if (offer.restricted) pending = { offer, fieldKey, asCover };
+		else void keep(offer, fieldKey, asCover);
+	}
+
 	async function keep(offer: SourcePictureOffer, fieldKey: string | null, asCover: boolean) {
 		busy = `${offer.provider}:${offer.ref}`;
 		const result = await saveSourcePicture({
@@ -143,14 +157,19 @@
 								<span class="flex items-center gap-1 px-1 text-xs text-muted-foreground">
 									<Check class="size-3" aria-hidden="true" /> Saved
 								</span>
-							{:else if offer.canSave}
+							{:else}
 								<div class="flex flex-col gap-1">
+									{#if offer.restricted}
+										<span class="px-1 text-xs text-muted-foreground">
+											Its terms don't allow saving
+										</span>
+									{/if}
 									<Button
 										size="sm"
 										variant="outline"
 										class="h-auto min-h-7 w-full px-2 py-1 text-xs leading-tight whitespace-normal pointer-coarse:min-h-11"
 										disabled={busy !== null}
-										onclick={() => keep(offer, null, true)}
+										onclick={() => ask(offer, null, true)}
 									>
 										Use as cover
 									</Button>
@@ -170,19 +189,17 @@
 											{/snippet}
 										</DropdownMenu.Trigger>
 										<DropdownMenu.Content align="end">
-											<DropdownMenu.Item onSelect={() => keep(offer, null, false)}>
+											<DropdownMenu.Item onSelect={() => ask(offer, null, false)}>
 												<FolderInput class="size-4" /> Add to Photos
 											</DropdownMenu.Item>
 											{#each setsTaking as set (set.key)}
-												<DropdownMenu.Item onSelect={() => keep(offer, set.key, false)}>
+												<DropdownMenu.Item onSelect={() => ask(offer, set.key, false)}>
 													<FolderInput class="size-4" /> Add to {set.label}
 												</DropdownMenu.Item>
 											{/each}
 										</DropdownMenu.Content>
 									</DropdownMenu.Root>
 								</div>
-							{:else}
-								<span class="px-1 text-xs text-muted-foreground">Can only be shown live.</span>
 							{/if}
 						</div>
 					{/each}
@@ -191,3 +208,19 @@
 		</Collapsible.Root>
 	</section>
 {/if}
+
+<ConfirmDialog
+	open={pending !== null}
+	title="Keep a copy of this {pending?.offer.label ?? ''} picture?"
+	description="{pending?.offer.label ??
+		'This source'}'s terms don't allow saving its pictures. Keeping a copy is your choice, as downloading and uploading it would be, and using it within those terms is up to you."
+	confirmLabel="Keep a copy"
+	onOpenChange={(open) => {
+		if (!open) pending = null;
+	}}
+	onConfirm={() => {
+		const chosen = pending;
+		pending = null;
+		if (chosen) void keep(chosen.offer, chosen.fieldKey, chosen.asCover);
+	}}
+/>

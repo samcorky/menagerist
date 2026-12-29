@@ -127,8 +127,8 @@ def test_the_set_and_cover_are_optional() -> None:
     assert pictures.saved[0][2:] == (None, False)
 
 
-def test_a_source_that_does_not_allow_saving_is_a_conflict() -> None:
-    """Its pictures can be shown but not kept."""
+def test_a_picture_is_kept_when_its_source_does_not_save_them_itself() -> None:
+    """Keeping one is the person's choice; the app warns them first."""
     pictures = _Pictures()
 
     response = _client(saveable=False, pictures=pictures).post(
@@ -136,8 +136,8 @@ def test_a_source_that_does_not_allow_saving_is_a_conflict() -> None:
         json={"provider": "films", "ref": "poster"},
     )
 
-    assert response.status_code == 409
-    assert pictures.saved == []
+    assert response.status_code == 201
+    assert len(pictures.saved) == 1
 
 
 def test_a_picture_the_source_lacks_is_not_found() -> None:

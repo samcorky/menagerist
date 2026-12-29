@@ -24,7 +24,6 @@ from app.modules.enrichment.application.save_source_picture import (
 )
 from app.modules.enrichment.domain.errors import (
     ItemNotFoundError,
-    PicturesNotSavableError,
     ProviderDisabledError,
 )
 from app.modules.enrichment.domain.provider import (
@@ -132,16 +131,16 @@ async def test_the_file_name_ends_as_its_type_does(
     assert pictures.saved[0].picture.filename == name
 
 
-async def test_a_source_that_does_not_allow_saving_is_never_asked() -> None:
-    """Its pictures are shown, not kept, and the source is not even fetched from."""
+async def test_a_picture_can_be_kept_when_its_source_does_not_save_them_itself() -> (
+    None
+):
+    """Keeping one is the person's choice, as downloading and uploading it would be."""
     provider = _provider(saveable=False)
     pictures = InMemoryItemPictures()
 
-    with pytest.raises(PicturesNotSavableError):
-        await _use_case(provider, pictures).handle(_command(), ALICE)
+    await _use_case(provider, pictures).handle(_command(), ALICE)
 
-    assert pictures.saved == []
-    assert provider.calls == 0
+    assert len(pictures.saved) == 1
 
 
 async def test_a_source_that_is_off_cannot_be_saved_from() -> None:

@@ -50,9 +50,9 @@ describe('offersFrom', () => {
 			providers,
 			[]
 		);
-		expect(offers.map((o) => [o.provider, o.ref, o.canSave])).toEqual([
-			['tmdb', 'poster.jpg', true],
-			['locked', 'x', false]
+		expect(offers.map((o) => [o.provider, o.ref, o.restricted])).toEqual([
+			['tmdb', 'poster.jpg', false],
+			['locked', 'x', true]
 		]);
 		expect(offers[0].label).toBe('TMDB');
 	});
@@ -78,9 +78,9 @@ describe('offersFrom', () => {
 		expect(offer.saved).toBe(true);
 	});
 
-	it('cannot save from a source that is not listed as turned on', () => {
+	it('warns before keeping from a source not known to let its pictures be saved', () => {
 		const [offer] = offersFrom([view('gone', url('gone', 'p.jpg'))], providers, []);
-		expect(offer.canSave).toBe(false);
+		expect(offer.restricted).toBe(true);
 	});
 });
 

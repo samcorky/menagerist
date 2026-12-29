@@ -1,7 +1,9 @@
 import type { EnrichmentProviderResponse, SourceRecordResponse } from '$lib/api/client';
 
 // The pictures the sources an item is matched to have for it, offered to be kept as the item's
-// own (#1205). They are shown live; keeping one saves a copy, and only where the source allows.
+// own (#1205). They are shown live; keeping one saves a copy. Where the source's terms do not let
+// its pictures be saved, the person may still keep one, as they could download and upload it, and
+// is warned first.
 
 export type SourcePictureOffer = {
 	provider: string;
@@ -13,8 +15,8 @@ export type SourcePictureOffer = {
 	src: string;
 	/** The record's page at the source, to credit. */
 	recordUrl: string | null;
-	/** Whether the source's terms let it be kept. */
-	canSave: boolean;
+	/** Whether the source's terms do not let it be saved, so keeping it warns first. */
+	restricted: boolean;
 	/** Whether the item already holds a copy of it. */
 	saved: boolean;
 };
@@ -63,7 +65,7 @@ export function offersFrom(
 			ref,
 			src: imageUrl,
 			recordUrl,
-			canSave: providers.some((p) => p.key === provider && p.pictures_saveable),
+			restricted: !providers.some((p) => p.key === provider && p.pictures_saveable),
 			saved: held.some((file) => file.source_provider === provider && file.source_ref === ref)
 		});
 	};
