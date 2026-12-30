@@ -151,9 +151,15 @@ uv run menagerist identity token list --username sam     # name, permissions, da
 uv run menagerist identity token revoke --username sam --id <id>
 uv run menagerist status                                 # the Status page's checks; exit 0 ready, 1 warning, 2 failure
 uv run menagerist metrics [--output-file ./menagerist.prom]  # what a scrape reads: tables on a terminal, else the Prometheus text
+uv run menagerist settings list [--section backup]       # each setting, its value and where it is from
+uv run menagerist settings get backup.keep_last
+uv run menagerist settings set backup.keep_last 14       # JSON where it parses (true, 30, ["a"]), else text
+uv run menagerist settings reset backup.keep_last        # back to the default, or the deployment's value
 ```
 
 `identity token` acts as the named account through the same steps as its **Account** page, so the same permissions, limits and lifetimes apply. `create` asks for that account's password (or reads one line from standard input with `--password-stdin`), and a wrong one counts towards its sign-in limit. It shows the token once; with `--output-file` it writes it to a new file only its owner can read and shows only where. Give `--grant` once per permission, and `--expires-in-days` or `--never-expires` to choose the lifetime.
+
+`settings` changes what an administrator can change on the Admin settings page, through the same checks; the history records the change as made by the server. `list` says where each value is from, naming the variable when the deployment sets it; such a setting cannot be changed here either.
 
 `status` exits as monitoring plugins expect, so it can back a Nagios-style check or a cron alert. `metrics` piped, with `--format plain` or with `--output-file` gives the exact text the scrape returns; `--output-file` replaces the file in one step, for node_exporter's textfile collector.
 
