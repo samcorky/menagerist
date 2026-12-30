@@ -67187,7 +67187,17 @@
           "collections"
         ],
         "title": "ExportContentsResponse",
-        "description": "How many of each kind of thing an export's file holds."
+        "description": "How many of each kind of thing an export's file holds.",
+        "examples": [
+          {
+            "collections": 0,
+            "connection_types": 1,
+            "connections": 34,
+            "item_types": 2,
+            "items": 120,
+            "saved_fields": 3
+          }
+        ]
       },
       "ExtraFieldEntry": {
         "properties": {

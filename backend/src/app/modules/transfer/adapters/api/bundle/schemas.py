@@ -422,8 +422,20 @@ class ExportArchiveBody(ExportBundleBody):
     )
 
 
+_CONTENTS_EXAMPLE: dict[str, Any] = {
+    "items": 120,
+    "connections": 34,
+    "item_types": 2,
+    "connection_types": 1,
+    "saved_fields": 3,
+    "collections": 0,
+}
+
+
 class ExportContentsResponse(BaseModel):
     """How many of each kind of thing an export's file holds."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [_CONTENTS_EXAMPLE]})
 
     items: int = Field(description="Items.")
     connections: int = Field(description="Connections between those items.")
@@ -452,14 +464,7 @@ class ExportArchivePlanResponse(BaseModel):
         json_schema_extra={
             "examples": [
                 {
-                    "contents": {
-                        "items": 120,
-                        "connections": 34,
-                        "item_types": 2,
-                        "connection_types": 1,
-                        "saved_fields": 3,
-                        "collections": 0,
-                    },
+                    "contents": _CONTENTS_EXAMPLE,
                     "files": 214,
                     "files_size": 398458880,
                     "rounds_places": False,
