@@ -290,9 +290,59 @@ def _without_build_details(schema: dict[str, Any]) -> dict[str, Any]:
 app.command(schema_app)
 
 settings_app = App(
-    name="settings", help="Document the deployment settings.", show=False
+    name="settings",
+    help="List and change the settings an administrator can change in the app.",
 )
 app.command(settings_app)
+
+
+@settings_app.command(name="list")
+def settings_list(*, section: str | None = None) -> Report:
+    """List the settings, and where each value is from.
+
+    Args:
+        section: Only the settings whose section title contains this text.
+    """
+    from app.entrypoints.cli.settings import list_settings
+
+    return list_settings(section=section)
+
+
+@settings_app.command(name="get")
+def settings_get(key: str) -> Report:
+    """Show one setting: its value, default and where the value is from.
+
+    Args:
+        key: The setting's key, as `settings list` shows it.
+    """
+    from app.entrypoints.cli.settings import get_setting
+
+    return get_setting(key)
+
+
+@settings_app.command(name="set")
+def settings_set(key: str, value: str) -> Report:
+    """Change a setting, checked as the Settings page checks it.
+
+    Args:
+        key: The setting's key, as `settings list` shows it.
+        value: JSON where it parses (`true`, `30`, `["a", "b"]`), otherwise text.
+    """
+    from app.entrypoints.cli.settings import set_setting
+
+    return set_setting(key, value)
+
+
+@settings_app.command(name="reset")
+def settings_reset(key: str) -> Report:
+    """Go back to the default, or to the deployment's value where it sets one.
+
+    Args:
+        key: The setting's key, as `settings list` shows it.
+    """
+    from app.entrypoints.cli.settings import reset_setting
+
+    return reset_setting(key)
 
 
 def _banner() -> Panel:
