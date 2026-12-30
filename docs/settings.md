@@ -357,6 +357,7 @@ What the terminal the process writes to can show.
 | Variable | Type | Default | Allowed values | In the app | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `NO_COLOR` | text | unset | any | Deployment only | Set to any value that does not start with 0 to turn off colour in console logs (see https://no-color.org). |
+| `FORCE_COLOR` | text | unset | any | Deployment only | Set to any value that does not start with 0 to show command results with colour and tables even when they are piped or redirected. |
 
 ## Imports
 

@@ -1,5 +1,5 @@
 {
-  "description": "Every readiness check key the backend can report, with its unit and a sample value. `link_destinations` are the paths a check's `related` link can point at; the status page words each one. `*` stands for a part the backend fills in (a storage area name). `plain_units` are shown as the raw value on purpose. `states` are the words sent with the `state` unit. `source_states` are the words sent with the `source` unit, one line per enrichment source.",
+  "description": "Every readiness check key the backend can report, with its unit and a sample value. `link_destinations` are the paths a check's `related` link can point at; the status page words each one. `*` stands for a part the backend fills in (a storage area name). `plain_units` are shown as the raw value on purpose. `states` are the words sent with the `state` unit. `source_states` are the words sent with the `source` unit, one line per enrichment source. `shown` is how a value reads with its unit (the status page and `menagerist status`), and `labels` how a check key reads as its group and name.",
   "plain_units": [
     "version",
     "revision"
@@ -218,5 +218,229 @@
     "unreadable",
     "key-missing",
     "key-rejected"
+  ],
+  "shown": [
+    {
+      "value": 12.5,
+      "unit": "ms",
+      "shown": "12.5 ms"
+    },
+    {
+      "value": 40,
+      "unit": "percent",
+      "shown": "40%"
+    },
+    {
+      "value": 52428800,
+      "unit": "bytes",
+      "shown": "50.0 MiB"
+    },
+    {
+      "value": 3.14159,
+      "unit": "GiB",
+      "shown": "3.14 GiB"
+    },
+    {
+      "value": "PostgreSQL 17.2",
+      "unit": "version",
+      "shown": "PostgreSQL 17.2"
+    },
+    {
+      "value": "x5a6b7c8d9e0",
+      "unit": "revision",
+      "shown": "x5a6b7c8d9e0"
+    },
+    {
+      "value": "unknown",
+      "unit": "ms",
+      "shown": "Unknown"
+    },
+    {
+      "value": "writable",
+      "unit": "state",
+      "shown": "Writable"
+    },
+    {
+      "value": "not-writable",
+      "unit": "state",
+      "shown": "Not writable"
+    },
+    {
+      "value": "missing",
+      "unit": "state",
+      "shown": "Missing"
+    },
+    {
+      "value": "running",
+      "unit": "state",
+      "shown": "Running"
+    },
+    {
+      "value": "stale",
+      "unit": "state",
+      "shown": "No recent heartbeat"
+    },
+    {
+      "value": "answering",
+      "unit": "source",
+      "shown": "Answering"
+    },
+    {
+      "value": "key-rejected",
+      "unit": "source",
+      "shown": "Last lookup: API key not accepted"
+    },
+    {
+      "value": "on",
+      "unit": "source",
+      "shown": "On, not used yet"
+    },
+    {
+      "value": 0,
+      "unit": "open origins",
+      "shown": "Listed origins only"
+    },
+    {
+      "value": 1,
+      "unit": "open origins",
+      "shown": "Any origin allowed"
+    },
+    {
+      "value": 0,
+      "unit": "flagged requests",
+      "shown": "Nothing unusual in the last hour"
+    },
+    {
+      "value": 1,
+      "unit": "flagged requests",
+      "shown": "1 flagged request in the last hour"
+    },
+    {
+      "value": 2,
+      "unit": "flagged requests",
+      "shown": "2 flagged requests in the last hour"
+    },
+    {
+      "value": null,
+      "unit": "proxy",
+      "shown": "Not used"
+    },
+    {
+      "value": "proxy.example:3128",
+      "unit": "proxy",
+      "shown": "Through proxy.example:3128"
+    },
+    {
+      "value": 0,
+      "unit": "jobs",
+      "shown": "None"
+    },
+    {
+      "value": 1,
+      "unit": "jobs",
+      "shown": "1 job"
+    },
+    {
+      "value": 3,
+      "unit": "jobs",
+      "shown": "3 jobs"
+    },
+    {
+      "value": 0,
+      "unit": "warnings",
+      "shown": "None"
+    },
+    {
+      "value": 2,
+      "unit": "warnings",
+      "shown": "2 warnings"
+    },
+    {
+      "value": 0,
+      "unit": "locked",
+      "shown": "None locked"
+    },
+    {
+      "value": 4,
+      "unit": "locked",
+      "shown": "4 locked"
+    },
+    {
+      "value": 0,
+      "unit": "runs",
+      "shown": "None waiting"
+    },
+    {
+      "value": 5,
+      "unit": "runs",
+      "shown": "5 waiting"
+    },
+    {
+      "value": 0,
+      "unit": "exempt hosts",
+      "shown": "No exemptions"
+    },
+    {
+      "value": 1,
+      "unit": "exempt hosts",
+      "shown": "1 entry skips the proxy"
+    },
+    {
+      "value": 3,
+      "unit": "exempt hosts",
+      "shown": "3 entries skip the proxy"
+    },
+    {
+      "value": 7,
+      "unit": "something new",
+      "shown": "7"
+    }
+  ],
+  "labels": [
+    {
+      "key": "database:responseTime",
+      "group": "Database",
+      "label": "Response Time"
+    },
+    {
+      "key": "configuration:corsOrigins",
+      "group": "Configuration",
+      "label": "CORS Origins"
+    },
+    {
+      "key": "configuration:proxyInsecureOrigin",
+      "group": "Configuration",
+      "label": "Proxy Insecure Origin"
+    },
+    {
+      "key": "sources:tmdb",
+      "group": "Enrichment sources",
+      "label": "TMDB"
+    },
+    {
+      "key": "sources:musicbrainz",
+      "group": "Enrichment sources",
+      "label": "MusicBrainz"
+    },
+    {
+      "key": "sources:viaf",
+      "group": "Enrichment sources",
+      "label": "VIAF"
+    },
+    {
+      "key": "sources:digikey",
+      "group": "Enrichment sources",
+      "label": "DigiKey"
+    },
+    {
+      "key": "configuration:httpsOnly",
+      "group": "Configuration",
+      "label": "HTTPS Only"
+    },
+    {
+      "key": "storage:media",
+      "group": "Storage",
+      "label": "Media"
+    }
   ]
 }

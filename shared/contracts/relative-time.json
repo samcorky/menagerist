@@ -1,0 +1,137 @@
+{
+  "description": "How a time is put relative to now, on the web app and in the CLI. `past`: when something happened (`formatRelativeTime`; date-fns' conversational wording, within 30 seconds either way and any future time is 'just now', text that is not a time comes back as it is). `expiry`: when an access token stops working (`describeExpiry`, with `soon` from `expiresSoon`: within 14 days and not yet expired). Every case is read against `now`.",
+  "now": "2024-03-15T12:00:00Z",
+  "past": [
+    {
+      "value": "2024-03-15T11:59:35Z",
+      "expected": "just now"
+    },
+    {
+      "value": "2024-03-15T12:00:25Z",
+      "expected": "just now"
+    },
+    {
+      "value": "2024-03-15T14:00:00Z",
+      "expected": "just now"
+    },
+    {
+      "value": "2024-03-15T11:59:20Z",
+      "expected": "1 minute ago"
+    },
+    {
+      "value": "2024-03-15T11:59:00Z",
+      "expected": "1 minute ago"
+    },
+    {
+      "value": "2024-03-15T11:55:00Z",
+      "expected": "5 minutes ago"
+    },
+    {
+      "value": "2024-03-15T11:16:00Z",
+      "expected": "44 minutes ago"
+    },
+    {
+      "value": "2024-03-15T11:10:00Z",
+      "expected": "about 1 hour ago"
+    },
+    {
+      "value": "2024-03-15T10:00:00Z",
+      "expected": "about 2 hours ago"
+    },
+    {
+      "value": "2024-03-14T13:00:00Z",
+      "expected": "about 23 hours ago"
+    },
+    {
+      "value": "2024-03-14T12:00:00Z",
+      "expected": "1 day ago"
+    },
+    {
+      "value": "2024-03-12T12:00:00Z",
+      "expected": "3 days ago"
+    },
+    {
+      "value": "2024-02-20T12:00:00Z",
+      "expected": "24 days ago"
+    },
+    {
+      "value": "2024-02-10T12:00:00Z",
+      "expected": "about 1 month ago"
+    },
+    {
+      "value": "2024-01-05T12:00:00Z",
+      "expected": "2 months ago"
+    },
+    {
+      "value": "2023-10-15T12:00:00Z",
+      "expected": "5 months ago"
+    },
+    {
+      "value": "2023-03-01T12:00:00Z",
+      "expected": "about 1 year ago"
+    },
+    {
+      "value": "2022-09-15T12:00:00Z",
+      "expected": "over 1 year ago"
+    },
+    {
+      "value": "2022-04-15T12:00:00Z",
+      "expected": "almost 2 years ago"
+    },
+    {
+      "value": "2019-01-15T12:00:00Z",
+      "expected": "about 5 years ago"
+    },
+    {
+      "value": "not a date",
+      "expected": "not a date"
+    }
+  ],
+  "expiry": [
+    {
+      "expires_at": null,
+      "expected": "Never expires",
+      "soon": false
+    },
+    {
+      "expires_at": "2024-03-15T11:00:00Z",
+      "expected": "Expired",
+      "soon": false
+    },
+    {
+      "expires_at": "2024-03-15T12:00:00Z",
+      "expected": "Expired",
+      "soon": false
+    },
+    {
+      "expires_at": "2024-03-15T20:00:00Z",
+      "expected": "Expires today",
+      "soon": true
+    },
+    {
+      "expires_at": "2024-03-16T13:00:00Z",
+      "expected": "Expires tomorrow",
+      "soon": true
+    },
+    {
+      "expires_at": "2024-03-27T12:00:00Z",
+      "expected": "Expires in 12 days",
+      "soon": true
+    },
+    {
+      "expires_at": "2024-03-29T12:00:00Z",
+      "expected": "Expires in 14 days",
+      "soon": true
+    },
+    {
+      "expires_at": "2024-03-30T12:00:00Z",
+      "expected": "Expires in 15 days",
+      "soon": false
+    },
+    {
+      "expires_at": "2024-06-13T12:00:00Z",
+      "expected": "Expires in 90 days",
+      "soon": false
+    }
+  ]
+}

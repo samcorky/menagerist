@@ -103,8 +103,8 @@ def main(
         tokens: Remaining command-line tokens, forwarded to the command apps.
         verbose: Log at DEBUG level, overriding `LOG_LEVEL`.
         quiet: Log only errors.
-        output_format: How results are shown: `rich` (tables, the default on a
-            terminal), `text` (plain lines, the default when piped) or `json`.
+        output_format: How results are shown: `rich` (panels and tables, the default
+            on a terminal), `plain` (lines, the default when piped) or `json`.
         json_output: Show results as JSON; the same as `--format json`.
     """
     if verbose and quiet:
@@ -201,6 +201,27 @@ def worker(*, identity_file: Path | None = None) -> None:
         asyncio.run(run_worker_cli())
     else:
         asyncio.run(run_worker_cli(identity_file=identity_file))
+
+
+@app.command(name="status")
+def status() -> Report:
+    """Run the checks the Status page shows: exit 0 ready, 1 warning, 2 failure."""
+    from app.entrypoints.cli.system import status as run_status
+
+    return run_status()
+
+
+@app.command(name="metrics")
+def metrics(*, output_file: Path | None = None) -> Report:
+    """Show what a Prometheus scrape would read: tables on a terminal, else the text.
+
+    Args:
+        output_file: Write the Prometheus text to this file, replacing it in one step
+            (for node_exporter's textfile collector).
+    """
+    from app.entrypoints.cli.system import metrics as run_metrics
+
+    return run_metrics(output_file=output_file)
 
 
 @app.command(name="worker-health")

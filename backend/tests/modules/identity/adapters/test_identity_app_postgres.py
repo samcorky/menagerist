@@ -114,6 +114,10 @@ def test_create_account_reset_password_and_list(database: str) -> None:
     assert "scrypt$" not in str(listing.value)
 
 
+def _value(report: Report) -> dict[str, object]:
+    return cast("dict[str, object]", report.value)
+
+
 def _token_rows(report: Report) -> list[dict[str, object]]:
     return cast("list[dict[str, object]]", report.value)
 
@@ -126,8 +130,8 @@ def test_token_create_list_and_revoke(
     _fresh_engine()
     monkeypatch.setattr(getpass, "getpass", lambda _prompt="": PASSWORD)
 
-    created = token_create(
-        username="sam", name="prometheus", grant=["system:metrics:read"]
+    created = _value(
+        token_create(username="sam", name="prometheus", grant=["system:metrics:read"])
     )
     _fresh_engine()
     (row,) = _token_rows(token_list(username="sam"))

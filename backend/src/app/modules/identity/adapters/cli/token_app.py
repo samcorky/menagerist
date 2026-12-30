@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Annotated
 from cyclopts import App, Parameter
 
 from app.modules.identity.adapters.cli import identity_app as _identity
+from app.modules.identity.adapters.cli.rich_views import render_new_token, render_tokens
 from app.platform.cli_output import Report
 from app.shared_kernel.paging import MAX_PAGE_ROWS
 
@@ -64,7 +65,7 @@ def create(
     never_expires: Annotated[bool, Parameter(negative="")] = False,
     output_file: Path | None = None,
     password_stdin: Annotated[bool, Parameter(negative="")] = False,
-) -> dict[str, object]:
+) -> Report:
     """Create a token for an account and show it once.
 
     Asks for the account's password, as the app does. A wrong password counts
@@ -135,14 +136,20 @@ def create(
         "expires_at": created.token.expires_at,
     }
     if descriptor is None:
-        return {
-            **summary,
-            "token": created.plaintext,
-            "message": "Copy the token now: it will not be shown again.",
-        }
+        return Report(
+            value={
+                **summary,
+                "token": created.plaintext,
+                "message": "Copy the token now: it will not be shown again.",
+            },
+            rich=render_new_token,
+        )
     with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
         handle.write(created.plaintext + "\n")
-    return {**summary, "message": f"Token written to {output_file}."}
+    return Report(
+        value={**summary, "message": f"Token written to {output_file}."},
+        rich=render_new_token,
+    )
 
 
 def _row(token: ApiToken) -> dict[str, object]:
@@ -183,7 +190,10 @@ def list_tokens(*, username: str) -> Report:
             return page.items
 
     rows = [_row(token) for token in _identity._run(_list())]
-    return Report(value=rows, title=f"Tokens for {username}", empty="No tokens.")
+    title = f"Tokens for {username}"
+    return Report(
+        value=rows, title=title, empty="No tokens.", rich=render_tokens(title)
+    )
 
 
 @token_app.command

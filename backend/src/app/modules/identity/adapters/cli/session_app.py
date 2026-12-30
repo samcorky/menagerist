@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from cyclopts import App
 
 from app.modules.identity.adapters.cli import identity_app as _identity
+from app.modules.identity.adapters.cli.rich_views import render_sessions
 from app.platform.cli_output import Report
 from app.shared_kernel.paging import MAX_PAGE_ROWS
 
@@ -75,7 +76,12 @@ def list_sessions(*, username: str | None = None) -> Report:
         for item in _identity._run(_list())
     ]
     title = "Sessions" if username is None else f"Sessions for {username}"
-    return Report(value=rows, title=title, empty="No active sessions.")
+    return Report(
+        value=rows,
+        title=title,
+        empty="No active sessions.",
+        rich=render_sessions(title),
+    )
 
 
 @session_app.command

@@ -126,6 +126,8 @@ scrape_configs:
       - targets: ["menagerist.example.com"]
 ```
 
+Without Prometheus scraping the server, node_exporter's textfile collector can read the same metrics from a file: run `menagerist metrics --output-file /var/lib/node_exporter/textfile/menagerist.prom` from cron. The file is replaced in one step, so the collector never reads half of it. Use this instead of scraping, not as well, or every series is counted twice.
+
 The metrics, all without a person, item or path in a label:
 
 | Metric                                                      | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |

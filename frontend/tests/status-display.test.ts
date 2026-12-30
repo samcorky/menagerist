@@ -190,3 +190,15 @@ describe('related links', () => {
 		expect(relatedLink({ related: '' }, origin)).toBeNull();
 	});
 });
+
+describe('status words contract', () => {
+	it.each(contract.shown)('$value $unit reads as "$shown"', ({ value, unit, shown }) => {
+		expect(formatObservedValue(value, unit)).toBe(shown);
+	});
+
+	it.each(contract.labels)('$key reads as $group / $label', ({ key, group, label }) => {
+		const [part, name] = key.split(':');
+		expect(formatGroup(part)).toBe(group);
+		expect(formatLabel(name)).toBe(label);
+	});
+});

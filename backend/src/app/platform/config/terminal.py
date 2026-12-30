@@ -29,6 +29,15 @@ class TerminalSettings(MenageristBaseSettings, group="terminal", label="Terminal
         ),
     )
 
+    force_color: str | None = Field(
+        default=None,
+        validation_alias="FORCE_COLOR",
+        description=(
+            "Set to any value that does not start with 0 to show command results with "
+            + "colour and tables even when they are piped or redirected."
+        ),
+    )
+
     @property
     def is_dumb(self) -> bool:
         """Whether the terminal cannot redraw (progress bars, tables)."""
@@ -38,6 +47,11 @@ class TerminalSettings(MenageristBaseSettings, group="terminal", label="Terminal
     def colour(self) -> bool:
         """Whether console logs may use colour: empty or a leading 0 leaves it on."""
         return not self.no_color or self.no_color.startswith("0")
+
+    @property
+    def forced_colour(self) -> bool:
+        """Whether results should be drawn for a terminal even when piped."""
+        return self.force_color is not None and self.force_color not in ("", "0")
 
 
 def get_terminal_settings() -> TerminalSettings:

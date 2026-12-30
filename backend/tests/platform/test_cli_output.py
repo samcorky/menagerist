@@ -79,11 +79,11 @@ def test_auto_is_rich_on_a_terminal_and_plain_text_otherwise(
     """The default needs no flag, and JSON is never chosen for you."""
     monkeypatch.setenv("TERM", "xterm-256color")
     monkeypatch.setattr(sys.stdout, "isatty", lambda: False)
-    assert resolved_format() is OutputFormat.TEXT
+    assert resolved_format() is OutputFormat.PLAIN
     monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
     assert resolved_format() is OutputFormat.RICH
     monkeypatch.setenv("TERM", "dumb")
-    assert resolved_format() is OutputFormat.TEXT
+    assert resolved_format() is OutputFormat.PLAIN
 
 
 def test_an_explicit_format_wins_over_the_terminal(
@@ -96,8 +96,8 @@ def test_an_explicit_format_wins_over_the_terminal(
     monkeypatch.setattr(sys.stdout, "isatty", lambda: False)
     set_format(OutputFormat.RICH)
     assert resolved_format() is OutputFormat.RICH
-    set_format(OutputFormat.TEXT)
-    assert resolved_format() is OutputFormat.TEXT
+    set_format(OutputFormat.PLAIN)
+    assert resolved_format() is OutputFormat.PLAIN
 
 
 def test_json_output_is_valid_json_and_only_json(
@@ -112,15 +112,16 @@ def test_json_output_is_valid_json_and_only_json(
 def test_rich_shows_a_message_with_its_details(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """A message is a tick and a sentence, with the rest as a field table."""
+    """A message is a panel with a tick, its details as named values under it."""
     set_format(OutputFormat.RICH)
     emit({"message": "Backup created", "id": "abc", "size": 1536, "verified": True})
     out = capsys.readouterr().out
     assert "✓ Backup created" in out
+    assert "│" in out
     assert "Id" in out
     assert "abc" in out
     assert "1.5 KiB" in out
-    assert "yes" in out
+    assert out.count("✓") == 2
 
 
 def test_rich_shows_a_mapping_as_a_field_table_with_a_title(
@@ -133,7 +134,7 @@ def test_rich_shows_a_mapping_as_a_field_table_with_a_title(
     assert "Prune report" in out
     assert "Freed bytes" in out
     assert "2.0 KiB" in out
-    assert "a, b" in out
+    assert "a  b" in out
     assert "—" in out
 
 
@@ -187,7 +188,7 @@ def test_rich_shows_nested_values_compactly(capsys: pytest.CaptureFixture[str]) 
         (1024, "1.0 KiB"),
         (5 * 1024**2, "5.0 MiB"),
         (3 * 1024**3, "3.0 GiB"),
-        (2048 * 1024**3, "2048.0 GiB"),
+        (2048 * 1024**3, "2.0 TiB"),
     ],
 )
 def test_format_bytes(count: int, text: str) -> None:
