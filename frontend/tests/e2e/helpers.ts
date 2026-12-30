@@ -506,3 +506,11 @@ export function comparison(
 		...over
 	};
 }
+
+/** Confirm the export step, which says what the file will hold, after checking it says `holds`. */
+export async function confirmExport(page: Page, holds?: string): Promise<void> {
+	const step = page.getByRole('dialog', { name: 'Export', exact: true });
+	await expect(step).toBeVisible();
+	if (holds) await expect(step).toContainText(`The file will hold ${holds}.`);
+	await step.getByRole('button', { name: 'Export', exact: true }).click();
+}

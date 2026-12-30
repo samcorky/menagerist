@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect } from './fixtures';
-import { ownedData, uniqueName } from './helpers';
+import { confirmExport, ownedData, uniqueName } from './helpers';
 
 const { makeCollection, makeItem, makeItemType, addToCollection, cleanUp } = ownedData();
 
@@ -17,6 +17,7 @@ test('exports a collection with its items and their type', async ({ page, reques
 	await page.goto(`/collections/${collection.id}`);
 	const download = page.waitForEvent('download');
 	await page.getByRole('button', { name: 'Export', exact: true }).click();
+	await confirmExport(page);
 	const file = await download;
 
 	expect(file.suggestedFilename()).toMatch(

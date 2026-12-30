@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import type { Download } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { ownedData, uniqueName } from './helpers';
+import { confirmExport, ownedData, uniqueName } from './helpers';
 
 const { makeItem, makeItemType, cleanUp } = ownedData();
 
@@ -35,6 +35,7 @@ test('exports the items picked, and every item a type or a search shows', async 
 	// Every item the search shows.
 	let download = page.waitForEvent('download');
 	await page.getByRole('button', { name: 'Export these items' }).click();
+	await confirmExport(page);
 	let body = await read(download);
 	expect(body.version).toBe(3);
 	expect(body.items.map((i) => i.name).sort()).toEqual([...names].sort());
@@ -55,6 +56,7 @@ test('exports the items picked, and every item a type or a search shows', async 
 	await page.getByRole('checkbox', { name: `Select ${word} two` }).check();
 	download = page.waitForEvent('download');
 	await page.getByRole('toolbar').getByRole('button', { name: 'Export', exact: true }).click();
+	await confirmExport(page);
 	body = await read(download);
 	expect(body.items.map((i) => i.name).sort()).toEqual([`${word} one`, `${word} two`]);
 });

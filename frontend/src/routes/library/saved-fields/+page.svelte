@@ -44,16 +44,15 @@
 	import PresetExample from '$lib/components/preset-example.svelte';
 	import {
 		canEditOptions,
-		downloadBundle,
-		exportPresetBundle,
 		fetchAllPresets,
 		kindNoun,
 		bundleKindMismatch,
 		parseBundleText,
-		presetFilename,
+		type ExportRequest,
 		type PackSectionKind,
 		type PresetBundle
 	} from '$lib/preset-packs';
+	import ExportFlow from '$lib/components/export-flow.svelte';
 
 	// Three lists share this screen, so each pages, ten at a time.
 	const PAGE_SIZE = 10;
@@ -63,7 +62,6 @@
 		field_set: 'menagerist-field-groups',
 		unit_list: 'menagerist-unit-lists'
 	};
-	const sectionFilenames = (kind: PackSectionKind) => presetFilename(sectionNames[kind]);
 
 	// Newest first, so a copy made here is at the top of its first page.
 	const presetList = (kind: PackSectionKind) =>
@@ -261,11 +259,19 @@
 		return previewImport(event);
 	}
 
+	let exportRequest = $state<ExportRequest | null>(null);
+	let exporting = $state(false);
+
+	/** Save the presets as one file someone else can import, after saying what it holds. */
+	function exportPresets(presets: PresetResponse[], name: string) {
+		if (exporting || exportRequest) return;
+		exportRequest = { body: { preset_ids: presets.map((p) => p.id) }, name };
+	}
+
 	async function handleExport() {
 		busy = true;
 		try {
-			const all = await fetchAllPresets();
-			downloadBundle(await exportPresetBundle(all));
+			exportPresets(await fetchAllPresets(), 'Saved fields');
 		} catch (error) {
 			toast.error("Couldn't export", { description: failureMessage(error) });
 		} finally {
@@ -282,7 +288,7 @@
 				toast('Nothing to export');
 				return;
 			}
-			downloadBundle(await exportPresetBundle(presets), sectionFilenames(kind));
+			exportPresets(presets, sectionNames[kind]);
 		} catch (error) {
 			toast.error("Couldn't export", { description: failureMessage(error) });
 		} finally {
@@ -294,16 +300,8 @@
 		return previewImport(event, kind);
 	}
 
-	async function handlePresetExport(preset: PresetResponse) {
-		if (sectionBusy) return;
-		sectionBusy = true;
-		try {
-			downloadBundle(await exportPresetBundle([preset]), presetFilename(preset.label));
-		} catch (error) {
-			toast.error("Couldn't export", { description: failureMessage(error) });
-		} finally {
-			sectionBusy = false;
-		}
+	function handlePresetExport(preset: PresetResponse) {
+		if (!sectionBusy) exportPresets([preset], preset.label);
 	}
 
 	async function copyPreset(preset: PresetResponse) {
@@ -752,3 +750,4 @@
 	onOpenChange={(value) => (catalogueOpen = value)}
 	onInstalled={() => void reloadAll()}
 />
+<ExportFlow bind:request={exportRequest} bind:busy={exporting} />

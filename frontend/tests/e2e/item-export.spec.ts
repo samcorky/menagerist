@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect } from './fixtures';
-import { uniqueName } from './helpers';
+import { confirmExport, uniqueName } from './helpers';
 
 /** An item can be saved as a file from its own page, with the type it uses. */
 test('exports an item with its type', async ({ page, request }) => {
@@ -28,6 +28,7 @@ test('exports an item with its type', async ({ page, request }) => {
 		await page.goto(`/items/${itemId}`);
 		const download = page.waitForEvent('download');
 		await page.getByRole('button', { name: 'Export', exact: true }).click();
+		await confirmExport(page);
 		const file = await download;
 
 		expect(file.suggestedFilename()).toMatch(

@@ -41,6 +41,7 @@ from app.modules.transfer.application.bundle_export import (
     ArchivePlan,
     ExportBundleArchive,
     ExportBundleArchiveQuery,
+    ExportContents,
     PlanBundleArchive,
 )
 from app.modules.transfer.application.bundle_files import ExportBundleQuery
@@ -235,7 +236,11 @@ async def test_what_is_exported_can_be_given_to_someone_else(home: Home) -> None
     await home.attach(edge, NOTE, "receipt.txt", connection=True)
 
     plan = await home.plan(disc, band)
-    assert plan == ArchivePlan(files=4, files_size=len(photo) + 3 * len(NOTE))
+    assert plan == ArchivePlan(
+        contents=ExportContents(items=2, connections=1, connection_types=1),
+        files=4,
+        files_size=len(photo) + 3 * len(NOTE),
+    )
     data = await home.export(disc, band)
     archive, _ = _open(data)
     # The note is on three things and in the zip once.
@@ -419,3 +424,18 @@ async def test_the_plan_says_when_places_are_rounded(home: Home) -> None:
             type_slug=None,
         )
         assert (await home.plan(made.entity_id)).rounds_places is rounds
+
+
+async def test_the_plan_says_what_comes_with_a_type(home: Home) -> None:
+    """A connection type on its own is counted, with nothing else to come."""
+    disc, band = await home.item("Disc"), await home.item("Band")
+    await home.join(disc, band)
+    page = await home.shared.graph_repos.edge_types.list(
+        scope=ContentFilter.of(ALICE.id), page=PageRequest(limit=9)
+    )
+    [made_by] = page.items
+    plan = await PlanBundleArchive(
+        *home._parts(ALICE), media=home._source(ALICE), max_bytes=home.max_bytes
+    ).handle(ExportBundleQuery(relationship_type_ids=[made_by.id]), ALICE)
+    assert plan.contents == ExportContents(connection_types=1)
+    assert plan.files == 0

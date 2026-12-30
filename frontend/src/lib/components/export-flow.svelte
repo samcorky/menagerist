@@ -3,11 +3,11 @@
 	import { toast } from 'svelte-sonner';
 	import { planBundleArchive, type ExportArchivePlanResponse } from '$lib/api/client';
 	import { networkAwareError } from '$lib/api/errors';
-	import RoundedDownloadDialog from '$lib/components/rounded-download-dialog.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
 	import { filesText } from '$lib/csv-import';
+	import { contentsText } from '$lib/export-contents';
 	import { formatSize } from '$lib/format-size';
 	import {
 		archiveFilename,
@@ -15,27 +15,28 @@
 		exportArchive,
 		exportFile,
 		presetFilename,
-		roundsPlaces,
 		saveBlob,
-		type ExportRequest,
-		type PresetBundle
+		type ExportRequest
 	} from '$lib/preset-packs';
 
-	// Saves items as a file that imports again. Set `request` to begin. Items with no pictures or
-	// files are saved at once; otherwise this asks whether the files should come too.
+	// Saves what `request` names as a file that imports again. Set `request` to begin. It first
+	// says what the file will hold; when there are pictures or files it asks whether they come too.
 	let {
 		request = $bindable(null),
-		busy = $bindable(false)
+		busy = $bindable(false),
+		onsaved
 	}: {
 		request?: ExportRequest | null;
 		/** Something is being counted, made or downloaded. */
 		busy?: boolean;
+		/** Called once the file has been saved, not when the export is cancelled or fails. */
+		onsaved?: () => void;
 	} = $props();
 
 	let plan = $state<ExportArchivePlanResponse | null>(null);
 	let keepLocation = $state(false);
 	let making: AbortController | null = null;
-	let rounded = $state<{ bundle: PresetBundle; filename: string } | null>(null);
+	const withFiles = $derived((plan?.files ?? 0) > 0);
 
 	$effect(() => {
 		if (request) untrack(begin);
@@ -76,18 +77,14 @@
 				throw new Error(description ?? title);
 			}
 			keepLocation = false;
-			if (result.data.files === 0) await saveDetails();
-			else plan = result.data;
+			plan = result.data;
 		});
 
 	async function saveDetails() {
 		const { body, name } = request!;
-		const bundle = await exportFile(body);
-		const filename = presetFilename(name);
-		// The dialog, when there was one, has said so already.
-		if (!plan && roundsPlaces(bundle)) rounded = { bundle, filename };
-		else downloadBundle(bundle, filename);
+		downloadBundle(await exportFile(body), presetFilename(name));
 		end();
+		onsaved?.();
 	}
 
 	const saveEverything = () =>
@@ -98,19 +95,24 @@
 			const blob = await exportArchive(body, { keepLocation, signal });
 			saveBlob(blob, archiveFilename(name));
 			end();
+			onsaved?.();
 		});
 </script>
 
 <ResponsiveDialog.Root open={plan !== null} onOpenChange={(open) => !open && cancel()}>
-	<ResponsiveDialog.Content title="Export pictures and files too?" size="sm">
+	<ResponsiveDialog.Content
+		title={withFiles ? 'Export pictures and files too?' : 'Export'}
+		size="sm"
+	>
 		<ResponsiveDialog.Description>
-			Either file can be imported again from the Items page.
+			{#if plan}{contentsText(plan.contents)}{/if}
+			{withFiles ? 'Either file' : 'It'} can be imported again.
 			{#if plan?.rounds_places}
 				Some location fields show places less precisely, so the file holds rounded places without
 				their names. Your own items keep the exact ones.
 			{/if}
 		</ResponsiveDialog.Description>
-		{#if plan}
+		{#if plan && withFiles}
 			<div class="mt-4 space-y-3">
 				<Button
 					type="button"
@@ -171,7 +173,16 @@
 			<Button type="button" variant="outline" class="pointer-coarse:h-11" onclick={cancel}>
 				Cancel
 			</Button>
+			{#if plan && !withFiles}
+				<Button
+					type="button"
+					class="pointer-coarse:h-11"
+					disabled={busy}
+					onclick={() => step(saveDetails)}
+				>
+					Export
+				</Button>
+			{/if}
 		</ResponsiveDialog.Footer>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>
-<RoundedDownloadDialog pending={rounded} onClose={() => (rounded = null)} />
