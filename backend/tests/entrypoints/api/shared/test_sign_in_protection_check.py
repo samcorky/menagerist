@@ -79,6 +79,27 @@ async def test_each_condition_warns_on_its_own_row(
     assert "MENAGERIST_API_TRUSTED_PROXIES" in _text(rows, ADDRESSES_KEY)
 
 
+async def test_warning_rows_link_to_the_users_page(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Accounts to the locked filter, the others to the summary; a passing row none."""
+    monkeypatch.setattr(
+        AssessSignInProtection,
+        "handle",
+        AsyncMock(return_value=SignInProtection(locked_accounts=1, unknown_names=2)),
+    )
+    check = SignInProtectionCheck(MagicMock(), public_origin="https://m.example")
+    rows = await check.run()
+
+    users = "https://m.example/admin/users"
+    assert rows[ACCOUNTS_KEY].links == {"related": f"{users}?locked=true"}
+    assert rows[NAMES_KEY].links == {"related": f"{users}#sign-in-protection"}
+    assert rows[ADDRESSES_KEY].links == {}
+    assert (await _check(monkeypatch, SignInProtection(locked_accounts=1)).run())[
+        ACCOUNTS_KEY
+    ].links == {}
+
+
 async def test_a_single_lock_uses_the_singular(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

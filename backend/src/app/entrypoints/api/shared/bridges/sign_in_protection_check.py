@@ -25,6 +25,9 @@ ACCOUNTS_KEY = "identity:lockedAccounts"
 NAMES_KEY = "identity:guessedNames"
 ADDRESSES_KEY = "identity:lockedAddresses"
 ALL_KEYS = (ACCOUNTS_KEY, NAMES_KEY, ADDRESSES_KEY)
+# The administrators' Users page, and its summary of locks that belong to no account.
+USERS_PATH = "/admin/users"
+LOCKS_ANCHOR = "sign-in-protection"
 
 
 def _plural(count: int, one: str, many: str) -> str:
@@ -38,8 +41,14 @@ class SignInProtectionCheck:
     appear in the output.
     """
 
-    def __init__(self, factory: async_sessionmaker[AsyncSession]) -> None:
+    def __init__(
+        self,
+        factory: async_sessionmaker[AsyncSession],
+        *,
+        public_origin: str | None = None,
+    ) -> None:
         self._factory = factory
+        self._public_origin = public_origin
 
     async def run(self) -> dict[str, CheckObservation]:
         """Count current locks in a short session; a failure only warns."""
@@ -68,13 +77,28 @@ class SignInProtectionCheck:
                 )
                 for key in ALL_KEYS
             }
-        return self._observations(protection, now)
+        return self._observations(protection, now, self._links())
+
+    def _links(self) -> dict[str, dict[str, str]]:
+        """Where each row's locks are listed: the Users page or its summary."""
+        if not self._public_origin:
+            return {}
+        users = f"{self._public_origin}{USERS_PATH}"
+        return {
+            ACCOUNTS_KEY: {"related": f"{users}?locked=true"},
+            NAMES_KEY: {"related": f"{users}#{LOCKS_ANCHOR}"},
+            ADDRESSES_KEY: {"related": f"{users}#{LOCKS_ANCHOR}"},
+        }
 
     @staticmethod
     def _observations(
-        protection: SignInProtection, now: datetime
+        protection: SignInProtection,
+        now: datetime,
+        links: dict[str, dict[str, str]] | None = None,
     ) -> dict[str, CheckObservation]:
-        def row(count: int, output: str) -> CheckObservation:
+        found = links or {}
+
+        def row(count: int, output: str, key: str) -> CheckObservation:
             return CheckObservation(
                 component_type="component",
                 observed_value=count,
@@ -82,6 +106,7 @@ class SignInProtectionCheck:
                 status=CheckStatus.WARN if count else CheckStatus.PASS,
                 time=now,
                 output=output if count else None,
+                links=found.get(key, {}) if count else {},
             )
 
         accounts = protection.locked_accounts
@@ -112,7 +137,7 @@ class SignInProtectionCheck:
             ]
         )
         return {
-            ACCOUNTS_KEY: row(accounts, accounts_text),
-            NAMES_KEY: row(names, names_text),
-            ADDRESSES_KEY: row(addresses, addresses_text),
+            ACCOUNTS_KEY: row(accounts, accounts_text, ACCOUNTS_KEY),
+            NAMES_KEY: row(names, names_text, NAMES_KEY),
+            ADDRESSES_KEY: row(addresses, addresses_text, ADDRESSES_KEY),
         }

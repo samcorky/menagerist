@@ -39,6 +39,7 @@ EXPECTED: dict[tuple[str, str], str] = {
     ("/api/v1/sessions", "get"): "identity:session:list",
     ("/api/v1/sessions/{session_id}", "delete"): "identity:session:revoke",
     ("/api/v1/users", "get"): "identity:user:list",
+    ("/api/v1/users/locks", "get"): "identity:user:list",
     ("/api/v1/users", "post"): "identity:user:create",
     ("/api/v1/users/{user_id}", "patch"): "identity:user:update",
     ("/api/v1/users/{user_id}/avatar", "delete"): "identity:user:update",

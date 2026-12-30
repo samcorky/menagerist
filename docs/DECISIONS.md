@@ -744,6 +744,7 @@ Fixes for the authentication security review (`.superpowers/sdd/2026-10-10-multi
 - **One process-wide cap on hashing.** `BoundedPasswordHasher` wraps the hasher in the composition root with a semaphore sized by `MENAGERIST_IDENTITY_PASSWORD_HASH_CONCURRENCY` (default 2, minimum 1). Every scrypt hash and verify (sign-in including the decoy, change, reset, create, setup, the CLI) goes through it, so a flood queues instead of allocating about 32 MiB per request. Waiting calls hold a worker of the default thread pool; that is acceptable because only password work and small file operations use it.
 - **Attempts are reserved, not recorded afterwards (replaces the overshoot cost above).** `SignIn` and `ChangePassword` count the attempt atomically (the same single upsert, now `RETURNING` the counter) and commit before verifying. An attempt whose count is over the limit is refused with the existing 429 and `Retry-After` without being checked (a decoy hash still equalises sign-in timing). A correct password clears the username (or user id) counter and gives the address's attempt back (`release_attempt`, matched on the window it was counted in), so success still never counts against the address; a correct password that leads nowhere (disabled account, refused new password) gives back every counted attempt. Parallel guesses against one username can therefore never have more than the limit checked, whatever addresses they come from. Refused attempts stay counted on both keys, which does not extend a fixed window.
 - **Admin reset and unlock clear the password-change counter** (the user id key) as well as the username counter.
+- **An account is locked while either counter is** (added 2026-12-30): the username one or the user id one, until the later ends. The Users page, its `locked` filter, `menagerist identity account list --locked` and the Status page all use this one rule (`sign_in_locks.account_lock`). `GET /api/v1/users/locks` counts the locks that belong to no account (unknown names, client addresses and remembered browsers) with when the first and last end, never naming one, as the counters are hashes.
 - **Cross-site guard on the public POSTs.** `POST /auth/setup` and `/auth/login` have no session, so the CSRF token cannot protect them, and the default CORS `*` let any page run first-run setup. A `refuse_cross_site` dependency (next to `verify_csrf`) answers 403 `cross_site_refused` when `Sec-Fetch-Site` is `cross-site`, or an `Origin` is present that is neither the request's own origin (scheme and host as seen after the trusted-proxy wrapper) nor a listed `MENAGERIST_API_CORS_ORIGINS` entry; `*` there never makes a cross-site request acceptable. Requests with neither header (curl, the CLI, tests) pass. The `cors_origins` default is unchanged and is for the owner to decide. Behind a TLS-terminating proxy that is not trusted, the scheme seen is `http`, so the `Origin` check refuses the browser until `MENAGERIST_API_TRUSTED_PROXIES` is set.
 - **Failed sign-ins and lockouts are logged** as warnings `sign_in_failed` and `sign_in_throttled` with the client address and the first 12 hex characters of the username throttle key. The raw username is never logged because people sometimes type a password into that box.
 - **Documented, not changed:** every client behind one proxy or NAT shares an address counter, so 20 failures lock them all (set `MENAGERIST_API_TRUSTED_PROXIES`); `MENAGERIST_IDENTITY_COOKIE_SECURE=true` behind a TLS-terminating proxy. The CLI still reuses a configured initial password for resets and there is no idle timeout; both are the owner's call.
@@ -3382,26 +3383,25 @@ The undo of an enrichment is kept in a short-lived store that forgets after an h
 
 `q` on a list kept to the one field it was first written for, so a person could see a thing and not find it (#1632). Each list was checked against what its rows show.
 
-| List | Searched, exactly | Searched, a typo away (a name or label) |
-| --- | --- | --- |
-| Own sessions, devices, all sessions | user agent, platform, address (and username, display name for all sessions) | the device's name |
-| Own API tokens | what each grants | name |
-| Scheduled jobs | job key, description | title |
-| Backups | app version | label |
-| Stored imports | | file name |
-| Users | username, role | display name |
-| Collections | description | name |
-| Item types | slug, description | label |
-| Connection types | slug, description | label, reverse label |
-| Saved fields | description | label |
-| Items | description, text values | name |
-| Connections | type, the names of the items at each end, text values | |
+| List                                | Searched, exactly                                                           | Searched, a typo away (a name or label) |
+| ----------------------------------- | --------------------------------------------------------------------------- | --------------------------------------- |
+| Own sessions, devices, all sessions | user agent, platform, address (and username, display name for all sessions) | the device's name                       |
+| Own API tokens                      | what each grants                                                            | name                                    |
+| Scheduled jobs                      | job key, description                                                        | title                                   |
+| Backups                             | app version                                                                 | label                                   |
+| Stored imports                      |                                                                             | file name                               |
+| Users                               | username, role                                                              | display name                            |
+| Collections                         | description                                                                 | name                                    |
+| Item types                          | slug, description                                                           | label                                   |
+| Connection types                    | slug, description                                                           | label, reverse label                    |
+| Saved fields                        | description                                                                 | label                                   |
+| Items                               | description, text values                                                    | name                                    |
+| Connections                         | type, the names of the items at each end, text values                       |                                         |
 
 - **A name or label is found a typo away; every other field must hold the text.** One rule, `matches_text(q, *exact, close=names)`, so "backpu" finds the Backup job but "sweap" does not find `media.sweep`: a key, a slug or a description is not a name, and a loose match on them finds things that are not there.
 - **Left out on purpose:** the status and failure text of a stored import (the list has a status filter), a collection's kind and a saved field's kind (each has its own filter), and a collection's slug (not shown).
 - **Held to one contract.** `shared/contracts/list-search.json` gives rows and queries for the four lists that have an in-memory and a Postgres repository, and a backend test runs every case against both, so the two cannot answer differently. The lists that filter in Python (jobs, backups, imports, tokens, users, sessions) share the one `matches_text`, with a test each.
 - **Descriptions and field values stay exact.** Matching them loosely is a separate question (#1615).
-
 
 ---
 

@@ -181,6 +181,7 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "identity.GetUserAvatar": "identity:picture:read",
     "identity.ListSessions": "identity:session:list",
     "identity.ListUsers": "identity:user:list",
+    "identity.GetSignInLocks": "identity:user:list",
     "identity.RenameDevice": "identity:session:revoke",
     "identity.ResetPassword": "identity:user:reset_password",
     "identity.RevokeSession": "identity:session:revoke",

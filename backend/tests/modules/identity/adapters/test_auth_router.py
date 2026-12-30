@@ -865,6 +865,35 @@ async def test_admin_unlocks_a_locked_user(
     assert api.sign_in("alice", "password-123")[1].status_code == 200
 
 
+async def test_locked_accounts_and_the_locks_report(
+    api: IdentityApi, make_user: MakeUser
+) -> None:
+    """`locked=true` lists the locked; the report counts a guessed name apart."""
+    api.setup()
+    await api.add_user(make_user, "alice")
+    await api.add_user(make_user, "bob")
+    for _ in range(5):
+        api.sign_in("alice", "wrong-password")
+        api.sign_in("mallory", "wrong-password")
+
+    locked = api.client.get(USERS, params={"locked": "true"})
+    others = api.client.get(USERS, params={"locked": "false"})
+    report = api.client.get(f"{USERS}/locks")
+
+    assert [u["username"] for u in locked.json()] == ["alice"]
+    assert [u["username"] for u in others.json()] == ["admin", "bob"]
+    assert report.status_code == 200
+    body = report.json()
+    assert body["accounts"]["count"] == 1
+    assert body["unknown_names"]["count"] == 1
+    assert body["accounts"]["first_ends_at"] is not None
+    assert body["browsers"] == {
+        "count": 0,
+        "first_ends_at": None,
+        "last_ends_at": None,
+    }
+
+
 async def test_unlock_unknown_user_is_not_found(api: IdentityApi) -> None:
     """An unknown id answers 404."""
     api.setup()

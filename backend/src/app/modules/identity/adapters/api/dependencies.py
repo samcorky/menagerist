@@ -99,6 +99,7 @@ from app.modules.identity.application.set_own_avatar_from_cat_service import (
 from app.modules.identity.application.set_own_display_name import SetOwnDisplayName
 from app.modules.identity.application.setup_first_admin import SetupFirstAdmin
 from app.modules.identity.application.sign_in import SignIn
+from app.modules.identity.application.sign_in_locks import GetSignInLocks
 from app.modules.identity.application.sign_in_throttle import SignInThrottle
 from app.modules.identity.application.sign_out import SignOut
 from app.modules.identity.application.unlock_user import UnlockUser
@@ -568,6 +569,13 @@ def get_list_users_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> ListUsers:
     return ListUsers(repos, guard)
+
+
+def get_get_sign_in_locks_use_case(
+    repos: Annotated[IdentityRepos, Depends(get_identity_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+) -> GetSignInLocks:
+    return GetSignInLocks(repos, guard)
 
 
 def get_update_user_use_case(

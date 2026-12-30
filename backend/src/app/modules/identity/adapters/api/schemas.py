@@ -37,6 +37,7 @@ if TYPE_CHECKING:
     from app.modules.identity.application.list_own_sessions import OwnSession
     from app.modules.identity.application.session_listing import SessionListing
     from app.modules.identity.application.setup_first_admin import SetupFirstAdminResult
+    from app.modules.identity.application.sign_in_locks import LockGroup, SignInLocks
     from app.modules.identity.application.user_listing import UserListing
     from app.modules.identity.domain.api_token import ApiToken
     from app.modules.identity.domain.device import Device
@@ -280,6 +281,81 @@ class AuthStatusResponse(BaseModel):
     setup_required: bool = Field(
         description="Whether the first administrator still has to be created."
     )
+
+
+_LOCK_GROUP_EXAMPLE: dict[str, Any] = {
+    "count": 2,
+    "first_ends_at": "2026-12-30T14:05:00Z",
+    "last_ends_at": "2026-12-30T14:20:00Z",
+}
+
+
+class LockGroupResponse(BaseModel):
+    """How many of one kind are locked, and when the first and last lock end."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [_LOCK_GROUP_EXAMPLE]})
+
+    count: int = Field(description="How many are locked now.")
+    first_ends_at: datetime | None = Field(
+        description="When the soonest lock ends; null when none is locked."
+    )
+    last_ends_at: datetime | None = Field(
+        description="When the last lock ends; null when none is locked."
+    )
+
+    @classmethod
+    def from_domain(cls, group: LockGroup) -> LockGroupResponse:
+        """Build a response from one kind's locks."""
+        return cls(
+            count=group.count,
+            first_ends_at=group.first_ends_at,
+            last_ends_at=group.last_ends_at,
+        )
+
+
+class SignInLocksResponse(BaseModel):
+    """Every sign-in lock in force, by kind; counts and times only, never names."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "accounts": _LOCK_GROUP_EXAMPLE,
+                    "unknown_names": _LOCK_GROUP_EXAMPLE,
+                    "addresses": {
+                        "count": 1,
+                        "first_ends_at": "2026-12-30T14:10:00Z",
+                        "last_ends_at": "2026-12-30T14:10:00Z",
+                    },
+                    "browsers": _LOCK_GROUP_EXAMPLE,
+                }
+            ]
+        }
+    )
+
+    accounts: LockGroupResponse = Field(
+        description="Accounts locked out of signing in; each shows on the user list."
+    )
+    unknown_names: LockGroupResponse = Field(
+        description="Locked sign-in names that match no account, as guessing makes."
+    )
+    addresses: LockGroupResponse = Field(
+        description="Client addresses refused after too many failed attempts, for "
+        + "signing in or with a token."
+    )
+    browsers: LockGroupResponse = Field(
+        description="Remembered browsers locked on their own, higher limit."
+    )
+
+    @classmethod
+    def from_domain(cls, locks: SignInLocks) -> SignInLocksResponse:
+        """Build a response from the locks in force."""
+        return cls(
+            accounts=LockGroupResponse.from_domain(locks.accounts),
+            unknown_names=LockGroupResponse.from_domain(locks.unknown_names),
+            addresses=LockGroupResponse.from_domain(locks.addresses),
+            browsers=LockGroupResponse.from_domain(locks.browsers),
+        )
 
 
 class UserResponse(BaseModel):

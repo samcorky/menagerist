@@ -28,11 +28,20 @@ def _dim(value: object) -> Text:
 
 def render_accounts(console: Console, rows: Rows) -> None:
     """Accounts with their role and status as coloured tags."""
+    _accounts(console, rows, title="Accounts", empty="No accounts yet.")
+
+
+def render_locked_accounts(console: Console, rows: Rows) -> None:
+    """Only the locked accounts, as `account list --locked` asks."""
+    _accounts(console, rows, title="Locked accounts", empty="No locked accounts.")
+
+
+def _accounts(console: Console, rows: Rows, *, title: str, empty: str) -> None:
     if not rows:
-        console.print(Text("No accounts yet.", style="dim italic"))
+        console.print(Text(empty, style="dim italic"))
         return
     drawn = cli_rich.table(
-        "Username", "Name", "Role", "Status", "Last sign-in", title="Accounts"
+        "Username", "Name", "Role", "Status", "Last sign-in", title=title
     )
     for row in rows:
         status = (
