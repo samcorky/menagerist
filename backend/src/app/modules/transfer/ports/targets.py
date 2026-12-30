@@ -332,6 +332,13 @@ class CollectionTarget(Protocol):
         """Return the collection as it is now, or `None` if it is gone."""
         ...
 
+    async def name_taken(self, name: str) -> bool:
+        """Whether the person has a live collection with this name.
+
+        Names compare as their slugs do, so case and punctuation do not count.
+        """
+        ...
+
     async def remove(self, collection_id: uuid.UUID) -> RemoveResult:
         """Remove the collection, or report that it is already gone."""
         ...

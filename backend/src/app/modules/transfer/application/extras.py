@@ -108,7 +108,9 @@ class BundleExtras:
     again. `delete` lists the source keys of items the source no longer holds that
     are to be deleted. With `namesakes`, an item row to be created that shares its
     name with one the person has says so; `leave_out` lists the refs of item rows
-    the person chose not to create.
+    the person chose not to create. With `skip_named_collections`, a collection
+    whose name the person already uses (by `collections.name_taken`) is planned
+    `unchanged` rather than made a second time, as a catalogue install wants.
     """
 
     adoptions: Mapping[Key, Adoption] = field(default_factory=dict)
@@ -129,6 +131,7 @@ class BundleExtras:
     delete: frozenset[str] = frozenset()
     namesakes: bool = False
     leave_out: frozenset[str] = frozenset()
+    skip_named_collections: bool = False
 
 
 class RunLedger:

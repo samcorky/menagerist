@@ -137,7 +137,7 @@ async def plan_bundle(
     await planner.items_fit(graph)
     await planner.missing(graph)
     await planner.connections(graph)
-    planner.collections()
+    await planner.collections()
     planner.views()
     await planner.covers()
     return Plan(
@@ -890,11 +890,25 @@ class _Planner:
         found = self._extras.external.get(key)
         return None if found is None else found.slug
 
-    def collections(self) -> None:
-        """Plan each collection, taking back one an earlier install kept."""
+    async def collections(self) -> None:
+        """Plan each collection, taking back one an earlier install kept.
+
+        With `skip_named_collections`, one whose name the person already uses is
+        `unchanged`.
+        """
+        target = self._extras.collections
         for spec in self._bundle.collections:
-            if self._take_back(EntityKind.COLLECTION, spec.ref, spec.name) is None:
-                self._add(EntityKind.COLLECTION, spec.ref, spec.name, PlanAction.CREATE)
+            kind = EntityKind.COLLECTION
+            if self._take_back(kind, spec.ref, spec.name) is not None:
+                continue
+            if (
+                self._extras.skip_named_collections
+                and target is not None
+                and await target.name_taken(spec.name)
+            ):
+                self._add(kind, spec.ref, spec.name, PlanAction.UNCHANGED, _NAME_TAKEN)
+                continue
+            self._add(kind, spec.ref, spec.name, PlanAction.CREATE)
 
     def views(self) -> None:
         """Plan each view, taking back one an earlier install kept.
@@ -1217,6 +1231,8 @@ class _Applier:
             kind = EntityKind.COLLECTION
             if (adoption := self._adoption(kind, spec.ref)) is not None:
                 await self._took_back(adoption, spec.ref, spec.name)
+                continue
+            if self._action(kind, spec.ref) is not PlanAction.CREATE:
                 continue
             target = self._extras.collections
             if target is None:

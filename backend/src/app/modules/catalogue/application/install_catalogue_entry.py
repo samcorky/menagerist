@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 import structlog
 
+from app.modules.catalogue.application.list_catalogue_entries import catalogue_extras
 from app.modules.catalogue.application.permissions import CataloguePermission
 from app.modules.catalogue.domain.errors import CatalogueEntryNotFoundError
 from app.modules.catalogue.ports.entry_catalogue import EntryCatalogue  # noqa: TC001
@@ -13,7 +14,11 @@ from app.shared_kernel.access import Access, Requires
 from app.shared_kernel.cqrs import UseCase
 
 if TYPE_CHECKING:
-    from app.modules.transfer.ports.targets import GraphTarget, PresetTarget
+    from app.modules.transfer.ports.targets import (
+        CollectionTarget,
+        GraphTarget,
+        PresetTarget,
+    )
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
 
@@ -38,14 +43,17 @@ class InstallOutcome:
     item_types_skipped: int = 0
     relationship_types_created: int = 0
     relationship_types_skipped: int = 0
+    collections_created: int = 0
+    collections_skipped: int = 0
 
 
 class InstallCatalogueEntry(UseCase[InstallCatalogueEntryCommand, InstallOutcome]):
     """Install an entry as ordinary, owned presets or types.
 
     Installing is idempotent: it plans the entry with `plan_bundle`, which skips
-    an identical preset or a taken slug, so the dry run and the install agree. A
-    failure part-way leaves what was made in place, and installing again finishes it.
+    an identical preset, a taken slug or a collection name already in use, so the
+    dry run and the install agree. A failure part-way leaves what was made in
+    place, and installing again finishes it.
     Nothing is recorded, so nothing it makes is labelled as an example.
 
     Raises:
@@ -60,12 +68,14 @@ class InstallCatalogueEntry(UseCase[InstallCatalogueEntryCommand, InstallOutcome
         catalogue: EntryCatalogue,
         presets: PresetTarget,
         graph: GraphTarget,
+        collections: CollectionTarget,
     ) -> None:
-        """Initialise with the access guard, the catalogue and the two targets."""
+        """Initialise with the access guard, the catalogue and the three targets."""
         self._guard = guard
         self._catalogue = catalogue
         self._presets = presets
         self._graph = graph
+        self._collections = collections
 
     async def _handle(
         self, request: InstallCatalogueEntryCommand, actor: Actor
@@ -77,10 +87,13 @@ class InstallCatalogueEntry(UseCase[InstallCatalogueEntryCommand, InstallOutcome
                 f"Catalogue entry '{request.entry_id}' not found"
             )
         bundle = entry.bundle()
+        extras = catalogue_extras(self._collections)
         plan = await plan_bundle(
-            bundle, self._presets, self._graph, clash=ClashPolicy.SKIP
+            bundle, self._presets, self._graph, clash=ClashPolicy.SKIP, extras=extras
         )
-        applied = await apply_bundle(plan, bundle, self._presets, self._graph)
+        applied = await apply_bundle(
+            plan, bundle, self._presets, self._graph, extras=extras
+        )
         result = InstallOutcome(
             entry_id=entry.id,
             presets_created=applied.created[EntityKind.PRESET],
@@ -89,6 +102,8 @@ class InstallCatalogueEntry(UseCase[InstallCatalogueEntryCommand, InstallOutcome
             item_types_skipped=applied.skipped[EntityKind.ITEM_TYPE],
             relationship_types_created=applied.created[EntityKind.RELATIONSHIP_TYPE],
             relationship_types_skipped=applied.skipped[EntityKind.RELATIONSHIP_TYPE],
+            collections_created=applied.created.get(EntityKind.COLLECTION, 0),
+            collections_skipped=applied.skipped.get(EntityKind.COLLECTION, 0),
         )
         logger.info("catalogue entry installed", entry=entry.id)
         return result

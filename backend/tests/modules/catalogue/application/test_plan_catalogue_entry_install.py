@@ -27,15 +27,15 @@ GUARD = InMemoryAccessGuard()
 async def _plan(shared: Shared, entry_id: str) -> Plan:
     t = shared.targets(ALICE)
     return await PlanCatalogueEntryInstall(
-        GUARD, shared.catalogue, t.presets, t.graph
+        GUARD, shared.catalogue, t.presets, t.graph, t.collections
     ).handle(PlanCatalogueEntryInstallQuery(entry_id=entry_id), ALICE)
 
 
 async def _install(shared: Shared, entry_id: str) -> None:
     t = shared.targets(ALICE)
-    await InstallCatalogueEntry(GUARD, shared.catalogue, t.presets, t.graph).handle(
-        InstallCatalogueEntryCommand(entry_id=entry_id), ALICE
-    )
+    await InstallCatalogueEntry(
+        GUARD, shared.catalogue, t.presets, t.graph, t.collections
+    ).handle(InstallCatalogueEntryCommand(entry_id=entry_id), ALICE)
 
 
 async def test_a_fresh_person_would_create_everything(shared: Shared) -> None:
@@ -95,7 +95,7 @@ async def test_installing_makes_exactly_what_the_plan_said(shared: Shared) -> No
 
     t = shared.targets(ALICE)
     result = await InstallCatalogueEntry(
-        GUARD, shared.catalogue, t.presets, t.graph
+        GUARD, shared.catalogue, t.presets, t.graph, t.collections
     ).handle(InstallCatalogueEntryCommand(entry_id="starter-types"), ALICE)
     after = await _plan(shared, "starter-types")
 
