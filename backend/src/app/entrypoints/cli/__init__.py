@@ -345,6 +345,19 @@ def settings_reset(key: str) -> Report:
     return reset_setting(key)
 
 
+content_app = App(
+    name="content",
+    help="Import and export an account's items, as its Import page and export do.",
+)
+app.command(content_app)
+# Loaded only when run: the transfer use cases are heavy for every other command.
+_CONTENT = "app.entrypoints.cli.content"
+content_app.command(f"{_CONTENT}:import_file", name="import")
+content_app.command(f"{_CONTENT}:imports", name="imports")
+content_app.command(f"{_CONTENT}:undo", name="undo")
+content_app.command(f"{_CONTENT}:export", name="export")
+
+
 def _banner() -> Panel:
     """A panel naming the build, so a pasted screenshot says what was running."""
     build = app_info.build

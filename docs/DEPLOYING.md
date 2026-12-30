@@ -69,6 +69,8 @@ Menagerist leaves TLS to a reverse proxy. [REVERSE-PROXY.md](REVERSE-PROXY.md) l
 
 No other website may call the API unless you list its origin in `MENAGERIST_API_CORS_ORIGINS` (only needed if the frontend is hosted separately). Menagerist does not send `Strict-Transport-Security`; set it at the TLS-terminating proxy (see [REVERSE-PROXY.md](REVERSE-PROXY.md#send-hsts-from-the-proxy)). The public `/api/health/ready` answers only pass or fail; measurements are for administrators at `/api/v1/system/health/ready/detail`.
 
+A large import or export can run from the server's shell instead of the browser: `docker compose exec menagerist menagerist content import /data/signed.csv --username sam --item-type signature --follow`, or `content export`. The file must be inside the container, such as under a mounted folder. See [CONTRIBUTING.md](../CONTRIBUTING.md#first-run-and-accounts) for every option.
+
 ## Looking for updates
 
 The update check contacts two hosts: `github.com` (the repository's releases) and, on a development build such as the `edge` image, `ghcr.io`, to read which commit the published `edge` image was built from and tell you whether yours is the current one. Both are read anonymously, with no token, and are sent only what any request sends: your address and a `Menagerist/<version>` user agent. Nothing about your collection leaves the instance.

@@ -12,6 +12,7 @@ if TYPE_CHECKING:
 
 import pytest
 from cyclopts import App
+from cyclopts.command_spec import CommandSpec
 
 from app.entrypoints import cli
 from app.entrypoints.cli import ServeLogLevel
@@ -590,9 +591,11 @@ def _leaf_commands(
     app: Any,  # noqa: ANN401 - cyclopts keeps its command registry untyped
     prefix: str = "",
 ) -> Iterator[tuple[str, Callable[..., object]]]:
-    for name, sub in sorted(app._commands.items()):
+    for name, found in sorted(app._commands.items()):
         if name.startswith("-"):
             continue
+        # A command registered by import path is imported only when asked for.
+        sub = found.resolve(app) if isinstance(found, CommandSpec) else found
         path = f"{prefix} {name}".strip()
         if any(not child.startswith("-") for child in sub._commands):
             yield from _leaf_commands(sub, path)
