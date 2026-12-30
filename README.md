@@ -20,7 +20,7 @@ A self-hostable platform for organising the things you care about.
 > [!IMPORTANT]
 > **Early alpha:** The API, data model, and features are still evolving. Expect breaking changes.
 
-Menagerist is a flexible collection manager built on a graph model, deliberately hidden from you: you work with items and relationships, and the same generic mechanisms record a signed poster, who signed it and where, just as well as a loan, a purchase or a membership.
+Menagerist is a flexible collection manager built on a graph model, deliberately hidden from you: you work with items and relationships, and the same generic mechanisms record a signed poster, who signed it and where, just as well as a loan, a purchase or a membership. The Loans catalogue entry sets one up: a _Lent to_ connection with due dates, and collections of what is out and what is overdue.
 
 ---
 

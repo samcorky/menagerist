@@ -189,3 +189,86 @@ def test_an_entry_that_is_not_an_object_is_rejected() -> None:
     """An entry that is not an object is rejected."""
     with pytest.raises(InvalidEntryError):
         parse_entry([])
+
+
+_RULE: dict[str, Any] = {
+    "v": 1,
+    "where": {
+        "op": "and",
+        "children": [{"kind": "type", "mode": "in", "in": ["person"]}],
+    },
+}
+
+
+def test_an_entry_with_types_may_ship_smart_collections() -> None:
+    """Each collection keeps its name, description and rule, with a numbered ref."""
+    data = {
+        **_types_entry(),
+        "collections": [
+            {"name": "People", "description": "Everyone.", "definition": _RULE},
+            {"name": "Others", "definition": _RULE},
+        ],
+    }
+
+    entry = parse_entry(data)
+
+    assert [(c.ref, c.name, c.description) for c in entry.collections] == [
+        ("collection-1", "People", "Everyone."),
+        ("collection-2", "Others", None),
+    ]
+    assert entry.collections[0].definition == _RULE
+    assert entry.bundle().collections == entry.collections
+
+
+def test_a_connection_type_may_carry_fields() -> None:
+    """A connection type's `attributesSchema` becomes its fields."""
+    data = _types_entry()
+    schema = {"type": "object", "properties": {"note": {"type": "string"}}}
+    data["relationshipTypes"][0]["attributesSchema"] = schema
+
+    entry = parse_entry(data)
+
+    assert entry.relationship_types[0].attributes_schema == schema
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"collections": "text"}, "collections must be an array"),
+        ({"collections": [{"definition": _RULE}]}, "non-blank 'name'"),
+        ({"collections": [{"name": "X"}]}, "definition must be an object"),
+        (
+            {
+                "collections": [
+                    {
+                        "name": "X",
+                        "definition": {
+                            "v": 1,
+                            "where": {
+                                "op": "and",
+                                "children": [
+                                    {"kind": "collection", "mode": "in", "in": ["a"]}
+                                ],
+                            },
+                        },
+                    }
+                ]
+            },
+            "a collection condition cannot be in a bundle",
+        ),
+    ],
+)
+def test_a_malformed_collection_is_rejected(
+    change: dict[str, Any], message: str
+) -> None:
+    """A collection needs a name and a rule a bundle can carry."""
+    with pytest.raises(InvalidEntryError, match=message):
+        parse_entry({**_types_entry(), **change})
+
+
+def test_collections_need_types_alongside() -> None:
+    """A preset entry cannot ship a collection: its rule would name no types."""
+    data = {**_preset_entry(), "collections": [{"name": "X", "definition": _RULE}]}
+
+    with pytest.raises(InvalidEntryError, match="collections but no types"):
+        parse_entry(data)

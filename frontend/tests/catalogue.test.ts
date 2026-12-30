@@ -31,6 +31,8 @@ function outcome(over: Partial<InstallOutcome> = {}): InstallOutcome {
 		item_types_skipped: 0,
 		relationship_types_created: 0,
 		relationship_types_skipped: 0,
+		collections_created: 0,
+		collections_skipped: 0,
 		...over
 	};
 }
@@ -79,5 +81,13 @@ describe('describeInstall', () => {
 		expect(describeInstall(outcome({ item_types_created: 5, item_types_skipped: 1 }))).toBe(
 			'Added 5 item types. Skipped 1 you already have.'
 		);
+	});
+	it('counts collections added and skipped', () => {
+		expect(
+			describeInstall(
+				outcome({ relationship_types_created: 1, collections_created: 1, collections_skipped: 1 })
+			)
+		).toBe('Added 1 connection type, 1 collection. Skipped 1 you already have.');
+		expect(describeInstall(outcome({ collections_skipped: 2 }))).toBe('You already have this.');
 	});
 });

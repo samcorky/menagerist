@@ -5,8 +5,10 @@ from fastapi import Depends
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
 from app.entrypoints.api.shared.bridges.transfer_targets import (
+    CollectionPackTarget,
     GraphPackTarget,
     PresetPackTarget,
+    get_collection_pack_target,
     get_graph_pack_target,
     get_preset_pack_target,
 )
@@ -41,8 +43,9 @@ def get_list_catalogue_entries_use_case(
     catalogue: Annotated[EntryCatalogue, Depends(get_entry_catalogue)],
     presets: Annotated[PresetPackTarget, Depends(get_preset_pack_target)],
     graph: Annotated[GraphPackTarget, Depends(get_graph_pack_target)],
+    collections: Annotated[CollectionPackTarget, Depends(get_collection_pack_target)],
 ) -> ListCatalogueEntries:
-    return ListCatalogueEntries(guard, catalogue, presets, graph)
+    return ListCatalogueEntries(guard, catalogue, presets, graph, collections)
 
 
 def get_install_catalogue_entry_use_case(
@@ -50,8 +53,9 @@ def get_install_catalogue_entry_use_case(
     catalogue: Annotated[EntryCatalogue, Depends(get_entry_catalogue)],
     presets: Annotated[PresetPackTarget, Depends(get_preset_pack_target)],
     graph: Annotated[GraphPackTarget, Depends(get_graph_pack_target)],
+    collections: Annotated[CollectionPackTarget, Depends(get_collection_pack_target)],
 ) -> InstallCatalogueEntry:
-    return InstallCatalogueEntry(guard, catalogue, presets, graph)
+    return InstallCatalogueEntry(guard, catalogue, presets, graph, collections)
 
 
 def get_plan_catalogue_entry_install_use_case(
@@ -59,5 +63,6 @@ def get_plan_catalogue_entry_install_use_case(
     catalogue: Annotated[EntryCatalogue, Depends(get_entry_catalogue)],
     presets: Annotated[PresetPackTarget, Depends(get_preset_pack_target)],
     graph: Annotated[GraphPackTarget, Depends(get_graph_pack_target)],
+    collections: Annotated[CollectionPackTarget, Depends(get_collection_pack_target)],
 ) -> PlanCatalogueEntryInstall:
-    return PlanCatalogueEntryInstall(guard, catalogue, presets, graph)
+    return PlanCatalogueEntryInstall(guard, catalogue, presets, graph, collections)

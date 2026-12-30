@@ -1,0 +1,128 @@
+{
+  "id": "loans",
+  "title": "Loans",
+  "description": "Record who has borrowed what and when it is due back, with collections of what is out and what is overdue.",
+  "section": "starter_types",
+  "itemTypes": [
+    {
+      "slug": "person",
+      "label": "Person",
+      "description": "Someone you know or collect around."
+    }
+  ],
+  "relationshipTypes": [
+    {
+      "slug": "lent-to",
+      "label": "Lent to",
+      "reverseLabel": "Borrowed",
+      "description": "An item lent to someone, with when it went, when it is due back and when it came back.",
+      "directional": true,
+      "targetTypes": [
+        "person"
+      ],
+      "attributesSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "lent_on": {
+            "title": "Lent on",
+            "type": "string",
+            "format": "date",
+            "x-menagerist": {
+              "kind": "date"
+            }
+          },
+          "due_on": {
+            "title": "Due back",
+            "type": "string",
+            "format": "date",
+            "x-menagerist": {
+              "kind": "date"
+            }
+          },
+          "returned_on": {
+            "title": "Returned on",
+            "type": "string",
+            "format": "date",
+            "x-menagerist": {
+              "kind": "date"
+            }
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        }
+      }
+    }
+  ],
+  "collections": [
+    {
+      "name": "Out on loan",
+      "description": "Items lent to someone and not yet returned.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "lent-to",
+              "direction": "out",
+              "details": {
+                "op": "and",
+                "children": [
+                  {
+                    "kind": "field",
+                    "type": "lent-to",
+                    "key": "returned_on",
+                    "op": "empty"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Overdue loans",
+      "description": "Items lent to someone, not yet returned, and due back before today.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "lent-to",
+              "direction": "out",
+              "details": {
+                "op": "and",
+                "children": [
+                  {
+                    "kind": "field",
+                    "type": "lent-to",
+                    "key": "returned_on",
+                    "op": "empty"
+                  },
+                  {
+                    "kind": "field",
+                    "type": "lent-to",
+                    "key": "due_on",
+                    "op": "<",
+                    "value": {
+                      "rel": "0d"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

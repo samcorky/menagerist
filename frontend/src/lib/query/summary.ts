@@ -233,6 +233,7 @@ function relOf(operand: unknown): ReturnType<typeof parseRel> {
 function dateEnd(operand: unknown, format: Format = operandText): string {
 	const rel = relOf(operand);
 	if (!rel) return format(operand);
+	if (rel.count === 0) return 'today';
 	return rel.past
 		? `${plural(rel.count, rel.unit)} ago`
 		: `${plural(rel.count, rel.unit)} from now`;
@@ -242,6 +243,11 @@ function datePhrase(op: string, value: Value, format: Format = operandText): str
 	if (op === 'between' && Array.isArray(value) && value.length === 2)
 		return `between ${dateEnd(value[0], format)} and ${dateEnd(value[1], format)}`;
 	const rel = relOf(value);
+	if (rel && rel.count === 0) {
+		// No offset is today itself, whichever sign it was written with.
+		const words = FUTURE_OPERATOR_WORDS[op] ?? OPERATOR_LABELS[op] ?? op;
+		return `${words ? `${words} ` : ''}today`;
+	}
 	if (rel && rel.past) {
 		const span = plural(rel.count, rel.unit);
 		if (op === '>' || op === '>=')

@@ -3667,3 +3667,11 @@ A timeline can be split into lanes (#143): one per person who signed, artist see
 **Why:** a datasheet, a manual or a game's guide is often only a link, and links break. Keeping a copy is what a person would do by downloading and uploading it, so it is offered beside the link rather than done automatically.
 
 **Tradeoffs:** a link whose path does not end in a file type is not offered a copy, though it may lead to one; offering it everywhere would mostly lead to "is a web page". The route is its own action beside the multipart upload rather than a widening of it, because one takes a file and the other a field to read one from.
+
+## Catalogue entries can ship smart collections; loans are one (2026-12-30)
+
+**Decision:** a catalogue entry that installs types may also ship smart collections (`collections`: a name, a description and a rule each), installed through the same bundle pipeline as everything else (#242). A collection is always smart, as an entry holds no items, and its rule must be one a bundle can carry. A shipped test checks each rule parses and names only fields the entry's own types have. Connection types in an entry may now carry fields (`attributesSchema`), as item types already could. Installing is still idempotent: a collection whose name the person already uses is planned `unchanged` and left as it is (`BundleExtras.skip_named_collections`, set only by the catalogue, so a bundle file import keeps making what it holds). The first such entry is **Loans** (`entries/loans.json`): a _Lent to_ connection from any item to a Person, with _Lent on_, _Due back_, _Returned on_ and _Note_, and the collections _Out on loan_ (returned on is empty) and _Overdue loans_ (also due back before today).
+
+**Why:** the README has long said a loan is just a relationship; what was missing was a ready-made one and the views over it. Rules on a connection's own fields and dates relative to today already existed, so a loan needs no code of its own, only data. Letting entries carry collections makes any such starter set (purchases, memberships) shippable the same way.
+
+**Tradeoffs:** a name match is by slug, so a person's own "Out on loan" is kept rather than replaced, even if its rule differs. A rule that says "before today" reads "before today" in its summary now, where a zero offset used to read "before 0 days from now".

@@ -18,11 +18,13 @@ from app.modules.presets.application.create_preset import (
     CreatePresetCommand,
 )
 from app.modules.presets.application.list_presets import ListPresets, ListPresetsQuery
+from app.modules.transfer.domain.bundle import BundleCollection
 from app.modules.transfer.domain.entity_kind import EntityKind
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.content_filter import ContentFilter
 from app.shared_kernel.errors import ForbiddenError
+from app.shared_kernel.paging import PageRequest
 from app.shared_kernel.unit_of_work import InMemoryUnitOfWork
 
 if TYPE_CHECKING:
@@ -37,13 +39,15 @@ def _install(
     shared: Shared, actor: Actor, guard: InMemoryAccessGuard = GUARD
 ) -> InstallCatalogueEntry:
     t = shared.targets(actor, guard)
-    return InstallCatalogueEntry(GUARD, shared.catalogue, t.presets, t.graph)
+    return InstallCatalogueEntry(
+        GUARD, shared.catalogue, t.presets, t.graph, t.collections
+    )
 
 
 async def _status(shared: Shared, actor: Actor, entry_id: str) -> EntryStatus:
     t = shared.targets(actor)
     statuses = await ListCatalogueEntries(
-        GUARD, shared.catalogue, t.presets, t.graph
+        GUARD, shared.catalogue, t.presets, t.graph, t.collections
     ).handle(ListCatalogueEntriesQuery(), actor)
     return next(s for s in statuses if s.entry.id == entry_id)
 
@@ -232,3 +236,62 @@ async def test_storage_locations_share_located_in_with_starter_types(
     assert located_in.holder == "target"
     status = await _status(shared, ALICE, "storage-locations")
     assert status.installed is True
+
+
+async def _collections(shared: Shared, actor: Actor) -> list[str]:
+    page = await shared.collection_repos.collections.list(
+        scope=ContentFilter.of(actor.id), page=PageRequest(limit=100)
+    )
+    return sorted(c.name for c in page.items)
+
+
+async def test_an_entry_installs_its_smart_collections_once(shared: Shared) -> None:
+    """Loans brings a connection type with fields and two smart collections."""
+    cmd = InstallCatalogueEntryCommand(entry_id="loans")
+
+    first = await _install(shared, ALICE).handle(cmd, ALICE)
+    second = await _install(shared, ALICE).handle(cmd, ALICE)
+
+    assert (first.collections_created, first.collections_skipped) == (2, 0)
+    assert (second.collections_created, second.collections_skipped) == (0, 2)
+    assert await _collections(shared, ALICE) == ["Out on loan", "Overdue loans"]
+    lent = await shared.graph_repos.edge_types.get_by_slug(
+        "lent-to", scope=ContentFilter.of(ALICE.id)
+    )
+    assert lent is not None
+    assert set((lent.attributes_schema or {})["properties"]) == {
+        "lent_on",
+        "due_on",
+        "returned_on",
+        "note",
+    }
+    assert (await _status(shared, ALICE, "loans")).installed
+
+
+async def test_a_collection_whose_name_is_in_use_is_left_alone(shared: Shared) -> None:
+    """A person's own "Out on loan" stays as it is, and is not made twice."""
+    t = shared.targets(ALICE)
+    entry = await shared.catalogue.get("loans")
+    assert entry is not None
+    mine = BundleCollection(ref="mine", name="Out on loan", item_refs=())
+    await t.collections.create_collection(mine, item_ids=[])
+
+    result = await _install(shared, ALICE).handle(
+        InstallCatalogueEntryCommand(entry_id="loans"), ALICE
+    )
+
+    assert (result.collections_created, result.collections_skipped) == (1, 1)
+    assert await _collections(shared, ALICE) == ["Out on loan", "Overdue loans"]
+
+
+async def test_another_persons_collection_name_does_not_count(shared: Shared) -> None:
+    """Bob's collections are his: Alice still gets both."""
+    await _install(shared, BOB).handle(
+        InstallCatalogueEntryCommand(entry_id="loans"), BOB
+    )
+
+    result = await _install(shared, ALICE).handle(
+        InstallCatalogueEntryCommand(entry_id="loans"), ALICE
+    )
+
+    assert result.collections_created == 2

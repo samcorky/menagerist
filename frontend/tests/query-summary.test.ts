@@ -238,6 +238,14 @@ describe('describeCondition', () => {
 			);
 			expect(describeCondition(date('=', { rel: '3m' }), lookup)).toBe('Added 3 months from now');
 		});
+		it('words no offset as today', () => {
+			expect(describeCondition(date('<', { rel: '0d' }), lookup)).toBe('Added before today');
+			expect(describeCondition(date('>=', { rel: '-0d' }), lookup)).toBe('Added on or after today');
+			expect(describeCondition(date('=', { rel: '0w' }), lookup)).toBe('Added today');
+			expect(describeCondition(date('between', [{ rel: '-2w' }, { rel: '0d' }]), lookup)).toBe(
+				'Added between 2 weeks ago and today'
+			);
+		});
 		it('words between with relative ends', () => {
 			expect(describeCondition(date('between', [{ rel: '-2w' }, { rel: '+1d' }]), lookup)).toBe(
 				'Added between 2 weeks ago and 1 day from now'

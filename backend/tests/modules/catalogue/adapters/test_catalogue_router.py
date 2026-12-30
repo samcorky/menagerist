@@ -5,6 +5,7 @@ from starlette.testclient import TestClient
 
 from app.entrypoints.api import create_app
 from app.entrypoints.api.shared.bridges.transfer_targets import (
+    get_collection_pack_target,
     get_graph_pack_target,
     get_preset_pack_target,
 )
@@ -27,6 +28,7 @@ def _client(shared: Shared) -> TestClient:
     app.dependency_overrides[get_entry_catalogue] = lambda: shared.catalogue
     app.dependency_overrides[get_preset_pack_target] = lambda: targets.presets
     app.dependency_overrides[get_graph_pack_target] = lambda: targets.graph
+    app.dependency_overrides[get_collection_pack_target] = lambda: targets.collections
     app.dependency_overrides[get_current_actor] = lambda: ALICE
     return TestClient(app)
 
@@ -37,7 +39,7 @@ def test_list_returns_every_entry_not_yet_installed(shared: Shared) -> None:
 
     assert response.status_code == 200
     body = response.json()
-    assert len(body) == 24
+    assert len(body) == 25
     grades = next(e for e in body if e["id"] == "condition-grades")
     assert grades["installed"] is False
     assert (grades["present"], grades["total"]) == (0, 1)
