@@ -386,8 +386,12 @@ def _iso(moment: datetime | None) -> str | None:
 
 
 @account_app.command(name="list")
-def list_accounts() -> Report:
-    """List every account: username, display name, role, status and last sign-in."""
+def list_accounts(*, locked: bool = False) -> Report:
+    """List every account: username, display name, role, status and last sign-in.
+
+    Args:
+        locked: Only the accounts locked out of signing in.
+    """
 
     async def _list() -> list[UserListing]:
         from app.modules.identity.adapters.persistence.unit_of_work import (
@@ -402,7 +406,8 @@ def list_accounts() -> Report:
 
         async with get_session_factory()() as session:
             page = await ListUsers(build_identity_repos(session), _guard).handle(
-                ListUsersQuery(limit=MAX_PAGE_ROWS), SYSTEM_ACTOR
+                ListUsersQuery(limit=MAX_PAGE_ROWS, locked=locked or None),
+                SYSTEM_ACTOR,
             )
             return page.items
 
@@ -418,8 +423,14 @@ def list_accounts() -> Report:
         }
         for item in _run(_list())
     ]
-    from app.modules.identity.adapters.cli.rich_views import render_accounts
+    from app.modules.identity.adapters.cli.rich_views import (
+        render_accounts,
+        render_locked_accounts,
+    )
 
     return Report(
-        value=rows, title="Accounts", empty="No accounts yet.", rich=render_accounts
+        value=rows,
+        title="Locked accounts" if locked else "Accounts",
+        empty="No locked accounts." if locked else "No accounts yet.",
+        rich=render_locked_accounts if locked else render_accounts,
     )

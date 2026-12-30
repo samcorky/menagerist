@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from app.modules.identity.ports.sign_in_attempt_repository import (
         SignInAttemptRepository,
     )
+    from tests.modules.identity.conftest import MakeUser
 
 pytestmark = pytest.mark.integration
 
@@ -125,3 +126,30 @@ async def test_sql_reserving_and_releasing_match_the_in_memory_twin(
     assert memory[5] == AttemptWindow(
         count=2, window_start=NOW, locked_until=NOW + WINDOW
     )
+
+
+async def test_the_locks_report_reads_postgres(
+    db_session: AsyncSession, make_user: MakeUser
+) -> None:
+    """An account, a name matching none and an address, sorted by kind."""
+    from app.modules.identity.adapters.persistence.unit_of_work import (
+        build_identity_repos,
+    )
+    from app.modules.identity.application.sign_in_locks import read_locks
+    from app.modules.identity.application.sign_in_throttle import ip_key, username_key
+
+    repos = build_identity_repos(db_session)
+    await repos.users.add(make_user("alice"))
+    for key in (username_key("alice"), username_key("mallory"), ip_key("203.0.113.7")):
+        await repos.attempts.record_failure(key, limit=1, window=WINDOW, now=NOW)
+    await db_session.flush()
+
+    locks = await read_locks(repos, NOW + timedelta(minutes=1))
+
+    assert (
+        locks.accounts.count,
+        locks.unknown_names.count,
+        locks.addresses.count,
+        locks.browsers.count,
+    ) == (1, 1, 1, 0)
+    assert locks.accounts.first_ends_at == NOW + WINDOW

@@ -2,6 +2,8 @@
 	import Page from '$lib/components/page.svelte';
 	import PasswordInput from '$lib/components/password-input.svelte';
 	import { resolve } from '$app/paths';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import {
 		Copy,
 		Check,
@@ -12,6 +14,7 @@
 		Plus,
 		Dices,
 		Pencil,
+		ShieldAlert,
 		X
 	} from '@lucide/svelte';
 	import { tick, untrack } from 'svelte';
@@ -19,6 +22,7 @@
 	import {
 		clearUserAvatar,
 		createUser,
+		getSignInLocks,
 		listOwnSessions,
 		listSessions,
 		listUsers,
@@ -28,6 +32,7 @@
 		updateUser,
 		type AdminSessionResponse,
 		type Role,
+		type SignInLocksResponse,
 		type UserResponse,
 		type UserSort
 	} from '$lib/api/client';
@@ -41,7 +46,7 @@
 		generatePassword,
 		PASSWORD_MIN_LENGTH
 	} from '$lib/auth';
-	import { isLocked, lastSignIn, lockedLabel, renameDecision } from '$lib/users';
+	import { isLocked, lastSignIn, lockRows, lockedLabel, renameDecision } from '$lib/users';
 	import AdminSessionCard from '$lib/components/admin-session-card.svelte';
 	import { renameUserDevice, withDeviceName } from '$lib/admin-device-name';
 	import { offlineController } from '$lib/offline.svelte.js';
@@ -63,6 +68,12 @@
 	import * as Table from '$lib/components/ui/table/index.js';
 
 	let users = $state<UserResponse[]>([]);
+	// Only the locked accounts, kept in the address so the Status page can link to it.
+	const lockedOnly = $derived(page.url.searchParams.get('locked') === 'true');
+	// Every lock in force, including those that belong to no account.
+	let locks = $state<SignInLocksResponse | null>(null);
+	const otherLocks = $derived(locks ? lockRows(locks) : []);
+	const lockedAccounts = $derived(locks?.accounts.count ?? 0);
 	// The server sorts, so the list is read again in the new order.
 	let sort = $state<TableSort<UserSort> | null>(null);
 	let loading = $state(true);
@@ -102,7 +113,14 @@
 		loadFailed = false;
 		try {
 			const read = await readPages((after) =>
-				listUsers({ query: { after, limit: PAGE_LIMIT, ...sortQuery(sort) } })
+				listUsers({
+					query: {
+						after,
+						limit: PAGE_LIMIT,
+						...sortQuery(sort),
+						...(lockedOnly ? { locked: true } : {})
+					}
+				})
 			);
 			if (!read.ok) {
 				loadFailed = true;
@@ -113,12 +131,32 @@
 			loadFailed = true;
 		}
 		loading = false;
+		void loadLocks();
+	}
+
+	async function loadLocks() {
+		const result = await getSignInLocks();
+		if (result.data) locks = result.data;
+	}
+
+	// The filter is a step Back returns to, as on the other list pages.
+	function showLockedOnly(on: boolean) {
+		const path = resolve('/admin/users');
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- `path` is resolved; only the query is added
+		void goto(on ? `${path}?locked=true` : path, { keepFocus: true, noScroll: true });
 	}
 
 	$effect(() => {
 		void sort;
+		void lockedOnly;
 		if (canList) void load();
 		else loading = false;
+	});
+
+	// The Status page links to the summary; it appears only once the locks are read.
+	$effect(() => {
+		if (otherLocks.length === 0 || page.url.hash !== '#sign-in-protection') return;
+		void tick().then(() => document.getElementById('sign-in-protection')?.scrollIntoView());
 	});
 
 	// Coming back online, or Retry in the banner, reloads a list that had failed.
@@ -363,8 +401,11 @@
 			rowError = { id: user.id, message: errorMessage(result.error) };
 			return;
 		}
-		users = users.map((u) => (u.id === user.id ? { ...u, locked_until: null } : u));
+		users = lockedOnly
+			? users.filter((u) => u.id !== user.id)
+			: users.map((u) => (u.id === user.id ? { ...u, locked_until: null } : u));
 		toast.success('Account unlocked');
+		void loadLocks();
 	}
 
 	async function copyPassword() {
@@ -705,6 +746,60 @@
 			</Card.Root>
 		{/if}
 
+		{#if otherLocks.length > 0}
+			<Card.Root id="sign-in-protection" class="max-w-2xl scroll-mt-20">
+				<Card.Header>
+					<Card.Title class="flex items-center gap-2">
+						<ShieldAlert class="size-4 text-muted-foreground" />
+						Sign-in protection
+					</Card.Title>
+					<Card.Description>
+						Too many failed sign-ins locked these out for a while. They are stored only in a form
+						that can't be read back, so they can't be named here. Unlocking an account doesn't lift
+						them; each ends on its own.
+					</Card.Description>
+				</Card.Header>
+				<Card.Content class="space-y-3">
+					<ul class="space-y-2">
+						{#each otherLocks as lock (lock.key)}
+							<li class="flex flex-wrap items-baseline justify-between gap-x-4">
+								<span>{lock.label}</span>
+								<span class="text-sm text-muted-foreground">{lock.ends}</span>
+							</li>
+						{/each}
+					</ul>
+					{#if otherLocks.some((lock) => lock.key === 'addresses')}
+						<p class="text-sm text-muted-foreground">
+							If everyone's address is locked at once, Menagerist may be seeing your proxy's address
+							instead of theirs. The Status page says how to check.
+						</p>
+					{/if}
+					<Button variant="outline" size="sm" class="pointer-coarse:h-11" href={resolve('/status')}>
+						Open Status
+					</Button>
+				</Card.Content>
+			</Card.Root>
+		{/if}
+
+		{#if lockedOnly || lockedAccounts > 0}
+			<div class="flex flex-wrap items-center gap-2">
+				<Button
+					variant={lockedOnly ? 'secondary' : 'outline'}
+					size="sm"
+					class="pointer-coarse:h-11"
+					aria-pressed={lockedOnly}
+					onclick={() => showLockedOnly(!lockedOnly)}
+				>
+					Locked
+					{#if lockedAccounts > 0}<Badge variant="outline">{lockedAccounts}</Badge>{/if}
+					{#if lockedOnly}<X class="size-4" aria-hidden="true" />{/if}
+				</Button>
+				{#if lockedOnly}
+					<span class="text-sm text-muted-foreground">Showing only locked accounts.</span>
+				{/if}
+			</div>
+		{/if}
+
 		<ListTable
 			label="Users"
 			what="the accounts"
@@ -720,7 +815,7 @@
 			{loading}
 			failed={loadFailed && users.length === 0}
 			onretry={() => void load()}
-			empty="No accounts."
+			empty={lockedOnly ? 'No locked accounts: everyone can sign in.' : 'No accounts.'}
 			{sort}
 			onsort={(key) => (sort = nextSort(sort, key as UserSort))}
 			skeletonClass="h-28"

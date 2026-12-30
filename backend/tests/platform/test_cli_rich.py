@@ -184,6 +184,8 @@ def test_accounts_show_roles_status_and_locks() -> None:
     assert "never" in out
     assert "years ago" in out
     assert "No accounts yet." in _draw(rich_views.render_accounts, [])
+    assert "No locked accounts." in _draw(rich_views.render_locked_accounts, [])
+    assert "Locked accounts" in _draw(rich_views.render_locked_accounts, ACCOUNTS)
 
 
 def test_tokens_word_expiry_as_the_token_page_does() -> None:

@@ -140,6 +140,7 @@ uv run menagerist identity account create --username mia                # a memb
 uv run menagerist identity account reset-password --username sam        # new initial password, ends the account's sessions
 uv run menagerist identity account list                                 # table: username, display name, role, status, last sign-in
 uv run menagerist --json identity account list                          # the same as JSON, for scripts
+uv run menagerist identity account list --locked                        # only the accounts locked out of signing in
 uv run menagerist identity account set-display-name --username sam --display-name "Sam C"
 uv run menagerist identity account set-role --username mia --role admin # never leaves no active administrator
 uv run menagerist identity account disable --username mia               # stops sign-in and ends its sessions; `enable` undoes it

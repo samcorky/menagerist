@@ -4,7 +4,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, ClassVar
 
 from app.modules.identity.application.permissions import IdentityPermission
-from app.modules.identity.application.sign_in_throttle import username_key
+from app.modules.identity.application.sign_in_locks import account_keys, account_lock
 from app.modules.identity.application.user_listing import UserListing
 from app.modules.identity.ports.unit_of_work import IdentityRepos
 from app.shared_kernel.access import Access, Requires
@@ -36,6 +36,9 @@ class UserSort(StrEnum):
 class ListUsersQuery(SearchedPagedQuery[UserSort]):
     """Request to list the accounts, by username unless told."""
 
+    # Only the locked accounts (True), only the others (False), or all (None).
+    locked: bool | None = None
+
 
 class ListUsers(QueryHandler[IdentityRepos, ListUsersQuery, Page[UserListing]]):
     """List every account with its sign-in lock state, for administrators."""
@@ -50,12 +53,19 @@ class ListUsers(QueryHandler[IdentityRepos, ListUsersQuery, Page[UserListing]]):
         """
         users = await self._repos.users.list_all()
         locked = await self._repos.attempts.locked_keys(
-            [username_key(user.username) for user in users], now=datetime.now(UTC)
+            [key for user in users for key in account_keys(user)],
+            now=datetime.now(UTC),
         )
         listings = [
-            UserListing(user=user, locked_until=locked.get(username_key(user.username)))
+            UserListing(user=user, locked_until=account_lock(user, locked))
             for user in users
         ]
+        if query.locked is not None:
+            listings = [
+                item
+                for item in listings
+                if (item.locked_until is not None) is query.locked
+            ]
         return page_rows(
             [
                 item

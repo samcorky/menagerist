@@ -12,6 +12,7 @@ from app.entrypoints.api.shared.permission_aware_route import PermissionAwareRou
 from app.modules.identity.adapters.api.dependencies import (
     get_active_identity_actor,
     get_create_user_use_case,
+    get_get_sign_in_locks_use_case,
     get_list_users_use_case,
     get_reset_password_use_case,
     get_unlock_user_use_case,
@@ -20,6 +21,7 @@ from app.modules.identity.adapters.api.dependencies import (
 from app.modules.identity.adapters.api.schemas import (
     CreateUserRequest,
     ResetPasswordRequest,
+    SignInLocksResponse,
     UpdateUserRequest,
     UserResponse,
 )
@@ -30,6 +32,10 @@ from app.modules.identity.application.list_users import (
     UserSort,
 )
 from app.modules.identity.application.reset_password import ResetPassword
+from app.modules.identity.application.sign_in_locks import (
+    GetSignInLocks,
+    GetSignInLocksQuery,
+)
 from app.modules.identity.application.unlock_user import UnlockUser, UnlockUserCommand
 from app.modules.identity.application.update_user import UpdateUser
 from app.modules.identity.domain.errors import (
@@ -63,8 +69,19 @@ async def list_users(
     use_case: Annotated[ListUsers, Depends(get_list_users_use_case)],
     actor: Annotated[Actor, Depends(get_active_identity_actor)],
     page: Annotated[SearchPageParams[UserSort], Query()],
+    locked: Annotated[
+        bool | None,
+        Query(
+            description="Only the accounts locked out of signing in (true), only "
+            + "the others (false), or every account (left out)."
+        ),
+    ] = None,
 ) -> list[UserResponse]:
-    """List every account, by username unless sorted. Administrators only."""
+    """List every account, by username unless sorted. Administrators only.
+
+    An account is locked while too many failed sign-ins or password checks are
+    counted against it; `locked_until` says when that ends.
+    """
     result = await use_case.handle(
         ListUsersQuery(
             after=page.cursor,
@@ -73,11 +90,35 @@ async def list_users(
             order=page.first_order,
             then_by=page.then_by,
             q=page.q,
+            locked=locked,
         ),
         actor,
     )
     set_page_headers(request, response, result)
     return [UserResponse.from_listing(listing) for listing in result.items]
+
+
+@router.get(
+    "/locks",
+    response_model=SignInLocksResponse,
+    operation_id="get_sign_in_locks",
+    responses={**_ADMIN_ONLY},
+)
+async def get_sign_in_locks(
+    use_case: Annotated[GetSignInLocks, Depends(get_get_sign_in_locks_use_case)],
+    actor: Annotated[Actor, Depends(get_active_identity_actor)],
+) -> SignInLocksResponse:
+    """Count every sign-in lock in force now. Administrators only.
+
+    Locked accounts, and the locks that belong to no account: sign-in names that
+    match none (what guessing usernames looks like), client addresses and
+    remembered browsers. Each is stored only as a hash, so this gives counts and
+    when the locks end, never an address or a name. Unlocking an account does not
+    lift an address or browser lock; those end on their own.
+    """
+    return SignInLocksResponse.from_domain(
+        await use_case.handle(GetSignInLocksQuery(), actor)
+    )
 
 
 @router.post(

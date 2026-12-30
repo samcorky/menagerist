@@ -53827,7 +53827,7 @@
           "Users"
         ],
         "summary": "List Users",
-        "description": "List every account, by username unless sorted. Administrators only.\n\n**Requires permission:** `identity:user:list`",
+        "description": "List every account, by username unless sorted. Administrators only.\n\nAn account is locked while too many failed sign-ins or password checks are\ncounted against it; `locked_until` says when that ends.\n\n**Requires permission:** `identity:user:list`",
         "operationId": "list_users",
         "security": [
           {
@@ -53916,6 +53916,24 @@
               "title": "Q"
             },
             "description": "Keep the rows whose text contains this, ignoring case and accents."
+          },
+          {
+            "name": "locked",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the accounts locked out of signing in (true), only the others (false), or every account (left out).",
+              "title": "Locked"
+            },
+            "description": "Only the accounts locked out of signing in (true), only the others (false), or every account (left out)."
           }
         ],
         "responses": {
@@ -54273,6 +54291,113 @@
           }
         },
         "x-required-permission": "identity:user:create"
+      }
+    },
+    "/api/v1/users/locks": {
+      "get": {
+        "tags": [
+          "v1",
+          "Users"
+        ],
+        "summary": "Get Sign In Locks",
+        "description": "Count every sign-in lock in force now. Administrators only.\n\nLocked accounts, and the locks that belong to no account: sign-in names that\nmatch none (what guessing usernames looks like), client addresses and\nremembered browsers. Each is stored only as a hash, so this gives counts and\nwhen the locks end, never an address or a name. Unlocking an account does not\nlift an address or browser lock; those end on their own.\n\n**Requires permission:** `identity:user:list`",
+        "operationId": "get_sign_in_locks",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInLocksResponse"
+                },
+                "example": {
+                  "accounts": {
+                    "count": 2,
+                    "first_ends_at": "2026-12-30T14:05:00Z",
+                    "last_ends_at": "2026-12-30T14:20:00Z"
+                  },
+                  "addresses": {
+                    "count": 1,
+                    "first_ends_at": "2026-12-30T14:10:00Z",
+                    "last_ends_at": "2026-12-30T14:10:00Z"
+                  },
+                  "browsers": {
+                    "count": 2,
+                    "first_ends_at": "2026-12-30T14:05:00Z",
+                    "last_ends_at": "2026-12-30T14:20:00Z"
+                  },
+                  "unknown_names": {
+                    "count": 2,
+                    "first_ends_at": "2026-12-30T14:05:00Z",
+                    "last_ends_at": "2026-12-30T14:20:00Z"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Returned when a request needs a signed-in session and has none.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "unauthenticated",
+                  "title": "SessionRequiredError",
+                  "status": 401,
+                  "detail": "Sign in to continue.",
+                  "instance": "https://menagerist.example/api/v1/users/locks"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not permitted to do this.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ForbiddenError",
+                  "status": 403,
+                  "detail": "You do not have permission to do that.",
+                  "instance": "https://menagerist.example/api/v1/users/locks"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/users/locks"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "x-required-permission": "identity:user:list"
       }
     },
     "/api/v1/users/{user_id}": {
@@ -69441,6 +69566,56 @@
           }
         ]
       },
+      "LockGroupResponse": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "How many are locked now."
+          },
+          "first_ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Ends At",
+            "description": "When the soonest lock ends; null when none is locked."
+          },
+          "last_ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Ends At",
+            "description": "When the last lock ends; null when none is locked."
+          }
+        },
+        "type": "object",
+        "required": [
+          "count",
+          "first_ends_at",
+          "last_ends_at"
+        ],
+        "title": "LockGroupResponse",
+        "description": "How many of one kind are locked, and when the first and last lock end.",
+        "examples": [
+          {
+            "count": 2,
+            "first_ends_at": "2026-12-30T14:05:00Z",
+            "last_ends_at": "2026-12-30T14:20:00Z"
+          }
+        ]
+      },
       "LoginRequest": {
         "properties": {
           "username": {
@@ -77340,6 +77515,59 @@
               "poster",
               "photo-print"
             ]
+          }
+        ]
+      },
+      "SignInLocksResponse": {
+        "properties": {
+          "accounts": {
+            "$ref": "#/components/schemas/LockGroupResponse",
+            "description": "Accounts locked out of signing in; each shows on the user list."
+          },
+          "unknown_names": {
+            "$ref": "#/components/schemas/LockGroupResponse",
+            "description": "Locked sign-in names that match no account, as guessing makes."
+          },
+          "addresses": {
+            "$ref": "#/components/schemas/LockGroupResponse",
+            "description": "Client addresses refused after too many failed attempts, for signing in or with a token."
+          },
+          "browsers": {
+            "$ref": "#/components/schemas/LockGroupResponse",
+            "description": "Remembered browsers locked on their own, higher limit."
+          }
+        },
+        "type": "object",
+        "required": [
+          "accounts",
+          "unknown_names",
+          "addresses",
+          "browsers"
+        ],
+        "title": "SignInLocksResponse",
+        "description": "Every sign-in lock in force, by kind; counts and times only, never names.",
+        "examples": [
+          {
+            "accounts": {
+              "count": 2,
+              "first_ends_at": "2026-12-30T14:05:00Z",
+              "last_ends_at": "2026-12-30T14:20:00Z"
+            },
+            "addresses": {
+              "count": 1,
+              "first_ends_at": "2026-12-30T14:10:00Z",
+              "last_ends_at": "2026-12-30T14:10:00Z"
+            },
+            "browsers": {
+              "count": 2,
+              "first_ends_at": "2026-12-30T14:05:00Z",
+              "last_ends_at": "2026-12-30T14:20:00Z"
+            },
+            "unknown_names": {
+              "count": 2,
+              "first_ends_at": "2026-12-30T14:05:00Z",
+              "last_ends_at": "2026-12-30T14:20:00Z"
+            }
           }
         ]
       },

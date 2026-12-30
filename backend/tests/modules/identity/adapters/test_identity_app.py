@@ -439,6 +439,9 @@ def test_list_marks_a_locked_username(world: World, make_user: MakeUser) -> None
 
     assert rows["bob"]["locked_until"] is not None
     assert rows["alice"]["locked_until"] is None
+    locked = list_accounts(locked=True)
+    assert [row["username"] for row in locked.value] == ["bob"]  # type: ignore[attr-defined]
+    assert locked.title == "Locked accounts"
 
 
 def test_list_renders_as_plain_columns_and_as_json(

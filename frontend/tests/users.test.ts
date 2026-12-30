@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { isLocked, lastSignIn, lockedLabel, renameDecision } from '../src/lib/users';
+import {
+	isLocked,
+	lastSignIn,
+	lockEnds,
+	lockRows,
+	lockedLabel,
+	renameDecision
+} from '../src/lib/users';
+import { formatTime } from '../src/lib/format-date';
 import { DISPLAY_NAME_MAX_LENGTH, DISPLAY_NAME_MESSAGE } from '../src/lib/auth';
 
 const now = new Date('2026-10-11T12:00:00Z');
@@ -53,5 +61,36 @@ describe('renameDecision', () => {
 
 	it('returns the trimmed name to save', () => {
 		expect(renameDecision('Ada', '  Grace ')).toEqual({ kind: 'save', name: 'Grace' });
+	});
+});
+
+describe('lockEnds', () => {
+	it('names one time, or the first and last when they differ', () => {
+		const first = '2026-10-11T12:05:00Z';
+		const last = '2026-10-11T12:20:00Z';
+		expect(lockEnds({ count: 1, first_ends_at: first, last_ends_at: first })).toBe(
+			`Ends at ${formatTime(first)}`
+		);
+		expect(lockEnds({ count: 2, first_ends_at: first, last_ends_at: last })).toBe(
+			`Ends between ${formatTime(first)} and ${formatTime(last)}`
+		);
+		expect(lockEnds({ count: 0 })).toBe('');
+	});
+});
+
+describe('lockRows', () => {
+	it('lists only the kinds locked now, singular or plural, in a fixed order', () => {
+		const at = '2026-10-11T12:05:00Z';
+		const rows = lockRows({
+			unknown_names: { count: 0 },
+			addresses: { count: 1, first_ends_at: at, last_ends_at: at },
+			browsers: { count: 3, first_ends_at: at, last_ends_at: at }
+		});
+		expect(rows.map((row) => row.label)).toEqual(['1 client address', '3 remembered browsers']);
+		expect(rows[0].ends).toBe(`Ends at ${formatTime(at)}`);
+		expect(
+			lockRows({ unknown_names: { count: 2 }, addresses: { count: 0 }, browsers: { count: 0 } })[0]
+				.label
+		).toBe('2 sign-in names matching no account');
 	});
 });

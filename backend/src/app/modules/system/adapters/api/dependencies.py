@@ -164,7 +164,9 @@ def _readiness_registry(
                 public_origin=get_api_settings().public_origin,
                 advice=detailed,
             ),
-            SignInProtectionCheck(session_factory),
+            SignInProtectionCheck(
+                session_factory, public_origin=get_api_settings().public_origin
+            ),
             EnrichmentSourcesCheck(),
             EnrichmentQueueCheck(),
             *details,
