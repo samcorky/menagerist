@@ -132,15 +132,20 @@ The first visit to the app (or any `/api/v1` call) answers "set up required" and
 
 After pulling changes that touch the database, run `poe migrate` (the container does it on start with `--migrate`) before opening the app.
 
-The `menagerist identity` commands manage accounts without the UI:
+The `menagerist identity` commands manage accounts, sessions and access tokens without the UI:
 
 ```sh
-uv run menagerist identity create-admin --username sam   # first admin (claims existing data) or an extra admin
-uv run menagerist identity reset-password --username sam # new initial password, ends the account's sessions
-uv run menagerist identity list                          # table: username, display name, role, status, last sign-in
-uv run menagerist --json identity list                   # the same as JSON, for scripts
-uv run menagerist identity set-display-name --username sam --display-name "Sam C"
-uv run menagerist identity unlock --username sam         # lift a sign-in lockout (does not enable a disabled account)
+uv run menagerist identity account create --username sam --role admin  # first admin (claims existing data) or another account
+uv run menagerist identity account create --username mia                # a member (the default role)
+uv run menagerist identity account reset-password --username sam        # new initial password, ends the account's sessions
+uv run menagerist identity account list                                 # table: username, display name, role, status, last sign-in
+uv run menagerist --json identity account list                          # the same as JSON, for scripts
+uv run menagerist identity account set-display-name --username sam --display-name "Sam C"
+uv run menagerist identity account set-role --username mia --role admin # never leaves no active administrator
+uv run menagerist identity account disable --username mia               # stops sign-in and ends its sessions; `enable` undoes it
+uv run menagerist identity account unlock --username sam                # lift a sign-in lockout (does not enable a disabled account)
+uv run menagerist identity session list [--username mia]                # who is signed in, from where; never a session token
+uv run menagerist identity session end --username mia [--id <id>]       # end one session, or all of the account's
 uv run menagerist identity token create --username sam --name prometheus --grant system:metrics:read --output-file ./menagerist-token
 uv run menagerist identity token list --username sam     # name, permissions, dates and id; never the token
 uv run menagerist identity token revoke --username sam --id <id>
@@ -150,7 +155,7 @@ uv run menagerist identity token revoke --username sam --id <id>
 
 Every command except `serve` and `worker` shows a result on stdout: Rich tables on a terminal, plain lines when piped or redirected, and JSON only when asked with `--json` (or `--format rich|text|json`), given before the command. Logs and errors go to stderr, and `-q` shows only errors. On a terminal, long steps show a spinner, `backup download` and `backup upload` show a progress bar, and destructive commands (`backup delete`, `backup restore --replace`, `data purge-deleted`, `migrate downgrade`) ask first; `--yes` skips the question. None of that appears when output is piped, so scripts and cron are never prompted.
 
-`create-admin` reads the password from the settings (below) or, if none is set, asks for it (hidden, confirmed twice). `reset-password` always asks, so a bootstrap password left in the environment or a secret file is never applied to someone's account by accident; pass `--from-settings` to read the configured password instead (for scripts). The password is never printed or logged. It must be 10 to 128 characters and not the username. The account must change it at next sign-in.
+`account create` reads the password from the settings (below) or, if none is set, asks for it (hidden, confirmed twice). `reset-password` always asks, so a bootstrap password left in the environment or a secret file is never applied to someone's account by accident; pass `--from-settings` to read the configured password instead (for scripts). The password is never printed or logged. It must be 10 to 128 characters and not the username. The account must change it at next sign-in.
 
 **Preferred: a secret file.** Put the password in a file named `menagerist_identity_initial_password` in `/run/secrets` (Docker and Compose secrets mount there) and the CLI reads it. `MENAGERIST_IDENTITY_INITIAL_PASSWORD` also works, but an environment variable shows up in `docker inspect` and in process listings, so use the file where you can. Only the `identity` CLI reads this setting (`create-admin`, and `reset-password --from-settings`); the server never does.
 
@@ -174,7 +179,7 @@ Every command except `serve` and `worker` shows a result on stdout: Rich tables 
 
 **Health, version and diagnostics.** `GET /api/health` (liveness), `GET /api/health/ready` (readiness) and `GET /api/v1/system/version` are public and say as little as possible: liveness is `{"status": "pass"}`, readiness is `{"status": "pass"}` (200) or `{"status": "fail"}` (503), and the version is just the name and version number. Container and orchestrator health checks only look at the status code. The measurements and build details sit behind the `system:diagnostics:read` permission, which administrators hold: `GET /api/v1/system/health/ready/detail` (each check with its observed value; a failing check says only `check failed`, a warning may include an operator hint, and unexpected errors are in the server log) and `GET /api/v1/system/version/detail` (commit, branch, build time, migration head and, from the last stored update check, whether a newer release exists; `POST /api/v1/system/version/check` runs a check, needs `system:release:check`, and a daily job does the same). Storage issues are warnings and do not make the instance unready.
 
-**Forgotten administrator password:** run `reset-password` for that username against the same database (`DATABASE_URL`/`MENAGERIST_*` settings as the app), then sign in with the new password and change it. For the Docker stack, run it inside the container: `docker compose exec menagerist menagerist identity reset-password --username sam`.
+**Forgotten administrator password:** run `identity account reset-password` for that username against the same database (`DATABASE_URL`/`MENAGERIST_*` settings as the app), then sign in with the new password and change it. For the Docker stack, run it inside the container: `docker compose exec menagerist menagerist identity account reset-password --username sam`.
 
 ### Housekeeping commands
 

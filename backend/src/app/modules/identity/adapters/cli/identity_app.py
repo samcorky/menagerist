@@ -1,7 +1,7 @@
 import getpass
 import sys
 from collections.abc import Callable, Coroutine
-from typing import TYPE_CHECKING, Annotated, Any, NoReturn
+from typing import TYPE_CHECKING, Annotated, Any, Literal, NoReturn
 
 import structlog
 from cyclopts import App, Parameter
@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from app.modules.identity.application.user_listing import UserListing
-    from app.modules.identity.domain.user import User
+    from app.modules.identity.domain.user import Role, User
     from app.modules.identity.ports.existing_data_claim import ExistingDataClaim
     from app.modules.identity.ports.password_hasher import PasswordHasher
     from app.modules.identity.ports.unit_of_work import IdentityUnitOfWork
@@ -30,7 +30,11 @@ if TYPE_CHECKING:
 
 logger = structlog.get_logger(__name__)
 
-identity_app = App(name="identity", help="Manage accounts.")
+identity_app = App(
+    name="identity", help="Manage accounts, their sessions and their access tokens."
+)
+account_app = App(name="account", help="Manage accounts.")
+identity_app.command(account_app)
 
 
 _guard: AccessGuard = DenyAllAccessGuard()
@@ -97,18 +101,22 @@ def _hasher() -> PasswordHasher:
     return get_password_hasher()
 
 
-@identity_app.command
-def create_admin(
-    *, username: str, display_name: str | None = None
+@account_app.command(name="create")
+def create_account(
+    *,
+    username: str,
+    role: Literal["member", "admin"] = "member",
+    display_name: str | None = None,
 ) -> dict[str, object]:
-    """Create an administrator account.
+    """Create an account.
 
-    With no accounts yet this is first-run setup: it also hands existing content
-    to the new administrator. Otherwise it adds another administrator, who must
-    change the initial password at first sign-in.
+    With no accounts yet this is first-run setup, which needs `--role admin`: it
+    also hands existing content to the new administrator. Otherwise it adds an
+    account with that role, who must change the initial password at first sign-in.
 
     Args:
         username: Username for the new account.
+        role: `member` or `admin`.
         display_name: Name shown in the app; defaults to the username.
     """
     password = _read_password()
@@ -139,18 +147,24 @@ def create_admin(
             uow = create_identity_uow_on_session(session)
             async with uow as repos:
                 first_run = await repos.users.count() == 0
+            if first_run and role != "admin":
+                _fail(
+                    "There are no accounts yet: the first must be an administrator "
+                    + "(--role admin)."
+                )
             if not first_run:
                 user = await CreateUser(uow, _guard, hasher).handle(
                     CreateUserCommand(
                         username=username,
                         display_name=name,
                         password=password,
-                        role=Role.ADMIN,
+                        role=Role(role),
                     ),
                     SYSTEM_ACTOR,
                 )
+                kind = "administrator" if user.role is Role.ADMIN else "member"
                 return (
-                    f"Created administrator '{user.username}'. "
+                    f"Created {kind} '{user.username}'. "
                     + "They must change the password at first sign-in."
                 )
             ttl = duration_of(get_identity_settings().session_ttl)
@@ -177,7 +191,7 @@ def create_admin(
     return {"message": _run(_create())}
 
 
-@identity_app.command
+@account_app.command
 def reset_password(
     *,
     username: str,
@@ -239,7 +253,7 @@ async def _find_user(uow: IdentityUnitOfWork, username: str) -> User:
     return user
 
 
-@identity_app.command
+@account_app.command
 def set_display_name(*, username: str, display_name: str) -> dict[str, object]:
     """Change the name an account is shown as.
 
@@ -272,7 +286,7 @@ def set_display_name(*, username: str, display_name: str) -> dict[str, object]:
     return {"message": _run(_rename())}
 
 
-@identity_app.command
+@account_app.command
 def unlock(*, username: str) -> dict[str, object]:
     """Lift an account's sign-in lockout (it stays enabled or disabled as it was).
 
@@ -302,6 +316,67 @@ def unlock(*, username: str) -> dict[str, object]:
     return {"message": _run(_unlock())}
 
 
+async def _update(
+    username: str, *, role: Role | None = None, disabled: bool | None = None
+) -> UserListing:
+    """Apply `UpdateUser` to the named account, as the admin Users page does."""
+    from app.modules.identity.adapters.persistence.unit_of_work import (
+        create_identity_uow_on_session,
+    )
+    from app.modules.identity.application.update_user import (
+        UpdateUser,
+        UpdateUserCommand,
+    )
+    from app.platform.database import get_session_factory
+    from app.shared_kernel.actor import SYSTEM_ACTOR
+
+    async with get_session_factory()() as session:
+        uow = create_identity_uow_on_session(session)
+        user = await _find_user(uow, username)
+        return await UpdateUser(uow, _guard).handle(
+            UpdateUserCommand(user_id=user.id, role=role, disabled=disabled),
+            SYSTEM_ACTOR,
+        )
+
+
+@account_app.command
+def set_role(*, username: str, role: Literal["member", "admin"]) -> dict[str, object]:
+    """Make an account a member or an administrator.
+
+    There must always be at least one active administrator.
+
+    Args:
+        username: Username of the account.
+        role: `member` or `admin`.
+    """
+    from app.modules.identity.domain.user import Role
+
+    updated = _run(_update(username, role=Role(role)))
+    return {"message": f"'{updated.user.username}' is now {updated.user.role.value}."}
+
+
+@account_app.command
+def disable(*, username: str) -> dict[str, object]:
+    """Stop an account signing in, and end its sessions.
+
+    Args:
+        username: Username of the account.
+    """
+    updated = _run(_update(username, disabled=True))
+    return {"message": f"'{updated.user.username}' is disabled; its sessions ended."}
+
+
+@account_app.command
+def enable(*, username: str) -> dict[str, object]:
+    """Let a disabled account sign in again.
+
+    Args:
+        username: Username of the account.
+    """
+    updated = _run(_update(username, disabled=False))
+    return {"message": f"'{updated.user.username}' is enabled."}
+
+
 def _local(moment: datetime | None) -> str:
     return "never" if moment is None else moment.astimezone().strftime("%Y-%m-%d %H:%M")
 
@@ -310,7 +385,7 @@ def _iso(moment: datetime | None) -> str | None:
     return None if moment is None else moment.isoformat()
 
 
-@identity_app.command(name="list")
+@account_app.command(name="list")
 def list_accounts() -> Report:
     """List every account: username, display name, role, status and last sign-in."""
 

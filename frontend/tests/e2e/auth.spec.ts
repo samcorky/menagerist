@@ -254,8 +254,11 @@ test('the sign-in page says what to do about a forgotten password', async ({ pag
 	await expect(
 		help.getByText('Ask your administrator to set a new password for you')
 	).toBeVisible();
-	await expect(help.getByText('menagerist identity reset-password')).toBeVisible();
+	await expect(help.getByText('menagerist identity account reset-password')).toBeVisible();
 	await page.screenshot({ path: test.info().outputPath('login-forgot-password.png') });
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect(help.getByText('menagerist identity account reset-password')).toBeVisible();
+	await page.screenshot({ path: test.info().outputPath('login-forgot-password-phone.png') });
 });
 
 test('an invalid session sends you to sign in and back to the page you wanted', async ({

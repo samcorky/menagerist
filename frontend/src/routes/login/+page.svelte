@@ -98,7 +98,7 @@
 					<p>
 						If you are the administrator, run
 						<code class="rounded bg-background px-1 py-0.5 text-foreground">
-							menagerist identity reset-password --username &lt;name&gt;
+							menagerist identity account reset-password --username &lt;name&gt;
 						</code>
 						on the server.
 					</p>

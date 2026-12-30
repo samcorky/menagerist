@@ -42,7 +42,8 @@ if TYPE_CHECKING:
 logger = structlog.get_logger()
 
 NO_ADMINISTRATOR_WARNING = (
-    "No administrator exists yet: open /setup or run `menagerist identity create-admin`"
+    "No administrator exists yet: open /setup or run "
+    + "`menagerist identity account create --role admin`"
 )
 
 

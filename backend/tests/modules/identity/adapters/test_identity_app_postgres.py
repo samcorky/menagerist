@@ -13,7 +13,7 @@ import app.entrypoints.cli  # noqa: F401  (wires the real claim into the CLI)
 from app.modules.graph.adapters.persistence.unit_of_work import build_graph_repos
 from app.modules.graph.domain.node import Node
 from app.modules.identity.adapters.cli.identity_app import (
-    create_admin,
+    create_account,
     list_accounts,
     reset_password,
 )
@@ -87,16 +87,16 @@ def _rows(sync_url: str, sql: str) -> list[tuple[object, ...]]:
     return rows
 
 
-def test_create_admin_reset_password_and_list(database: str) -> None:
+def test_create_account_reset_password_and_list(database: str) -> None:
     """First admin claims existing data; a second does not; reset forces a change."""
-    created = create_admin(username="sam")
+    created = create_account(username="sam", role="admin")
     first = _rows(database, "SELECT id, role, password_expired FROM users")
     assert [(row[1], row[2]) for row in first] == [("admin", False)]
     assert _rows(database, "SELECT owner_id FROM nodes") == [(first[0][0],)]
     assert "1 items" in str(created["message"])
 
     _fresh_engine()
-    create_admin(username="bob")
+    create_account(username="bob", role="admin")
     _fresh_engine()
     reset_password(username="bob", from_settings=True)
     _fresh_engine()
@@ -122,7 +122,7 @@ def test_token_create_list_and_revoke(
     database: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A token made from the shell is stored hashed, listed, then revoked."""
-    create_admin(username="sam")
+    create_account(username="sam", role="admin")
     _fresh_engine()
     monkeypatch.setattr(getpass, "getpass", lambda _prompt="": PASSWORD)
 

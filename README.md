@@ -56,7 +56,7 @@ docker compose up -d
 <summary>Forgot the administrator password?</summary>
 
 ```sh
-docker compose exec menagerist menagerist identity reset-password --username <name>
+docker compose exec menagerist menagerist identity account reset-password --username <name>
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md#first-run-and-accounts).
