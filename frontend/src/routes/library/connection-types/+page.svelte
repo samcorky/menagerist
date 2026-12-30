@@ -27,7 +27,11 @@
 		type NodeTypeResponse
 	} from '$lib/api/client';
 	import { errorMessage } from '$lib/api/errors';
-	import { downloadBundle, exportConnectionTypeBundle, presetFilename } from '$lib/preset-packs';
+	import ExportFlow from '$lib/components/export-flow.svelte';
+	import type { ExportRequest } from '$lib/preset-packs';
+	import { SvelteSet } from 'svelte/reactivity';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
+	import { Button } from '$lib/components/ui/button/index.js';
 	import { slugify } from '$lib/utils.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { auth } from '$lib/auth.svelte.js';
@@ -112,20 +116,35 @@
 	void readAllTypes();
 	let saving = $state(false);
 
-	let exportingId = $state<string | null>(null);
+	let exportRequest = $state<ExportRequest | null>(null);
+	let exporting = $state(false);
+	const exportBusy = $derived(exporting || exportRequest !== null);
+	// Whether the export under way is of the selection, which is cleared once it is saved.
+	let exportingSelection = false;
+	const selectedIds = new SvelteSet<string>();
+	// Read from the list so a type that has gone leaves the selection.
+	const selected = $derived(relTypes.filter((et) => selectedIds.has(et.id)));
 
-	/** Save the type, with the lists it uses, as a file someone else can import. */
-	async function handleExport(et: EdgeTypeResponse) {
-		if (exportingId) return;
-		exportingId = et.id;
-		try {
-			downloadBundle(await exportConnectionTypeBundle(et.id), presetFilename(et.label));
-		} catch (error) {
-			const description = error instanceof Error ? error.message : errorMessage(error);
-			toast.error("Couldn't export", { description });
-		} finally {
-			exportingId = null;
-		}
+	/** Save the types, with the lists they use, as one file someone else can import. */
+	function exportTypes(types: EdgeTypeResponse[], name: string) {
+		if (exportBusy) return;
+		exportRequest = { body: { relationship_type_ids: types.map((et) => et.id) }, name };
+	}
+
+	function handleExport(et: EdgeTypeResponse) {
+		exportingSelection = false;
+		exportTypes([et], et.label);
+	}
+
+	function exportSelected() {
+		if (selected.length === 0) return;
+		exportingSelection = true;
+		exportTypes(selected, 'Connection types');
+	}
+
+	function setSelected(id: string, on: boolean) {
+		if (on) selectedIds.add(id);
+		else selectedIds.delete(id);
 	}
 
 	// Only an existing type's slug can be edited; a new one takes its label's.
@@ -327,11 +346,42 @@
 	{:else if loadFailed}
 		<LoadFailed what="your connection types" onretry={() => void list.retry()} />
 	{:else}
+		{#if selected.length > 0}
+			<div
+				class="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2"
+			>
+				<p class="text-sm text-muted-foreground">
+					{selected.length === 1 ? '1 connection type' : `${selected.length} connection types`}
+					selected. The saved fields they use come with them.
+				</p>
+				<div class="flex gap-2">
+					<Button
+						variant="outline"
+						class="pointer-coarse:h-11"
+						disabled={exportBusy}
+						onclick={() => selectedIds.clear()}
+					>
+						Clear
+					</Button>
+					<Button class="pointer-coarse:h-11" disabled={exportBusy} onclick={exportSelected}>
+						<Download data-icon="inline-start" />
+						Export {selected.length === 1
+							? 'connection type'
+							: `${selected.length} connection types`}
+					</Button>
+				</div>
+			</div>
+		{/if}
 		{#if relTypes.length > 0}
 			<ul class="divide-y rounded-xl border bg-card">
 				{#each relTypes as et (et.id)}
 					{const ends = $derived(limitEnds(asApplied([et])[0], itemTypeLabels))}
 					<li class="flex items-center gap-3 px-3 py-2">
+						<Checkbox
+							aria-label="Select {familyLabel(et, allTypes)}"
+							checked={selectedIds.has(et.id)}
+							onCheckedChange={(on) => setSelected(et.id, on)}
+						/>
 						<div class="min-w-0 flex-1">
 							<div class="flex items-center gap-2">
 								<span class="truncate font-medium">{familyLabel(et, allTypes)}</span>
@@ -367,7 +417,7 @@
 						<IconButton
 							labelOnTouch={false}
 							label="Export connection type"
-							disabled={exportingId !== null}
+							disabled={exportBusy}
 							onclick={() => handleExport(et)}
 						>
 							<Download />
@@ -545,3 +595,8 @@
 		/>
 	{/if}
 </TypeEditorDialog>
+<ExportFlow
+	bind:request={exportRequest}
+	bind:busy={exporting}
+	onsaved={() => exportingSelection && selectedIds.clear()}
+/>

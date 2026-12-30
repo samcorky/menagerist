@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { ownedData, uniqueName } from './helpers';
+import { confirmExport, ownedData, uniqueName } from './helpers';
 
 /** A smart collection exports as its conditions or as what it holds now (#1663). */
 const { makeCollection, makeItem, addToCollection, trackCollection, cleanUp } = ownedData();
@@ -43,6 +43,7 @@ test('a smart collection defined by another collection exports as a snapshot', a
 
 	const download = page.waitForEvent('download');
 	await dialog.getByRole('button', { name: /What it holds now/ }).click();
+	await confirmExport(page);
 	const file = JSON.parse(
 		await (
 			await (await download).createReadStream()

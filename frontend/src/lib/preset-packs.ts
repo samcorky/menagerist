@@ -1,5 +1,3 @@
-import { precisionOf } from '$lib/field-types/location/format';
-import { readPropMeta } from '$lib/prop-meta';
 import { generateFieldKey } from '$lib/field-key';
 import { readPages } from '$lib/paging';
 import type { UnitEntry } from '$lib/field-types/quantity/unit-list';
@@ -37,27 +35,6 @@ export async function fetchAllPresets(): Promise<PresetResponse[]> {
 	return rows;
 }
 
-/** Export the given presets as one bundle file. Each preset's ref is its id. */
-export async function exportPresetBundle(presets: PresetResponse[]): Promise<PresetBundle> {
-	const result = await exportBundle({ body: { preset_ids: presets.map((p) => p.id) } });
-	if (result.error || !result.data) throw result.error ?? new Error('Could not export presets');
-	return result.data;
-}
-
-/** Export item types, with the saved lists their fields use, as one bundle file. */
-export async function exportTypeBundle(typeIds: string[]): Promise<PresetBundle> {
-	const result = await exportBundle({ body: { item_type_ids: typeIds } });
-	if (result.error || !result.data) throw result.error ?? new Error('Could not export the type');
-	return result.data;
-}
-
-/** Export one connection type, with the saved lists its fields use, as a bundle file. */
-export async function exportConnectionTypeBundle(typeId: string): Promise<PresetBundle> {
-	const result = await exportBundle({ body: { relationship_type_ids: [typeId] } });
-	if (result.error || !result.data) throw result.error ?? new Error('Could not export the type');
-	return result.data;
-}
-
 /** What to export and what to call the file, without its ending. */
 export interface ExportRequest {
 	body: ExportBundleBody;
@@ -88,26 +65,6 @@ export async function exportArchive(
 function exportFailure(result: { error?: unknown; response?: Response | null }): Error {
 	const { title, description } = networkAwareError(result);
 	return new Error(description ?? title);
-}
-
-// Whether a schema has a location field, a table column included, that shows less than exactly.
-function hasReducedPlace(schema: unknown): boolean {
-	const properties = (schema as { properties?: Record<string, object> } | null)?.properties;
-	return Object.values(properties ?? {}).some((prop) => {
-		const meta = readPropMeta(prop);
-		return meta.kind === 'location'
-			? precisionOf(meta.precision) !== 'exact'
-			: hasReducedPlace((prop as { items?: unknown }).items);
-	});
-}
-
-/** Whether the server rounded places in this file, as a field of its items asks. */
-export function roundsPlaces(bundle: PresetBundle): boolean {
-	return [
-		...(bundle.item_types ?? []).map((t) => t.attributes_schema),
-		...(bundle.relationship_types ?? []).map((t) => t.attributes_schema),
-		...(bundle.items ?? []).map((i) => i.extra_schema)
-	].some(hasReducedPlace);
 }
 
 /** Parse a bundle file's text, checking only the envelope. The server validates the rest. */

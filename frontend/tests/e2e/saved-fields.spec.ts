@@ -1,5 +1,5 @@
 import { test, expect, type APIRequestContext, type Page } from './fixtures';
-import { uniqueName } from './helpers';
+import { confirmExport, uniqueName } from './helpers';
 
 /** Saved fields: collapsible sections, one More menu for the page-level actions, icon row actions. */
 const sectionToggle = (page: Page, name: RegExp) => page.getByRole('button', { name });
@@ -57,6 +57,24 @@ test('row actions keep their names, with Export and Copy in an overflow menu', a
 		await expect(page.getByRole('menuitem', { name: 'Copy', exact: true })).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(row.getByRole('button', { name: /^Delete / })).toBeEnabled();
+	} finally {
+		await request.delete(`/api/v1/presets/${list.id}`);
+	}
+});
+
+test('exporting one says what the file holds before saving it', async ({ page, request }) => {
+	const list = await seedList(request);
+	try {
+		await page.goto('/library/saved-fields');
+		const row = page.getByRole('listitem').filter({ hasText: list.label });
+		await row.getByRole('button', { name: `More actions for ${list.label}` }).click();
+		const download = page.waitForEvent('download');
+		await page.getByRole('menuitem', { name: 'Export', exact: true }).click();
+		await confirmExport(page, '1 saved field');
+		const file = await download;
+		expect(file.suggestedFilename()).toMatch(
+			new RegExp(`^${list.label} \\d{4}-\\d{2}-\\d{2}\\.json$`)
+		);
 	} finally {
 		await request.delete(`/api/v1/presets/${list.id}`);
 	}

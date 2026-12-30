@@ -26,7 +26,8 @@
 		type NodeTypeResponse
 	} from '$lib/api/client';
 	import { errorMessage } from '$lib/api/errors';
-	import { downloadBundle, exportTypeBundle, presetFilename } from '$lib/preset-packs';
+	import ExportFlow from '$lib/components/export-flow.svelte';
+	import type { ExportRequest } from '$lib/preset-packs';
 	import { slugify } from '$lib/utils.js';
 	import { loadExampleIds } from '$lib/examples';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -127,36 +128,35 @@
 
 	let confirmTarget = $state<NodeTypeResponse | null>(null);
 	let deletingId = $state<string | null>(null);
-	let exportingId = $state<string | null>(null);
+	let exportRequest = $state<ExportRequest | null>(null);
+	let exporting = $state(false);
+	const exportBusy = $derived(exporting || exportRequest !== null);
+	// Whether the export under way is of the selection, which is cleared once it is saved.
+	let exportingSelection = false;
 	const selectedIds = new SvelteSet<string>();
 	// Read from the list so a type that has gone leaves the selection.
 	const selected = $derived(categories.filter((c) => selectedIds.has(c.id)));
 
 	/** Save the types, with the lists they use, as one file someone else can import. */
-	async function exportTypes(types: NodeTypeResponse[], filename: string) {
-		if (exportingId) return;
-		exportingId = types[0].id;
-		try {
-			downloadBundle(await exportTypeBundle(types.map((t) => t.id)), filename);
-		} catch (error) {
-			const description = error instanceof Error ? error.message : errorMessage(error);
-			toast.error("Couldn't export", { description });
-		} finally {
-			exportingId = null;
-		}
+	function exportTypes(types: NodeTypeResponse[], name: string) {
+		if (exportBusy) return;
+		exportRequest = { body: { item_type_ids: types.map((t) => t.id) }, name };
 	}
 
-	const handleExport = (cat: NodeTypeResponse) => exportTypes([cat], presetFilename(cat.label));
+	function handleExport(cat: NodeTypeResponse) {
+		exportingSelection = false;
+		exportTypes([cat], cat.label);
+	}
 
 	function setSelected(id: string, on: boolean) {
 		if (on) selectedIds.add(id);
 		else selectedIds.delete(id);
 	}
 
-	async function exportSelected() {
+	function exportSelected() {
 		if (selected.length === 0) return;
-		await exportTypes(selected, presetFilename('Item types'));
-		selectedIds.clear();
+		exportingSelection = true;
+		exportTypes(selected, 'Item types');
 	}
 
 	function openCreate() {
@@ -583,16 +583,12 @@
 					<Button
 						variant="outline"
 						class="pointer-coarse:h-11"
-						disabled={exportingId !== null}
+						disabled={exportBusy}
 						onclick={() => selectedIds.clear()}
 					>
 						Clear
 					</Button>
-					<Button
-						class="pointer-coarse:h-11"
-						disabled={exportingId !== null}
-						onclick={exportSelected}
-					>
+					<Button class="pointer-coarse:h-11" disabled={exportBusy} onclick={exportSelected}>
 						<Download data-icon="inline-start" />
 						Export {selected.length === 1 ? 'item type' : `${selected.length} item types`}
 					</Button>
@@ -666,7 +662,7 @@
 							<IconButton
 								labelOnTouch={false}
 								label="Export item type"
-								disabled={exportingId !== null}
+								disabled={exportBusy}
 								onclick={() => handleExport(cat)}
 							>
 								<Download />
@@ -708,7 +704,7 @@
 									</DropdownMenu.Item>
 									<DropdownMenu.Item
 										class="pointer-coarse:min-h-11"
-										disabled={exportingId !== null}
+										disabled={exportBusy}
 										onSelect={() => handleExport(cat)}
 									>
 										<Download class="size-4" />
@@ -950,4 +946,9 @@
 		if (!v) confirmTarget = null;
 	}}
 	onConfirm={confirmDelete}
+/>
+<ExportFlow
+	bind:request={exportRequest}
+	bind:busy={exporting}
+	onsaved={() => exportingSelection && selectedIds.clear()}
 />

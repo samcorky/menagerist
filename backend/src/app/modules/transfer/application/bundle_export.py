@@ -55,9 +55,34 @@ _LISTING_BYTES = 500
 
 
 @dataclass(frozen=True, kw_only=True)
-class ArchivePlan:
-    """How many pictures and files an export takes, and whether they fit in one zip."""
+class ExportContents:
+    """How many of each kind of thing an export's file holds."""
 
+    items: int = 0
+    connections: int = 0
+    item_types: int = 0
+    connection_types: int = 0
+    saved_fields: int = 0
+    collections: int = 0
+
+    @classmethod
+    def of(cls, bundle: Bundle) -> ExportContents:
+        """Count what is in `bundle`."""
+        return cls(
+            items=len(bundle.items),
+            connections=len(bundle.connections),
+            item_types=len(bundle.item_types),
+            connection_types=len(bundle.relationship_types),
+            saved_fields=len(bundle.presets),
+            collections=len(bundle.collections),
+        )
+
+
+@dataclass(frozen=True, kw_only=True)
+class ArchivePlan:
+    """What an export's file holds, its pictures and files, and whether they fit."""
+
+    contents: ExportContents
     files: int
     files_size: int
     # Whether a location field gives away less than the exact place in the file.
@@ -109,6 +134,7 @@ class _ArchiveExporter(BundleExporter):
             data=data,
             files=files,
             plan=ArchivePlan(
+                contents=ExportContents.of(bundle),
                 files=len(files),
                 files_size=size,
                 rounds_places=gathered.rounds_places,

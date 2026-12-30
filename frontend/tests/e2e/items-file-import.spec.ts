@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from './fixtures';
-import { ownedData, uniqueName } from './helpers';
+import { confirmExport, ownedData, uniqueName } from './helpers';
 import { storedZip } from './stored-zip';
 
 const PHOTO = fileURLToPath(new URL('./assets/cover-landscape.jpg', import.meta.url));
@@ -22,6 +22,7 @@ test('items exported from the Items page are imported again from it', async ({ p
 	await expect(page.getByRole('link', { name: `${word} two` })).toBeVisible();
 	const download = page.waitForEvent('download');
 	await page.getByRole('button', { name: 'Export these items' }).click();
+	await confirmExport(page);
 	const buffer = await readFile(await (await download).path());
 
 	await page.getByRole('button', { name: 'Import items' }).click();

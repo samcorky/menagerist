@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { uniqueName } from './helpers';
+import { confirmExport, uniqueName } from './helpers';
 
 /** Item types can be saved as a file with the lists they use, and imported on the Saved fields page. */
 test('exports an item type with the list its field uses', async ({ page, request }) => {
@@ -34,6 +34,7 @@ test('exports an item type with the list its field uses', async ({ page, request
 		const row = page.getByRole('listitem').filter({ hasText: typeLabel });
 		const download = page.waitForEvent('download');
 		await row.getByRole('button', { name: 'Export item type' }).click();
+		await confirmExport(page);
 		const file = await download;
 
 		expect(file.suggestedFilename()).toMatch(
@@ -78,6 +79,7 @@ test('exports the selected item types together', async ({ page, request }) => {
 
 		const download = page.waitForEvent('download');
 		await page.getByRole('button', { name: 'Export 2 item types' }).click();
+		await confirmExport(page);
 		const file = await download;
 
 		expect(file.suggestedFilename()).toMatch(/^Item types \d{4}-\d{2}-\d{2}\.json$/);

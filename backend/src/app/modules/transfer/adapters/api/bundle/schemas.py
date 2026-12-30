@@ -18,7 +18,10 @@ from app.platform.request_model import RequestModel
 
 if TYPE_CHECKING:
     from app.modules.transfer.application.bundle_archives import StoredBundlePlan
-    from app.modules.transfer.application.bundle_export import ArchivePlan
+    from app.modules.transfer.application.bundle_export import (
+        ArchivePlan,
+        ExportContents,
+    )
     from app.modules.transfer.application.bundle_files import CollectionExportOptions
     from app.modules.transfer.application.pipeline import AppliedBundle
     from app.modules.transfer.domain.plan import Plan
@@ -419,13 +422,44 @@ class ExportArchiveBody(ExportBundleBody):
     )
 
 
+class ExportContentsResponse(BaseModel):
+    """How many of each kind of thing an export's file holds."""
+
+    items: int = Field(description="Items.")
+    connections: int = Field(description="Connections between those items.")
+    item_types: int = Field(description="Item types.")
+    connection_types: int = Field(description="Connection types.")
+    saved_fields: int = Field(description="Saved fields and saved lists.")
+    collections: int = Field(description="Collections.")
+
+    @classmethod
+    def from_domain(cls, contents: ExportContents) -> ExportContentsResponse:
+        """Build from what the export counted."""
+        return cls(
+            items=contents.items,
+            connections=contents.connections,
+            item_types=contents.item_types,
+            connection_types=contents.connection_types,
+            saved_fields=contents.saved_fields,
+            collections=contents.collections,
+        )
+
+
 class ExportArchivePlanResponse(BaseModel):
-    """The pictures and files an export would take with it."""
+    """What an export's file would hold, and the pictures and files it would take."""
 
     model_config = ConfigDict(
         json_schema_extra={
             "examples": [
                 {
+                    "contents": {
+                        "items": 120,
+                        "connections": 34,
+                        "item_types": 2,
+                        "connection_types": 1,
+                        "saved_fields": 3,
+                        "collections": 0,
+                    },
                     "files": 214,
                     "files_size": 398458880,
                     "rounds_places": False,
@@ -435,6 +469,9 @@ class ExportArchivePlanResponse(BaseModel):
         }
     )
 
+    contents: ExportContentsResponse = Field(
+        description="What the file holds: what was chosen, and what comes with it."
+    )
     files: int = Field(description="How many pictures and files there are.")
     files_size: int = Field(description="Their size together, in bytes.")
     rounds_places: bool = Field(
@@ -450,6 +487,7 @@ class ExportArchivePlanResponse(BaseModel):
     def from_domain(cls, plan: ArchivePlan) -> ExportArchivePlanResponse:
         """Build from what the export counted."""
         return cls(
+            contents=ExportContentsResponse.from_domain(plan.contents),
             files=plan.files,
             files_size=plan.files_size,
             rounds_places=plan.rounds_places,
