@@ -2,10 +2,14 @@
 
 import asyncio
 import getpass
+import io
 import json
+import os
+import stat
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
+from uuid import uuid7
 
 import pytest
 from pydantic import SecretStr
@@ -19,15 +23,21 @@ from app.modules.identity.adapters.cli.identity_app import (
     set_display_name,
     unlock,
 )
+from app.modules.identity.adapters.cli.token_app import (
+    create as token_create,
+    list_tokens as token_list,
+    revoke as token_revoke,
+)
 from app.modules.identity.adapters.security.in_memory_password_hasher import (
     InMemoryPasswordHasher,
 )
 from app.modules.identity.application.sign_in_throttle import ip_key, username_key
+from app.modules.identity.domain.api_token import ApiToken
 from app.modules.identity.domain.session import Session
 from app.modules.identity.domain.user import Role, User
 from app.modules.identity.ports.existing_data_claim import ClaimReport
 from app.modules.identity.ports.unit_of_work import IdentityRepos
-from app.platform.cli_output import OutputFormat, emit_result, set_format
+from app.platform.cli_output import OutputFormat, Report, emit_result, set_format
 from app.platform.config import IdentityCliSettings, IdentitySettings
 from app.shared_kernel.access_guard import DenyAllAccessGuard
 
@@ -518,3 +528,233 @@ def test_commands_fail_closed_when_authorisation_is_not_wired(
 
     with pytest.raises(SystemExit):
         unlock(username="alice")
+
+
+# `identity token`: an account's personal access tokens.
+
+MEMBER_GRANT = "collections:collection:read"
+
+
+def _token_rows(report: Report) -> list[dict[str, object]]:
+    return cast("list[dict[str, object]]", report.value)
+
+
+def _member(world: World, make_user: MakeUser) -> User:
+    user = make_user("tess")
+    world.users._users[user.id] = user
+    return user
+
+
+def _stdin(monkeypatch: pytest.MonkeyPatch, text: str) -> None:
+    monkeypatch.setattr("sys.stdin", io.StringIO(text))
+
+
+def test_token_create_shows_the_token_once_and_stores_only_its_hash(
+    world: World, make_user: MakeUser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The account's password is asked for; the result carries the token itself."""
+    user = _member(world, make_user)
+    asked = _prompts(monkeypatch, "password-123")
+
+    result = token_create(username="tess", name="prometheus", grant=[MEMBER_GRANT])
+
+    assert asked == ["Account password: "]
+    plaintext = str(result["token"])
+    assert result["grants"] == [MEMBER_GRANT]
+    assert "not be shown again" in str(result["message"])
+    (stored,) = world.tokens._tokens.values()
+    assert stored.user_id == user.id
+    assert stored.name == "prometheus"
+    assert plaintext not in stored.secret_hash
+
+
+def test_token_create_reads_the_password_from_standard_input(
+    world: World, make_user: MakeUser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`--password-stdin` takes one line and never prompts."""
+    _member(world, make_user)
+    asked = _prompts(monkeypatch)
+    _stdin(monkeypatch, "password-123\n")
+
+    token_create(username="tess", name="ci", grant=[MEMBER_GRANT], password_stdin=True)
+
+    assert asked == []
+    assert len(world.tokens._tokens) == 1
+
+
+def test_token_create_writes_an_owner_only_file_and_does_not_show_the_token(
+    world: World,
+    make_user: MakeUser,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """The file holds the token; the result names the file instead."""
+    _member(world, make_user)
+    _prompts(monkeypatch, "password-123")
+    target = tmp_path / "prometheus.token"
+
+    result = token_create(
+        username="tess", name="prometheus", grant=[MEMBER_GRANT], output_file=target
+    )
+
+    assert "token" not in result
+    written = target.read_text(encoding="utf-8").strip()
+    assert written.startswith("mnst_")
+    assert str(target) in str(result["message"])
+    if os.name == "posix":
+        assert stat.S_IMODE(target.stat().st_mode) == 0o600
+
+
+def test_token_create_refuses_an_existing_file_before_making_a_token(
+    world: World,
+    make_user: MakeUser,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """An existing file is never overwritten, and no token is left behind."""
+    _member(world, make_user)
+    _prompts(monkeypatch, "password-123")
+    target = tmp_path / "taken"
+    target.write_text("keep me", encoding="utf-8")
+
+    with pytest.raises(SystemExit) as stop:
+        token_create(
+            username="tess", name="x", grant=[MEMBER_GRANT], output_file=target
+        )
+
+    assert stop.value.code == 1
+    assert "already exists" in capsys.readouterr().err
+    assert target.read_text(encoding="utf-8") == "keep me"
+    assert world.tokens._tokens == {}
+
+
+def test_token_create_with_a_wrong_password_makes_nothing_and_removes_the_file(
+    world: World,
+    make_user: MakeUser,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A refusal is a message and exit code 1; the reserved file is taken away."""
+    _member(world, make_user)
+    _prompts(monkeypatch, "not the password")
+    target = tmp_path / "t.token"
+
+    with pytest.raises(SystemExit) as stop:
+        token_create(
+            username="tess", name="x", grant=[MEMBER_GRANT], output_file=target
+        )
+
+    assert stop.value.code == 1
+    assert capsys.readouterr().err.strip()
+    assert not target.exists()
+    assert world.tokens._tokens == {}
+
+
+def test_token_create_refuses_a_permission_the_account_does_not_hold(
+    world: World,
+    make_user: MakeUser,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The same checks as the app: a member cannot grant an admin permission."""
+    _member(world, make_user)
+    _prompts(monkeypatch, "password-123")
+
+    with pytest.raises(SystemExit):
+        token_create(username="tess", name="x", grant=["system:metrics:read"])
+
+    assert "permission" in capsys.readouterr().err
+    assert world.tokens._tokens == {}
+
+
+def test_token_commands_report_an_unknown_account(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Every token command names a missing account plainly."""
+    _prompts(monkeypatch, "password-123")
+
+    for run in (
+        lambda: token_create(username="nobody", name="x", grant=[MEMBER_GRANT]),
+        lambda: token_list(username="nobody"),
+        lambda: token_revoke(username="nobody", id=uuid7()),
+    ):
+        with pytest.raises(SystemExit) as stop:
+            run()
+        assert stop.value.code == 1
+        assert "does not exist" in capsys.readouterr().err
+
+
+def test_token_list_shows_the_tokens_but_never_a_secret(
+    world: World,
+    make_user: MakeUser,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Name, permissions, dates and id; `--json` parses; no token or hash."""
+    _member(world, make_user)
+    _prompts(monkeypatch, "password-123")
+    plaintext = str(
+        token_create(username="tess", name="prometheus", grant=[MEMBER_GRANT])["token"]
+    )
+    (stored,) = world.tokens._tokens.values()
+
+    report = token_list(username="tess")
+
+    assert report.title == "Tokens for tess"
+    (row,) = _token_rows(report)
+    assert row["name"] == "prometheus"
+    assert row["grants"] == MEMBER_GRANT
+    assert row["id"] == stored.id
+    set_format(OutputFormat.JSON)
+    emit_result(report)
+    out = capsys.readouterr().out
+    assert json.loads(out)[0]["name"] == "prometheus"
+    assert plaintext not in out
+    assert stored.secret_hash not in out
+
+
+def test_token_list_says_never_for_a_token_that_never_expires(
+    world: World, make_user: MakeUser
+) -> None:
+    """A token with no expiry shows as `never`."""
+    user = _member(world, make_user)
+    token = ApiToken.create(
+        token_id=uuid7(),
+        user_id=user.id,
+        name="forever",
+        secret_hash="h",
+        grants=[MEMBER_GRANT],
+        now=datetime.now(UTC),
+        expires_at=None,
+    )
+    world.tokens._tokens[token.id] = token
+
+    (row,) = _token_rows(token_list(username="tess"))
+
+    assert row["expires_at"] == "never"
+
+
+def test_token_revoke_deletes_only_that_accounts_token(
+    world: World,
+    make_user: MakeUser,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Revoked tokens go at once; another account's token id is not found."""
+    _member(world, make_user)
+    other = make_user("otto")
+    world.users._users[other.id] = other
+    _prompts(monkeypatch, "password-123")
+    token_create(username="tess", name="x", grant=[MEMBER_GRANT])
+    (stored,) = world.tokens._tokens.values()
+
+    with pytest.raises(SystemExit):
+        token_revoke(username="otto", id=stored.id)
+    assert "not found" in capsys.readouterr().err
+
+    result = token_revoke(username="tess", id=stored.id)
+
+    assert str(stored.id) in str(result["message"])
+    assert world.tokens._tokens == {}
