@@ -12,6 +12,11 @@ from cyclopts import App, Parameter
 
 from app.entrypoints.api.shared.progress import make_reporter
 from app.modules.backup.adapters.cli.progress_sink import snapshot_display
+from app.modules.backup.adapters.cli.rich_views import (
+    render_backups,
+    render_retention,
+    render_verification,
+)
 from app.modules.backup.adapters.storage.instance_storage import instance_store
 from app.modules.backup.adapters.user_export_ttl import user_export_ttl
 from app.modules.backup.application.delete_backup import (
@@ -169,6 +174,7 @@ def list_backups() -> Report:
         value=[asdict(item) for item in backups.items],
         title="Backups",
         empty="No backups yet.",
+        rich=render_backups,
     )
 
 
@@ -184,6 +190,7 @@ def verify(backup_id: UUID) -> Report:
     return Report(
         value={"message": message, "id": str(backup_id), **asdict(report)},
         exit_code=1 if report.findings else 0,
+        rich=render_verification,
     )
 
 
@@ -215,7 +222,11 @@ def prune(
 
     report = _run(apply())
     message = "Dry run: nothing was deleted" if dry_run else "Retention applied"
-    return Report(value={"message": message, **asdict(report)}, title="Retention")
+    return Report(
+        value={"message": message, "dry_run": dry_run, **asdict(report)},
+        title="Retention",
+        rich=render_retention,
+    )
 
 
 @backup_app.command

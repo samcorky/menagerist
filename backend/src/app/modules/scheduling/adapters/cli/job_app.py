@@ -6,6 +6,7 @@ from cyclopts import App
 from rich.console import Console
 from rich.text import Text
 
+from app.modules.scheduling.adapters.cli.rich_views import render_jobs, render_run
 from app.modules.scheduling.domain.job_run import RunStatus
 from app.platform.cli_output import Report
 from app.shared_kernel.errors import DomainError
@@ -58,7 +59,9 @@ def list_jobs() -> Report:
         }
         for status in _run_operation(_list_jobs())
     ]
-    return Report(value=rows, title="Jobs", empty="No jobs are registered.")
+    return Report(
+        value=rows, title="Jobs", empty="No jobs are registered.", rich=render_jobs
+    )
 
 
 @job_app.command
@@ -77,7 +80,12 @@ def run(job_key: str) -> Report:
     if result.error is not None:
         value["error"] = result.error
     failed = result.status in {RunStatus.FAILED, RunStatus.ABANDONED}
-    return Report(value=value, title="Job run", exit_code=1 if failed else 0)
+    return Report(
+        value=value,
+        title="Job run",
+        exit_code=1 if failed else 0,
+        rich=render_run,
+    )
 
 
 def _run_operation[T](operation: Awaitable[T]) -> T:
