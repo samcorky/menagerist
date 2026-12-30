@@ -52,6 +52,7 @@ class CatalogueEntryResponse(BaseModel):
             *(p.label for p in entry.presets),
             *(t.label for t in entry.item_types),
             *(t.label for t in entry.relationship_types),
+            *(c.name for c in entry.collections),
         ]
         return cls(
             id=entry.id,
@@ -76,6 +77,8 @@ OUTCOME_EXAMPLE: dict[str, Any] = {
     "item_types_skipped": 1,
     "relationship_types_created": 4,
     "relationship_types_skipped": 0,
+    "collections_created": 0,
+    "collections_skipped": 0,
 }
 
 
@@ -97,6 +100,10 @@ class InstallOutcomeResponse(BaseModel):
     relationship_types_skipped: int = Field(
         description="Connection types skipped because the name was taken."
     )
+    collections_created: int = Field(description="Smart collections added.")
+    collections_skipped: int = Field(
+        description="Smart collections skipped because you have one with the name."
+    )
 
     @classmethod
     def from_domain(cls, outcome: InstallOutcome) -> InstallOutcomeResponse:
@@ -109,6 +116,8 @@ class InstallOutcomeResponse(BaseModel):
             item_types_skipped=outcome.item_types_skipped,
             relationship_types_created=outcome.relationship_types_created,
             relationship_types_skipped=outcome.relationship_types_skipped,
+            collections_created=outcome.collections_created,
+            collections_skipped=outcome.collections_skipped,
         )
 
 

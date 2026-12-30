@@ -31130,7 +31130,9 @@
                   "item_types_created": 5,
                   "item_types_skipped": 1,
                   "relationship_types_created": 4,
-                  "relationship_types_skipped": 0
+                  "relationship_types_skipped": 0,
+                  "collections_created": 0,
+                  "collections_skipped": 0
                 }
               }
             }
@@ -67990,6 +67992,16 @@
             "type": "integer",
             "title": "Relationship Types Skipped",
             "description": "Connection types skipped because the name was taken."
+          },
+          "collections_created": {
+            "type": "integer",
+            "title": "Collections Created",
+            "description": "Smart collections added."
+          },
+          "collections_skipped": {
+            "type": "integer",
+            "title": "Collections Skipped",
+            "description": "Smart collections skipped because you have one with the name."
           }
         },
         "type": "object",
@@ -68000,12 +68012,16 @@
           "item_types_created",
           "item_types_skipped",
           "relationship_types_created",
-          "relationship_types_skipped"
+          "relationship_types_skipped",
+          "collections_created",
+          "collections_skipped"
         ],
         "title": "InstallOutcomeResponse",
         "description": "What installing an entry created, and what the person already had.",
         "examples": [
           {
+            "collections_created": 0,
+            "collections_skipped": 0,
             "entry_id": "starter-types",
             "item_types_created": 5,
             "item_types_skipped": 1,

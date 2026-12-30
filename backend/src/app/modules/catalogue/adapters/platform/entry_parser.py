@@ -5,6 +5,7 @@ from typing import Any
 from app.modules.catalogue.domain.entry import CatalogueEntry, EntrySection
 from app.modules.catalogue.domain.errors import InvalidEntryError
 from app.modules.transfer.domain.bundle import (
+    BundleCollection,
     BundleItemType,
     BundlePreset,
     BundleRelationshipType,
@@ -134,6 +135,7 @@ def _relationship_types(
     for raw in value:
         item = _object(raw, where)
         slug = _text(item, "slug", where)
+        schema = item.get("attributesSchema")
         result.append(
             BundleRelationshipType(
                 ref=slug,
@@ -142,6 +144,11 @@ def _relationship_types(
                 reverse_label=item.get("reverseLabel"),
                 description=item.get("description"),
                 directional=bool(item.get("directional", True)),
+                attributes_schema=(
+                    None
+                    if schema is None
+                    else _object(schema, f"{where} attributesSchema")
+                ),
                 holder=str(item.get("holder") or "none"),
                 source_types=_slugs(item, "sourceTypes", where),
                 target_types=_slugs(item, "targetTypes", where),
@@ -149,6 +156,21 @@ def _relationship_types(
             )
         )
     return tuple(result)
+
+
+def _collections(value: object, where: str) -> tuple[BundleCollection, ...]:
+    """Read an entry's smart collections: a name, a description and a rule each."""
+    if not isinstance(value, list):
+        raise InvalidEntryError(f"{where} collections must be an array")
+    return tuple(
+        BundleCollection(
+            ref=f"collection-{n}",
+            name=_text(item := _object(raw, where), "name", where),
+            description=_optional_text(item, "description", where),
+            definition=_object(item.get("definition"), f"{where} definition"),
+        )
+        for n, raw in enumerate(value, start=1)
+    )
 
 
 def parse_entry(data: object) -> CatalogueEntry:
@@ -172,4 +194,5 @@ def parse_entry(data: object) -> CatalogueEntry:
         relationship_types=_relationship_types(
             entry.get("relationshipTypes", []), where
         ),
+        collections=_collections(entry.get("collections", []), where),
     )

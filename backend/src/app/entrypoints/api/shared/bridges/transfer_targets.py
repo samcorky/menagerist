@@ -1404,6 +1404,14 @@ class CollectionPackTarget:
             )
         return found
 
+    async def name_taken(self, name: str) -> bool:
+        """Whether the person has a live collection whose slug this name gives."""
+        async with self._stores.read() as repos:
+            found = await repos.collections.get_by_slug(
+                slugify(name), scope=self._scope
+            )
+        return found is not None
+
     async def inspect(self, collection_id: uuid.UUID) -> Inspection | None:
         """Return the collection as it is now, or `None` if it is gone.
 

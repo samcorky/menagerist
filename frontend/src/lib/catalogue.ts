@@ -46,8 +46,13 @@ export function describeInstall(result: InstallOutcome): string {
 		added.push(plural(result.item_types_created, 'item type', 'item types'));
 	if (result.relationship_types_created > 0)
 		added.push(plural(result.relationship_types_created, 'connection type', 'connection types'));
+	if (result.collections_created > 0)
+		added.push(plural(result.collections_created, 'collection', 'collections'));
 	const skipped =
-		result.presets_skipped + result.item_types_skipped + result.relationship_types_skipped;
+		result.presets_skipped +
+		result.item_types_skipped +
+		result.relationship_types_skipped +
+		result.collections_skipped;
 	if (added.length === 0) return 'You already have this.';
 	const first = `Added ${added.join(', ')}.`;
 	return skipped > 0 ? `${first.slice(0, -1)}. Skipped ${skipped} you already have.` : first;

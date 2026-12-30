@@ -155,6 +155,12 @@ class InMemoryCollectionTarget:
             for c in (self.collections[i] for i in collection_ids)
         ]
 
+    async def name_taken(self, name: str) -> bool:
+        """Whether a stored collection has this name, ignoring case."""
+        return any(
+            c.name.casefold() == name.casefold() for c in self.collections.values()
+        )
+
     async def inspect(self, collection_id: uuid.UUID) -> Inspection | None:
         """Return the collection as it is now, or `None` if gone."""
         coll = self.collections.get(collection_id)

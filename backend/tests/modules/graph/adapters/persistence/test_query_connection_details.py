@@ -37,6 +37,7 @@ TODAY = date(2026, 12, 15)
 SCOPE = ContentFilter.of(OWNER)
 
 _PLACE_FIELD = {"type": "object", "x-menagerist": {"kind": "location"}}
+_DATE_FIELD = {"type": "string", "format": "date", "x-menagerist": {"kind": "date"}}
 _SCHEMA = {
     "type": "object",
     "properties": {
@@ -45,6 +46,8 @@ _SCHEMA = {
         "paid": {"type": "number"},
         "asked": {"type": "number"},
         "where": _PLACE_FIELD,
+        "due": _DATE_FIELD,
+        "back": _DATE_FIELD,
     },
 }
 
@@ -54,14 +57,31 @@ EDGES: list[tuple[str, str, str, dict[str, Any]]] = [
         "poster",
         "shop",
         "bought-from",
-        {"price": 12, "note": "Signed copy", "where": {"lat": 50.26, "lon": -5.05}},
+        {
+            "price": 12,
+            "note": "Signed copy",
+            "where": {"lat": 50.26, "lon": -5.05},
+            "due": "2026-12-01",
+            "back": "2026-12-10",
+        },
     ),
-    ("poster", "shop", "bought-from", {"price": 40, "asked": 30, "paid": 40}),
+    (
+        "poster",
+        "shop",
+        "bought-from",
+        {"price": 40, "asked": 30, "paid": 40, "due": "2026-12-31"},
+    ),
     (
         "lamp",
         "shop",
         "bought-from",
-        {"price": 30, "asked": 30, "paid": 25, "where": {"lat": 51.5, "lon": -0.12}},
+        {
+            "price": 30,
+            "asked": 30,
+            "paid": 25,
+            "where": {"lat": 51.5, "lon": -0.12},
+            "due": "2026-12-01",
+        },
     ),
     ("radio", "shop", "bought-from", {}),
     # A subtype of `bought-from`: its connections are read with the parent's fields.
@@ -121,6 +141,17 @@ def _counted(
 
 
 CASES: list[tuple[str, dict[str, Any], set[str]]] = [
+    # A date relative to today, with an empty field, on the same connection.
+    (
+        "not back and due before today",
+        _bought(_field("empty", key="back"), _field("<", {"rel": "0d"}, key="due")),
+        {"lamp"},
+    ),
+    (
+        "not back and due today or later",
+        _bought(_field("empty", key="back"), _field(">=", {"rel": "0d"}, key="due")),
+        {"poster"},
+    ),
     ("at least two connections", _counted(2), {"poster", "shop"}),
     ("exactly one connection", _counted(1, op="eq"), {"lamp", "radio", "vase"}),
     (
