@@ -691,6 +691,7 @@ QUERY_PARAMS: dict[str, Callable[[Seed], str]] = {
     "kind": lambda _: "manual",
     "counts": lambda _: "false",
     "dismissed": lambda _: "true",
+    "locked": lambda _: "false",  # nobody is locked out in the seed
     "collection": lambda s: s.collection,
     "node_id": lambda s: s.item,
     "item_id": lambda s: s.item,
@@ -2061,6 +2062,7 @@ EMPTY_FOR_A: dict[tuple[str, str], str] = {
         for variant in ("bare", "query:relationship", "query:depth", "query:all")
     },
     ("/api/v1/presets", "query:kind"): "no preset has the kind 'manual'",
+    ("/api/v1/users/locks", "bare"): "nothing is locked until sign-ins fail",
     ("/api/v1/presets", "query:all"): "no preset has the kind 'manual'",
     ("/api/v1/search", "bare"): "blank text finds nothing",
     ("/api/v1/search", "query:limit"): "blank text finds nothing",
