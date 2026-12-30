@@ -1,4 +1,4 @@
-"""How a CLI command shows its result: Rich for people, text for pipes, JSON on request.
+"""How a CLI command shows its result: Rich for people, plain for pipes, JSON if asked.
 
 A command returns its result and one handler on the root app (`RESULT_ACTION`, wired
 through cyclopts' `result_action`) shows it, so a command cannot forget to, and tests
@@ -6,7 +6,12 @@ can call a command and assert on what it returns. A `Report` adds a title, the t
 an empty list, and an exit status. The format is chosen once, by the CLI's global
 `--format` / `--json` flag. `auto` (the
 default) shows Rich on a terminal and plain text when stdout is piped, redirected or
-read by a dumb terminal; JSON is only ever shown when asked for.
+read by a dumb terminal (FORCE_COLOR keeps Rich); JSON is only ever shown when asked
+for. A `Report` may bring its own Rich renderer, and its own plain text, for a result
+the generic layouts would not show well.
+
+Plain and JSON never fail on a console that cannot encode a character: JSON is then
+written ASCII-escaped and plain text with stand-ins.
 
 Results go to stdout. Logs, progress and errors go to stderr or the logger.
 """
@@ -14,19 +19,21 @@ Results go to stdout. Logs, progress and errors go to stderr or the logger.
 import dataclasses
 import json
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime
 from enum import Enum, StrEnum
 from pathlib import PurePath
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
-from rich import box
-from rich.console import Console
-from rich.table import Table
 from rich.text import Text
 
+from app.platform import cli_rich
+from app.platform.cli_rich import RichRenderer
 from app.platform.config.terminal import get_terminal_settings
+
+if TYPE_CHECKING:
+    from rich.console import Console
 
 # A command's result: anything made of dataclasses, mappings, sequences and scalars.
 type Result = object
@@ -37,7 +44,7 @@ class OutputFormat(StrEnum):
 
     AUTO = "auto"
     RICH = "rich"
-    TEXT = "text"
+    PLAIN = "plain"
     JSON = "json"
 
 
@@ -53,6 +60,10 @@ class Report:
     title: str | None = None
     empty: str = "Nothing to show."
     exit_code: int = 0
+    # How to draw `value` on a terminal, instead of the generic layouts.
+    rich: RichRenderer | None = None
+    # The plain text to print instead of the generic layouts.
+    plain: Callable[[Result], str] | None = None
 
     def __cyclopts_returncode__(self) -> int:
         """Tell cyclopts which status to exit with."""
@@ -72,8 +83,11 @@ def resolved_format() -> OutputFormat:
     """The format in effect: `auto` is Rich on a capable terminal, else plain text."""
     if _format is not OutputFormat.AUTO:
         return _format
-    capable = sys.stdout.isatty() and not get_terminal_settings().is_dumb
-    return OutputFormat.RICH if capable else OutputFormat.TEXT
+    terminal = get_terminal_settings()
+    capable = sys.stdout.isatty() and not terminal.is_dumb
+    return (
+        OutputFormat.RICH if capable or terminal.forced_colour else OutputFormat.PLAIN
+    )
 
 
 def to_data(value: object) -> Any:  # noqa: ANN401 - JSON-shaped data has no static type
@@ -97,14 +111,21 @@ def to_data(value: object) -> Any:  # noqa: ANN401 - JSON-shaped data has no sta
     return value
 
 
-def format_bytes(count: int) -> str:
-    """1536 becomes "1.5 KiB"."""
+def format_bytes(count: float) -> str:
+    """1536 becomes "1.5 KiB", as the web app's `formatSize` writes it.
+
+    Compared as shown, so 1023.99 KiB reads 1.0 MiB; both sides are tested against
+    `shared/contracts/sizes.json`.
+    """
+    units = ("B", "KiB", "MiB", "GiB", "TiB")
     size = float(count)
-    for unit in ("B", "KiB", "MiB", "GiB"):
-        if abs(size) < 1024 or unit == "GiB":
-            return f"{int(size)} B" if unit == "B" else f"{size:.1f} {unit}"
+    index = 0
+    while round(size, 1) >= 1024 and index < len(units) - 1:
         size /= 1024
-    return f"{count} B"  # pragma: no cover - the loop always returns
+        index += 1
+    if index == 0:
+        return f"{int(size) if size.is_integer() else size} B"
+    return f"{size:.1f} {units[index]}"
 
 
 def _label(key: str) -> str:
@@ -128,40 +149,36 @@ def _when(value: str) -> str:
     return moment.strftime("%Y-%m-%d %H:%M %Z").strip()
 
 
-def _cell(key: str, value: object) -> Text:
-    if isinstance(value, str) and _is_time(key):
-        return Text(_when(value))
+def _cell(console: Console, key: str, value: object) -> Text:
+    if _is_time(key) and (value is None or isinstance(value, str)):
+        return cli_rich.when_text(console, value)
     if isinstance(value, bool):
-        return Text("yes" if value else "no")
+        return (
+            cli_rich.severity_mark(console, "ok")
+            if value
+            else cli_rich.none_text(console)
+        )
     if value is None:
-        return Text("—", style="dim")
+        return cli_rich.none_text(console)
     if isinstance(value, int) and _is_size(key):
         return Text(format_bytes(value))
     if isinstance(value, list):
-        return Text(", ".join(str(item) for item in value) if value else "—")
+        return (
+            cli_rich.tags([str(item) for item in value])
+            if value
+            else cli_rich.none_text(console)
+        )
     if isinstance(value, dict):
-        return Text(", ".join(f"{_label(k)}: {v}" for k, v in value.items()) or "—")
+        return Text(", ".join(f"{_label(k)}: {v}" for k, v in value.items())) or (
+            cli_rich.none_text(console)
+        )
     return Text(str(value))
 
 
-def _field_table(data: Mapping[str, Any], title: str | None) -> Table:
-    table = Table("Field", "Value", title=title, title_justify="left", box=box.ROUNDED)
-    for key, value in data.items():
-        table.add_row(Text(_label(key)), _cell(key, value))
-    return table
-
-
-def _row_table(rows: Sequence[Mapping[str, Any]], title: str | None) -> Table:
-    columns = list(dict.fromkeys(key for row in rows for key in row))
-    table = Table(
-        *(_label(c) for c in columns),
-        title=title,
-        title_justify="left",
-        box=box.ROUNDED,
+def _fields(console: Console, data: Mapping[str, Any]) -> Any:  # noqa: ANN401
+    return cli_rich.facts(
+        {_label(key): _cell(console, key, value) for key, value in data.items()}
     )
-    for row in rows:
-        table.add_row(*(_cell(c, row.get(c)) for c in columns))
-    return table
 
 
 def render_rich(
@@ -172,24 +189,40 @@ def render_rich(
     empty: str,
     failed: bool = False,
 ) -> None:
-    """Draw a result: a message with its details, a field table, or a row table."""
+    """Draw a result: a message panel, a panel of fields, or a table of rows."""
     data = to_data(value)
     if isinstance(data, Mapping):
+        details = {k: v for k, v in data.items() if k != "message"}
         if "message" in data:
-            mark, style = ("✗", "red") if failed else ("✓", "green")
-            console.print(Text(f"{mark} {data['message']}", style=style))
-            details = {k: v for k, v in data.items() if k != "message"}
-            if details:
-                console.print(_field_table(details, title))
+            console.print(
+                cli_rich.result_panel(
+                    console,
+                    str(data["message"]),
+                    severity="fail" if failed else "ok",
+                    body=_fields(console, details) if details else None,
+                    title=title,
+                )
+            )
         else:
-            console.print(_field_table(data, title))
+            console.print(
+                cli_rich.result_panel(
+                    console,
+                    title or "Details",
+                    severity="fail" if failed else "info",
+                    body=_fields(console, details),
+                )
+            )
     elif isinstance(data, list) and not data:
-        console.print(Text(empty, style="dim"))
+        console.print(Text(empty, style="dim italic"))
     elif isinstance(data, list) and all(isinstance(row, Mapping) for row in data):
-        console.print(_row_table(data, title))
+        columns = list(dict.fromkeys(key for row in data for key in row))
+        drawn = cli_rich.table(*(_label(c) for c in columns), title=title)
+        for row in data:
+            drawn.add_row(*(_cell(console, c, row.get(c)) for c in columns))
+        console.print(drawn)
     elif isinstance(data, list):
         for item in data:
-            console.print(Text(f"• {item}"))
+            console.print(Text(f"{cli_rich.glyph(console, 'bullet')} {item}"))
     else:
         console.print(Text(str(data)))
 
@@ -245,9 +278,33 @@ def render_text(value: Result, *, title: str | None = None, empty: str) -> str:
     return str(data)
 
 
-def render_json(value: Result) -> str:
-    """The result as indented JSON."""
-    return json.dumps(to_data(value), indent=2, ensure_ascii=False)
+def render_json(value: Result, *, ascii_only: bool = False) -> str:
+    """The result as indented JSON; with `ascii_only`, non-ASCII is escaped."""
+    return json.dumps(to_data(value), indent=2, ensure_ascii=ascii_only)
+
+
+def _encodable(text: str) -> bool:
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+    try:
+        text.encode(encoding)
+    except UnicodeEncodeError:
+        return False
+    except LookupError:
+        return True
+    return True
+
+
+def _safe(text: str) -> str:
+    """`text` with the characters stdout cannot encode replaced, so printing works."""
+    if _encodable(text):
+        return text
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+    return text.encode(encoding, errors="replace").decode(encoding)
+
+
+def _json_out(value: Result) -> str:
+    text = render_json(value)
+    return text if _encodable(text) else render_json(value, ascii_only=True)
 
 
 def emit(
@@ -256,21 +313,26 @@ def emit(
     title: str | None = None,
     empty: str = "Nothing to show.",
     failed: bool = False,
+    rich: RichRenderer | None = None,
+    plain: Callable[[Result], str] | None = None,
 ) -> None:
     """Show a result on stdout in the chosen format."""
     match resolved_format():
         case OutputFormat.JSON:
-            print(render_json(value), flush=True)
+            print(_json_out(value), flush=True)
         case OutputFormat.RICH:
-            render_rich(
-                Console(soft_wrap=True),
-                value,
-                title=title,
-                empty=empty,
-                failed=failed,
-            )
+            console = cli_rich.make_console()
+            if rich is not None:
+                rich(console, to_data(value))
+            else:
+                render_rich(console, value, title=title, empty=empty, failed=failed)
         case _:
-            print(render_text(value, title=title, empty=empty), flush=True)
+            text = (
+                plain(value)
+                if plain is not None
+                else render_text(value, title=title, empty=empty)
+            )
+            print(_safe(text), flush=True)
 
 
 def emit_result(result: object) -> int:
@@ -286,6 +348,8 @@ def emit_result(result: object) -> int:
             title=result.title,
             empty=result.empty,
             failed=bool(result.exit_code),
+            rich=result.rich,
+            plain=result.plain,
         )
         return result.exit_code
     emit(result)

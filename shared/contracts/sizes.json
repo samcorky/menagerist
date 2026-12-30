@@ -1,0 +1,45 @@
+{
+  "description": "How a size in bytes reads, on the web app (`formatSize`) and in the CLI (`format_bytes`): whole bytes below 1 KiB, then one decimal place in KiB, MiB, GiB or TiB, compared as shown so 1023.99 KiB reads 1.0 MiB.",
+  "cases": [
+    {
+      "bytes": 0,
+      "shown": "0 B"
+    },
+    {
+      "bytes": 512,
+      "shown": "512 B"
+    },
+    {
+      "bytes": 1023,
+      "shown": "1023 B"
+    },
+    {
+      "bytes": 1024,
+      "shown": "1.0 KiB"
+    },
+    {
+      "bytes": 1536,
+      "shown": "1.5 KiB"
+    },
+    {
+      "bytes": 1048570,
+      "shown": "1.0 MiB"
+    },
+    {
+      "bytes": 52428800,
+      "shown": "50.0 MiB"
+    },
+    {
+      "bytes": 1073741824,
+      "shown": "1.0 GiB"
+    },
+    {
+      "bytes": 5497558138880,
+      "shown": "5.0 TiB"
+    },
+    {
+      "bytes": 1125899906842624,
+      "shown": "1024.0 TiB"
+    }
+  ]
+}

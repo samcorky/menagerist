@@ -168,7 +168,7 @@ def test_shell_greets_with_the_build(
     assert "main" in out
 
 
-@pytest.mark.parametrize("output_format", [OutputFormat.JSON, OutputFormat.TEXT])
+@pytest.mark.parametrize("output_format", [OutputFormat.JSON, OutputFormat.PLAIN])
 def test_shell_stays_quiet_when_results_are_not_for_a_terminal(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],

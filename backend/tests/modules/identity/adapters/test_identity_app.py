@@ -542,6 +542,10 @@ def test_commands_fail_closed_when_authorisation_is_not_wired(
 MEMBER_GRANT = "collections:collection:read"
 
 
+def _value(report: Report) -> dict[str, object]:
+    return cast("dict[str, object]", report.value)
+
+
 def _token_rows(report: Report) -> list[dict[str, object]]:
     return cast("list[dict[str, object]]", report.value)
 
@@ -563,7 +567,9 @@ def test_token_create_shows_the_token_once_and_stores_only_its_hash(
     user = _member(world, make_user)
     asked = _prompts(monkeypatch, "password-123")
 
-    result = token_create(username="tess", name="prometheus", grant=[MEMBER_GRANT])
+    result = _value(
+        token_create(username="tess", name="prometheus", grant=[MEMBER_GRANT])
+    )
 
     assert asked == ["Account password: "]
     plaintext = str(result["token"])
@@ -600,8 +606,10 @@ def test_token_create_writes_an_owner_only_file_and_does_not_show_the_token(
     _prompts(monkeypatch, "password-123")
     target = tmp_path / "prometheus.token"
 
-    result = token_create(
-        username="tess", name="prometheus", grant=[MEMBER_GRANT], output_file=target
+    result = _value(
+        token_create(
+            username="tess", name="prometheus", grant=[MEMBER_GRANT], output_file=target
+        )
     )
 
     assert "token" not in result
@@ -703,7 +711,9 @@ def test_token_list_shows_the_tokens_but_never_a_secret(
     _member(world, make_user)
     _prompts(monkeypatch, "password-123")
     plaintext = str(
-        token_create(username="tess", name="prometheus", grant=[MEMBER_GRANT])["token"]
+        _value(token_create(username="tess", name="prometheus", grant=[MEMBER_GRANT]))[
+            "token"
+        ]
     )
     (stored,) = world.tokens._tokens.values()
 

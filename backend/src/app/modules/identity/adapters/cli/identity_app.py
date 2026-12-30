@@ -418,4 +418,8 @@ def list_accounts() -> Report:
         }
         for item in _run(_list())
     ]
-    return Report(value=rows, title="Accounts", empty="No accounts yet.")
+    from app.modules.identity.adapters.cli.rich_views import render_accounts
+
+    return Report(
+        value=rows, title="Accounts", empty="No accounts yet.", rich=render_accounts
+    )
